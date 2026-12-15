@@ -8,10 +8,11 @@ import { ApprovalsPanel, ContactsPanel, OverviewPanel, RepliesPanel, SequencesPa
 import { CompliancePanel, HealthPanel } from "@/components/admin/OutboundOps";
 import { CountryPolicyPanel, DeliverabilityPanel, RetentionPanel, ReviewPanel } from "@/components/admin/OutboundControls";
 
-// The tabs follow the spec's five stages: source (Contacts), compose & approve (Approvals), send (Sequences,
-// Deliverability), respond & hand off (Replies, Review), with Compliance and Health across all of them.
-const TABS = [["overview", "Overview"], ["approvals", "Approvals"], ["contacts", "Contacts"], ["sequences", "Sequences"], ["replies", "Replies"], ["review", "Review"],
-  ["deliverability", "Deliverability & channels"], ["compliance", "Compliance"], ["health", "Health"]];
+// The tabs follow the journey's stages, in the order a lead travels: source (1, Contacts), compose & approve
+// (3, Approvals), send (4, Sequences, Deliverability), respond & hand off (5, Replies, Review); Compliance and
+// Health sit across all of them. The number is the stage on the journey bar above.
+const TABS = [["overview", "Overview"], ["contacts", "Contacts", 1], ["approvals", "Approvals", 3], ["sequences", "Sequences", 4], ["deliverability", "Deliverability & channels", 4],
+  ["replies", "Replies", 5], ["review", "Reply review", 5], ["compliance", "Compliance"], ["health", "Health"]];
 
 export default function AdminOutbound() {
   const can = useCan();
@@ -42,8 +43,14 @@ export default function AdminOutbound() {
         )}
       </div>
       <nav className="mt-6 flex gap-1 overflow-x-auto pb-1" aria-label="Outbound sections">
-        {TABS.map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setParams(k === "overview" ? {} : { tab: k })} className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs", tab === k ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")}>{l}</button>
+        {TABS.map(([k, l, n], i) => (
+          <span key={k} className="flex shrink-0 items-center">
+            {i > 0 && !n !== !TABS[i - 1][2] && <span className="mx-1.5 h-4 w-px bg-line/15" aria-hidden="true" />}
+            <button type="button" onClick={() => setParams(k === "overview" ? {} : { tab: k })} aria-current={tab === k ? "page" : undefined}
+              className={cn("inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs", tab === k ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")}>
+              {n && <span className={cn("font-mono text-[10px]", tab === k ? "text-white/80" : "text-muted-foreground/70")}>{n}</span>}{l}
+            </button>
+          </span>
         ))}
       </nav>
       <div className="mt-6">

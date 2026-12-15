@@ -1,0 +1,123 @@
+// MarkHub navigation, grouped by the customer journey rather than by tool.
+//
+// The middle group is EchoLocate: a lead's path from signal to sales, in the order it travels (Radar finds and
+// qualifies, Outbound composes, sends and handles replies, Leads is the hand-off). Sub-links open the exact tab
+// where work happens, and `badge` names a count from GET /admin/pipeline/badges (work waiting on a person).
+//
+// `feature` is the access area (Settings > Access) that decides whether an item shows; Settings always shows,
+// since everyone changes their own password there.
+import {
+  Bot, CalendarDays, Crosshair, FileText, Globe2, Inbox, LayoutDashboard, MessagesSquare, MonitorCog, Radar, Route, Send, Settings, Users,
+} from "lucide-react";
+import { canAccess } from "@/components/admin/kit";
+
+export const NAV = [
+  {
+    key: "home",
+    items: [{ to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true, feature: "dashboard", testId: "dashboard" }],
+  },
+  {
+    key: "pipeline",
+    label: "Pipeline · EchoLocate",
+    items: [
+      { to: "/admin/pipeline", label: "Journey", icon: Route, badge: "pipeline", hint: "Signal to sales, end to end", testId: "pipeline" },
+      {
+        to: "/admin/radar", label: "Radar", icon: Crosshair, feature: "radar", stage: "1–2", badge: "dives", testId: "radar",
+        hint: "Detect, source and qualify accounts",
+        children: [
+          { tab: null, label: "All accounts" },
+          { tab: "todo", label: "To do" },
+          { tab: "new", label: "New for you" },
+          { tab: "ready", label: "Ready for outreach" },
+          { tab: "review", label: "Deep-dive review", badge: "dives" },
+          { tab: "setup", label: "Setup & sources" },
+        ],
+      },
+      {
+        to: "/admin/outbound", label: "Outbound", icon: Send, feature: "outbound", stage: "3–5", badge: ["approvals", "review"], testId: "outbound",
+        hint: "Compose, approve, send and handle replies",
+        children: [
+          { tab: null, label: "Overview" },
+          { tab: "contacts", label: "Contacts", stage: 1 },
+          { tab: "approvals", label: "Approvals", stage: 3, badge: "approvals" },
+          { tab: "sequences", label: "Sequences", stage: 4 },
+          { tab: "deliverability", label: "Deliverability & channels", stage: 4 },
+          { tab: "replies", label: "Replies", stage: 5 },
+          { tab: "review", label: "Reply review", stage: 5, badge: "review" },
+          { tab: "compliance", label: "Compliance" },
+          { tab: "health", label: "Health" },
+        ],
+      },
+      { to: "/admin/leads", label: "Leads", icon: Users, feature: "leads", stage: "5", hint: "Hand-off: MQL, SAL, SQL and beyond", testId: "leads" },
+    ],
+  },
+  {
+    key: "inbound",
+    label: "Inbound",
+    items: [
+      { to: "/admin/inbox", label: "Form inbox", icon: Inbox, feature: "inbox", badge: "inbox", testId: "form" },
+      { to: "/admin/conversations", label: "Sol chats", icon: MessagesSquare, feature: "sol", testId: "sol" },
+      { to: "/admin/events", label: "Events", icon: CalendarDays, feature: "events", testId: "events" },
+    ],
+  },
+  {
+    key: "content",
+    label: "Content & web",
+    items: [
+      { to: "/admin/content", label: "Content", icon: FileText, feature: "content", testId: "content" },
+      { to: "/admin/seo", label: "SEO", icon: Radar, feature: "seo", testId: "seo" },
+      { to: "/admin/website", label: "Website", icon: MonitorCog, feature: "website", testId: "website" },
+      { to: "/admin/migrate", label: "Migrate", icon: Globe2, feature: "migrate", testId: "migrate" },
+    ],
+  },
+  {
+    key: "workspace",
+    label: "Workspace",
+    items: [
+      { to: "/admin/tools", label: "AI tools", icon: Bot, testId: "ai" },
+      { to: "/admin/settings", label: "Settings", icon: Settings, testId: "settings" },
+    ],
+  },
+];
+
+export const ALL_LINKS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
+
+/** The nav as this user may see it: items they can't access are dropped, and so are emptied groups. */
+export const visibleNav = (user) =>
+  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.feature || canAccess(user, l.feature)) })).filter((g) => g.items.length);
+export const visibleLinks = (user) => visibleNav(user).flatMap((g) => g.items);
+
+export const isActive = (pathname, l) => (l.end ? pathname === l.to || pathname === `${l.to}/` : pathname === l.to || pathname.startsWith(`${l.to}/`));
+
+/** A sub-link's URL and whether it's the one showing. The untabbed child matches the page's default view. */
+export const childHref = (parent, child) => (child.tab ? `${parent.to}?tab=${child.tab}` : parent.to);
+export const childActive = (pathname, search, parent, child) => {
+  if (!isActive(pathname, parent)) return false;
+  const tab = new URLSearchParams(search).get("tab");
+  return child.tab ? tab === child.tab : !tab || tab === "all" || tab === "overview";
+};
+
+/** Sum one or more badge keys. */
+export const badgeCount = (badges, key) => (Array.isArray(key) ? key.reduce((n, k) => n + (badges?.[k] || 0), 0) : badges?.[key] || 0);
+
+// The five stages of the EchoLocate journey (spec section 3), and where each lives in MarkHub.
+export const STAGES = [
+  { n: 1, key: "detect", title: "Detect & source", short: "Detect", to: "/admin/radar" },
+  { n: 2, key: "qualify", title: "Qualify", short: "Qualify", to: "/admin/radar?tab=ready" },
+  { n: 3, key: "compose", title: "Compose & approve", short: "Approve", to: "/admin/outbound?tab=approvals", badge: "approvals" },
+  { n: 4, key: "send", title: "Gate & send", short: "Send", to: "/admin/outbound?tab=sequences" },
+  { n: 5, key: "respond", title: "Respond & hand off", short: "Hand off", to: "/admin/outbound?tab=replies", badge: "review" },
+];
+
+const RADAR_QUALIFY = new Set(["ready", "dives", "review", "lookalikes", "accuracy"]);
+const OUTBOUND_STAGE = { contacts: "detect", approvals: "compose", sequences: "send", deliverability: "send", replies: "respond", review: "respond" };
+
+/** Which journey stage a screen belongs to: null off the journey, "all" on the Journey page and journey overviews. */
+export const stageFor = (pathname, search) => {
+  const tab = new URLSearchParams(search).get("tab");
+  if (pathname.startsWith("/admin/pipeline")) return "all";
+  if (pathname.startsWith("/admin/radar")) return tab === "setup" ? null : RADAR_QUALIFY.has(tab) ? "qualify" : "detect";
+  if (pathname.startsWith("/admin/outbound")) return OUTBOUND_STAGE[tab] || (tab === "compliance" || tab === "health" ? null : "all");
+  if (pathname.startsWith("/admin/leads")) return "respond";
+  return null;
+};

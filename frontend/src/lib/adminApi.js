@@ -349,6 +349,9 @@ export const fetchAccess = () => adminApi.get("/admin/access", { fresh: true }).
 export const saveAccess = (body) => adminApi.put("/admin/access", body).then((r) => r.data);
 export const saveUserAccess = (id, body) => adminApi.put(`/admin/access/users/${id}`, body).then((r) => r.data);
 export const fetchHome = (view) => adminApi.get("/admin/home", { params: view ? { view } : {}, fresh: true }).then((r) => r.data);
+// EchoLocate journey (pipeline.py): every stage, gate, waiting task and connector in one read; badges for the sidebar.
+export const fetchPipeline = (opts = {}) => adminApi.get("/admin/pipeline", { fresh: opts.fresh }).then((r) => r.data);
+export const fetchPipelineBadges = () => adminApi.get("/admin/pipeline/badges", { fresh: true }).then((r) => r.data);
 
 // Data accuracy (Radar), product fit, persona first touch and the weekly intelligence review.
 export const confirmAccountFields = (id, fields, audit = false) => adminApi.post(`/admin/radar/accounts/${id}/confirm`, { fields, audit }).then((r) => r.data);
