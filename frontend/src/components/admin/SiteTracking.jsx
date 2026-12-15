@@ -7,6 +7,26 @@ import { Panel, fmtDateTime } from "@/components/admin/kit";
 import { fetchTrackingSites, formatApiError } from "@/lib/adminApi";
 import { cn } from "@/lib/utils";
 
+// Content types (solix-backend site_map.py CONTENT_TYPES) and buying stages, as people read them.
+export const CONTENT_LABELS = {
+  product: "Product page", solution: "Solution page", industry: "Industry page", answer: "Answer page", "kb-article": "KB article",
+  article: "Article", glossary: "Glossary", "leadership-lesson": "Leadership lesson", press: "Press / news", "white-paper": "White paper",
+  datasheet: "Datasheet", "case-study": "Case study", ebook: "eBook", webinar: "On-demand webinar", "upcoming-webinar": "Upcoming webinar",
+  "analyst-report": "Analyst report", video: "Video", podcast: "Podcast", documentation: "Documentation", infographic: "Infographic",
+  resource: "Resource", contact: "Contact / demo page", trial: "Trial page", event: "Event", services: "Services", company: "Company page",
+  careers: "Careers", legal: "Legal", page: "Page",
+};
+export const STAGE_NAMES = { awareness: "Awareness", consideration: "Consideration", decision: "Decision", none: "—" };
+const STAGE_TONE = { awareness: "text-sky-300", consideration: "text-violet-300", decision: "text-amber-300" };
+
+/** The kind of content a step was about, coloured by the buying stage it suggests. */
+export const ContentChip = ({ type, stage, className }) => (type ? (
+  <span className={cn("inline-flex shrink-0 items-center rounded-md bg-line/[0.06] px-1.5 py-px text-[10px]", STAGE_TONE[stage] || "text-muted-foreground", className)}
+    title={stage ? `${STAGE_NAMES[stage] || stage} stage` : undefined}>
+    {CONTENT_LABELS[type] || type}
+  </span>
+) : null);
+
 export const SITE_LABELS = { "solix.com": "solix.com", prototype: "Prototype", sandbox: "Sandbox" };
 const SITE_TONE = {
   "solix.com": "border-teal/40 text-teal",
@@ -38,7 +58,7 @@ const Num = ({ label, value }) => (
 );
 
 /** Dashboard panel: per website, is MarkHub receiving its journeys, and the most viewed pages on each in the window. */
-export function TrackingBySite({ topPages = [], className }) {
+export function TrackingBySite({ topPages = [], contentTypes = [], className }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -80,6 +100,36 @@ export function TrackingBySite({ topPages = [], className }) {
           );
         })}
       </div>
+      {data?.jessica && (
+        <div className="mt-4 rounded-xl border border-line/[0.07] p-4" data-testid="site-jessica">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("h-2 w-2 rounded-full", data.jessica.last_at ? STATUS.live.dot : STATUS.never.dot)} aria-hidden="true" />
+            <span className="font-medium text-foreground">Jessica assistant (nextlevel.ai)</span>
+            <span className="text-xs text-muted-foreground">{data.jessica.last_at ? `last conversation ${fmtDateTime(data.jessica.last_at)}` : "No conversations received yet"}</span>
+          </div>
+          {data.jessica.last_at && (
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <Num label="Conversations 7d" value={data.jessica.conversations_7d} />
+              <Num label="Leads 7d" value={data.jessica.leads_7d} />
+            </div>
+          )}
+          {data.jessica.hint && <p className="mt-3 break-words text-xs leading-relaxed text-muted-foreground">{data.jessica.hint}</p>}
+        </div>
+      )}
+      {contentTypes.length > 0 && (
+        <>
+          <p className="mb-2 mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Content read in this period, by type</p>
+          <ul className="divide-y divide-line/5 text-sm" data-testid="content-types">
+            {contentTypes.slice(0, 12).map((c) => (
+              <li key={`${c.site}|${c.type}`} className="flex items-center gap-2 py-1.5">
+                <SiteBadge site={c.site} />
+                <ContentChip type={c.type} stage={c.stage} />
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{[c.views ? `${c.views} ${c.views === 1 ? "view" : "views"}` : null, c.downloads ? `${c.downloads} ${c.downloads === 1 ? "download" : "downloads"}` : null].filter(Boolean).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {topPages.length > 0 && (
         <>
           <p className="mb-2 mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Most viewed pages in this period</p>

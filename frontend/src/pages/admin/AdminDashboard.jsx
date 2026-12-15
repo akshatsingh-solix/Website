@@ -283,7 +283,7 @@ export default function AdminDashboard() {
 
           {data.influence && <Influence inf={data.influence} />}
 
-          <TrackingBySite topPages={data.top_pages || []} />
+          <TrackingBySite topPages={data.top_pages || []} contentTypes={data.by_content_type || []} />
 
           <div className="grid gap-6 xl:grid-cols-3">
             <Panel title="Top content" sub="Resource views and downloads" className="xl:col-span-2" testId="panel-content">

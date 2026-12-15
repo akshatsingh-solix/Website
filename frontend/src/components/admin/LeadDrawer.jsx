@@ -12,12 +12,13 @@ import { InternalBadge, InternalToggle } from "@/components/admin/InternalTraffi
 import { CHANNEL_LABELS, LineBadge, SERIES, STAGE_HELP, STAGE_LABELS, StageBadge, fmtDateTime, productName, selectCls, useCan } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
 import { AccountStatus, StrengthBadge } from "@/components/admin/radarKit";
-import { PageLink, SiteBadge } from "@/components/admin/SiteTracking";
+import { CONTENT_LABELS, ContentChip, PageLink, STAGE_NAMES, SiteBadge } from "@/components/admin/SiteTracking";
 
 const EVENT_LABELS = {
   page_view: "Viewed", engaged: "Read for a while", deep_scroll: "Read to the end", resource_view: "Opened resource",
   resource_download: "Downloaded", chat_topic: "Asked the concierge about", cta_click: "Clicked", pricing_intent: "Asked about pricing",
   search: "Searched", session_start: "Started a visit", form_view: "Saw the form", form_submit: "Pressed send on a form",
+  chat_open: "Opened the Jessica assistant", chat_start: "Started a conversation with Jessica", chat_close: "Closed the Jessica assistant",
 };
 const FORM_LABELS = { demo: "Requested a demo", contact: "Contacted sales", trial: "Started the ECS trial", download: "Downloaded gated content", newsletter: "Subscribed to the newsletter", partner: "Applied to partner", career: "Applied for a job", event: "Registered for an event" };
 const FIT_LABELS = { business_email: "Business email", seniority: "Seniority", company_size: "Company size", phone: "Phone provided" };
@@ -32,7 +33,7 @@ const Row = ({ label, children }) => (children ? (
   </div>
 ) : null);
 
-const KIND_ICON = { form: FileText, stage: Sparkles, email: Mail, outbound: Send, activity: History, attended: CalendarCheck };
+const KIND_ICON = { chat: Bot, form: FileText, stage: Sparkles, email: Mail, outbound: Send, activity: History, attended: CalendarCheck };
 
 const TimelineItem = ({ t }) => {
   const Icon = KIND_ICON[t.kind] || (t.type === "chat_topic" ? Bot : t.type === "cta_click" ? MousePointerClick : UserRound);
@@ -40,6 +41,7 @@ const TimelineItem = ({ t }) => {
   if (t.kind === "outbound") text = t.type === "reply"
     ? <>Replied to outbound: <strong className="font-medium text-foreground">{REPLY_LABELS[t.meta?.label] || t.meta?.label}</strong>{t.detail ? ` · “${t.detail}”` : ""}</>
     : <>{OUTBOUND_LABELS[t.type] || t.type} <span className="text-foreground">{t.detail}</span>{t.meta?.step ? ` (step ${t.meta.step})` : ""}</>;
+  else if (t.kind === "chat") text = <><SiteBadge site={t.site} className="mr-1.5 align-[1px]" /><strong className="font-medium text-foreground">Conversation with Jessica</strong>{t.detail ? ` · ${t.detail}` : ""}{t.url ? <> · <PageLink url={t.url}>page</PageLink></> : null}</>;
   else if (t.kind === "attended") text = <>Checked in at <span className="text-foreground">{t.detail}</span></>;
   else if (t.kind === "activity") text = <>{t.detail}{t.by && !["system", "radar"].includes(t.by) ? ` (${t.by})` : ""}</>;
   else if (t.kind === "email") text = <>{t.type === "asset_sent" ? "Emailed their copy of" : "Couldn't email"} <span className="text-foreground">{t.detail}</span>{t.meta?.attached ? " (file attached)" : ""}{t.type !== "asset_sent" && t.meta?.reason ? ` · ${t.meta.reason}` : ""}</>;
@@ -54,7 +56,7 @@ const TimelineItem = ({ t }) => {
       : t.type === "cta_click" ? [t.meta?.cta, t.meta?.label].filter(Boolean).join(": ")
       : t.type === "form_view" || t.type === "form_submit" ? <>{t.meta?.form || "form"} on <PageLink url={t.url}>{t.path}</PageLink></>
       : <PageLink url={t.url}>{what}</PageLink>;
-    text = <><SiteBadge site={t.site} className="mr-1.5 align-[1px]" />{EVENT_LABELS[t.type] || t.type} <span className="text-foreground">{subject}</span>{t.points ? <span className="ml-1 font-mono text-[10px] text-teal">+{t.points}</span> : null}</>;
+    text = <><SiteBadge site={t.site} className="mr-1.5 align-[1px]" />{EVENT_LABELS[t.type] || t.type} <span className="text-foreground">{subject}</span>{t.content_type && t.content_type !== "page" ? <ContentChip type={t.content_type} stage={t.stage} className="ml-1.5" /> : null}{t.points ? <span className="ml-1 font-mono text-[10px] text-teal">+{t.points}</span> : null}</>;
   }
   return (
     <li className="flex gap-3 py-2 text-xs text-muted-foreground">
@@ -223,6 +225,8 @@ export function LeadDrawer({ id, meta, onClose, onChanged }) {
                 <Row label="Campaign">{[lead.first_touch?.utm_source, lead.first_touch?.utm_medium, lead.first_touch?.utm_campaign].filter(Boolean).join(" / ")}</Row>
                 <Row label="Landing page">{lead.first_touch?.landing}</Row>
                 <Row label="Referrer">{lead.first_touch?.referrer}</Row>
+                <Row label="Content read">{Object.keys(lead.content_types || {}).length ? Object.entries(lead.content_types).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${n} × ${CONTENT_LABELS[k] || k}`).join(", ") : null}</Row>
+                <Row label="Buying stage">{lead.buying_stage && `${STAGE_NAMES[lead.buying_stage] || lead.buying_stage} (furthest content read)`}</Row>
                 <Row label="Visits">{lead.sessions ? `${lead.sessions} visits · ${lead.pages_viewed} pages` : null}</Row>
                 <Row label="Created">{fmtDateTime(lead.created_at)}</Row>
                 <Row label="Became MQL">{lead.mql_at && fmtDateTime(lead.mql_at)}</Row>
