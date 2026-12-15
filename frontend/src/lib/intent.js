@@ -95,7 +95,10 @@ const context = () => {
     store.set("sessionStorage", TOUCH_KEY, JSON.stringify(ctx));
   }
   // A colleague's browser (signed in to MarkHub, or opened with ?solix_internal=1): their browsing is the team's.
-  return { ...ctx, lang: document.documentElement.lang || "en", ...(isMarkedInternal() ? { internal: 1 } : {}) };
+  // Which website this is (MarkHub also tracks www.solix.com, through its own tag), and where its pages live, so
+  // a journey step links back to the page on this site.
+  const site = { site: window.location.host, origin: `${window.location.origin}${BASENAME}` };
+  return { ...ctx, ...site, lang: document.documentElement.lang || "en", ...(isMarkedInternal() ? { internal: 1 } : {}) };
 };
 
 const BASENAME = "/Website";

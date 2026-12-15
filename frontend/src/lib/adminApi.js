@@ -147,6 +147,8 @@ export const bulkPatchLeads = (body) => adminApi.post("/admin/leads/bulk", body)
 export const rescoreLead = (id) => adminApi.post(`/admin/leads/${id}/rescore`).then((r) => r.data);
 export const setLeadInternal = (id, internal) => adminApi.post(`/admin/leads/${id}/internal`, { internal }).then((r) => r.data);
 export const fetchOverview = (params, opts = {}) => adminApi.get("/admin/reports/overview", { params: clean(params), ...opts }).then((r) => r.data);
+// Per website (www.solix.com, the prototype, sandbox copies): is MarkHub receiving its visitor journeys and forms.
+export const fetchTrackingSites = () => adminApi.get("/admin/tracking/sites").then((r) => r.data);
 export const fetchViews = () => adminApi.get("/admin/views").then((r) => r.data);
 export const createView = (body) => adminApi.post("/admin/views", body).then((r) => r.data);
 export const deleteView = (id) => adminApi.delete(`/admin/views/${id}`);

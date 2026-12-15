@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clearAdminCache, fetchLeadsMeta, fetchOutboundKpis, fetchOverview, fetchRadarSummary, formatApiError } from "@/lib/adminApi";
 import { InternalViewNote } from "@/components/admin/InternalTraffic";
+import { PageLink, SiteBadge, TrackingBySite } from "@/components/admin/SiteTracking";
 import { BarList, CHANNEL_LABELS, LINE_SHORT, Panel, SERIES, STAGE_LABELS, StatTile, productName, selectCls, useLiveRefresh } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { useChartInk } from "@/components/admin/theme";
@@ -282,14 +283,16 @@ export default function AdminDashboard() {
 
           {data.influence && <Influence inf={data.influence} />}
 
+          <TrackingBySite topPages={data.top_pages || []} />
+
           <div className="grid gap-6 xl:grid-cols-3">
             <Panel title="Top content" sub="Resource views and downloads" className="xl:col-span-2" testId="panel-content">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-normal">Resource</th><th className="font-normal">Views</th><th className="font-normal">Downloads</th></tr></thead>
                 <tbody>
                   {(data.top_content || []).map((c) => (
-                    <tr key={c.path} className="border-t border-line/5">
-                      <td className="max-w-[360px] truncate py-1.5"><a href={`${process.env.PUBLIC_URL}${c.path}`} target="_blank" rel="noreferrer" className="hover:text-teal">{c.title || c.path}</a></td>
+                    <tr key={`${c.site}|${c.path}`} className="border-t border-line/5">
+                      <td className="max-w-[360px] py-1.5"><span className="flex items-center gap-2"><SiteBadge site={c.site} /><PageLink url={c.url || `${process.env.PUBLIC_URL}${c.path}`} className="min-w-0 truncate">{c.title || c.path}</PageLink></span></td>
                       <td className="font-mono text-xs">{c.views}</td><td className="font-mono text-xs">{c.downloads}</td>
                     </tr>
                   ))}

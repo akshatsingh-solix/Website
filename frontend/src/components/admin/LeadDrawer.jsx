@@ -12,11 +12,12 @@ import { InternalBadge, InternalToggle } from "@/components/admin/InternalTraffi
 import { CHANNEL_LABELS, LineBadge, SERIES, STAGE_HELP, STAGE_LABELS, StageBadge, fmtDateTime, productName, selectCls, useCan } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
 import { AccountStatus, StrengthBadge } from "@/components/admin/radarKit";
+import { PageLink, SiteBadge } from "@/components/admin/SiteTracking";
 
 const EVENT_LABELS = {
   page_view: "Viewed", engaged: "Read for a while", deep_scroll: "Read to the end", resource_view: "Opened resource",
   resource_download: "Downloaded", chat_topic: "Asked the concierge about", cta_click: "Clicked", pricing_intent: "Asked about pricing",
-  search: "Searched resources", session_start: "Started a visit",
+  search: "Searched", session_start: "Started a visit", form_view: "Saw the form", form_submit: "Pressed send on a form",
 };
 const FORM_LABELS = { demo: "Requested a demo", contact: "Contacted sales", trial: "Started the ECS trial", download: "Downloaded gated content", newsletter: "Subscribed to the newsletter", partner: "Applied to partner", career: "Applied for a job", event: "Registered for an event" };
 const FIT_LABELS = { business_email: "Business email", seniority: "Seniority", company_size: "Company size", phone: "Phone provided" };
@@ -47,7 +48,13 @@ const TimelineItem = ({ t }) => {
   else {
     const what = t.type === "page_view" || t.type === "engaged" || t.type === "deep_scroll" ? t.path : t.meta?.title || t.path;
     const topics = (t.topics || []).map(productName).join(", ");
-    text = <>{EVENT_LABELS[t.type] || t.type} <span className="text-foreground">{t.type === "chat_topic" || t.type === "pricing_intent" ? topics : t.type === "search" ? `“${t.meta?.q || ""}”` : t.type === "cta_click" ? t.meta?.cta : what}</span>{t.points ? <span className="ml-1 font-mono text-[10px] text-teal">+{t.points}</span> : null}</>;
+    // Steps about a page link to that page on the site it was read on (www.solix.com or the prototype).
+    const subject = t.type === "chat_topic" || (t.type === "pricing_intent" && topics) ? topics
+      : t.type === "search" ? `“${t.meta?.q || ""}”`
+      : t.type === "cta_click" ? [t.meta?.cta, t.meta?.label].filter(Boolean).join(": ")
+      : t.type === "form_view" || t.type === "form_submit" ? <>{t.meta?.form || "form"} on <PageLink url={t.url}>{t.path}</PageLink></>
+      : <PageLink url={t.url}>{what}</PageLink>;
+    text = <><SiteBadge site={t.site} className="mr-1.5 align-[1px]" />{EVENT_LABELS[t.type] || t.type} <span className="text-foreground">{subject}</span>{t.points ? <span className="ml-1 font-mono text-[10px] text-teal">+{t.points}</span> : null}</>;
   }
   return (
     <li className="flex gap-3 py-2 text-xs text-muted-foreground">
