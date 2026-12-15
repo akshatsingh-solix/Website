@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Ban, Bot, CalendarCheck, Check, Crosshair, FileText, History, Loader2, Mail, MousePointerClick, RefreshCw, Send, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { OwnerHistory } from "@/components/admin/OwnerHistory";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -196,6 +197,7 @@ export function LeadDrawer({ id, meta, onClose, onChanged }) {
                 <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3} placeholder="Private notes: call summary, next step…" className="mt-3 border-line/15 bg-background text-sm" data-testid="lead-notes" />
                 <Input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Tags, comma separated" className="mt-2 h-9 border-line/15 bg-background text-sm" />
                 <div className="mt-3 flex justify-end"><Button size="sm" onClick={save} disabled={!dirty || saving} data-testid="lead-save">{saving ? <Loader2 className="animate-spin" /> : <Check />} Save</Button></div>
+                <div className="mt-4"><OwnerHistory entity="lead" id={lead.id} refreshKey={`${lead.owner}|${lead.bdr_email}`} /></div>
               </section>
             ) : (
               lead.notes && <p className="mt-6 whitespace-pre-wrap rounded-xl border border-line/10 bg-card p-4 text-sm text-muted-foreground">{lead.notes}</p>

@@ -89,7 +89,7 @@ function Person({ p, onPickOwner }) {
         {p.role !== "bdr" && p.role !== "overlay" && (
           p.email
             ? <button type="button" className="text-xs text-muted-foreground hover:text-teal" onClick={() => onPickOwner?.(p.email)} title={p.email}><Mail className="mr-1 inline h-3 w-3" />{p.accounts} account{p.accounts === 1 ? "" : "s"}{p.strong ? `, ${p.strong} strong` : ""}</button>
-            : <span className="text-xs text-amber-300" title="Add their email in Settings → Sales team"><MailWarning className="mr-1 inline h-3 w-3" />no email linked</span>
+            : <span className="text-xs text-amber-300" title="Add their email in Settings → Sales people"><MailWarning className="mr-1 inline h-3 w-3" />no email linked</span>
         )}
       </div>
       {(p.covers?.length || p.countries?.length || (p.states?.length && p.role === "vp")) ? (
@@ -197,7 +197,7 @@ export function TerritoryAtlas({ onPickOwner }) {
       </div>
 
       {atlas.departed?.length > 0 && (
-        <p className="text-xs text-muted-foreground">Since the last alignment: {atlas.departed.map((d) => `${d.name}'s accounts moved to ${d.covered_by}`).join("; ")}. Edit any of this in Setup → Territories; accounts re-route on save (manual owners are kept).</p>
+        <p className="text-xs text-muted-foreground">Since the last alignment: {atlas.departed.map((d) => `${d.name}'s accounts moved to ${d.covered_by}`).join("; ")}. Edit any of this in Setup → Territories; accounts re-route on save (manual owners are kept). When someone leaves, use Settings → Sales people → Hand over.</p>
       )}
     </div>
   );

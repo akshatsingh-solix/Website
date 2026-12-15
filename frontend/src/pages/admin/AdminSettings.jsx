@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { fetchNotifications, fetchSettings, formatApiError, saveSettings } from "@/lib/adminApi";
-import { TeamCard } from "@/components/admin/TeamCard";
+import { SalesPeople } from "@/components/admin/SalesPeople";
 import { PasswordCard, ScoringCard, UsersCard } from "@/components/admin/SettingsCards";
 import { useCan } from "@/components/admin/kit";
 import { AccessCard } from "@/components/admin/AccessCard";
@@ -53,6 +53,8 @@ export default function AdminSettings() {
 
       {can("manage") && <div className="mt-6"><AccessCard /></div>}
 
+      <div className="mt-6"><SalesPeople /></div>
+
       <div className="mt-6"><InternalTrafficCard /></div>
 
       {can("manage") && <div className="mt-6 grid gap-6 lg:grid-cols-12">
@@ -72,7 +74,6 @@ export default function AdminSettings() {
           </div>
           <Button type="submit" className="mt-6" disabled={saving || !settings} data-testid="admin-alert-save">{saving ? <Loader2 className="animate-spin" /> : <Check />} Save recipient</Button>
         </form>
-        <TeamCard />
         </div>
 
         <div className="rounded-2xl border border-line/10 bg-card p-6 lg:col-span-7">

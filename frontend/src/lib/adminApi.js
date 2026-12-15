@@ -90,6 +90,14 @@ export const deleteLead = (id) => adminApi.delete(`/admin/submissions/${id}`);
 export const updateLead = (id, body) => adminApi.patch(`/admin/submissions/${id}`, body).then((r) => r.data);
 export const fetchTeam = () => adminApi.get("/admin/team").then((r) => r.data);
 export const saveTeam = (members) => adminApi.put("/admin/team", { members }).then((r) => r.data);
+// Sales people: add, edit, hand over (a leaver's accounts, leads, BDR links and territory move to someone), remove,
+// and the history of who owned each account and lead.
+export const fetchSalesPeople = () => adminApi.get("/admin/people", { fresh: true }).then((r) => r.data);
+export const addPerson = (body) => adminApi.post("/admin/people", body).then((r) => r.data);
+export const editPerson = (email, body) => adminApi.patch(`/admin/people/${encodeURIComponent(email)}`, body).then((r) => r.data);
+export const handOverPerson = (email, body) => adminApi.post(`/admin/people/${encodeURIComponent(email)}/handover`, body).then((r) => r.data);
+export const removePerson = (email) => adminApi.delete(`/admin/people/${encodeURIComponent(email)}`).then((r) => r.data);
+export const fetchOwnerHistory = (params) => adminApi.get("/admin/people/history/owners", { params, fresh: true }).then((r) => r.data);
 export const fetchSettings = () => adminApi.get("/admin/settings").then((r) => r.data);
 export const saveSettings = (body) => adminApi.put("/admin/settings", body).then((r) => r.data);
 export const fetchNotifications = () => adminApi.get("/admin/notifications", { fresh: true }).then((r) => r.data);
