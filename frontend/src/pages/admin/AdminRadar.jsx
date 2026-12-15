@@ -12,12 +12,13 @@ import { AccountStatus, BASIS_LABELS, DiveBadge, FreshTag, NextStep, RepRule, SE
 import { RadarScope } from "@/components/admin/RadarScope";
 import { AccountDrawer } from "@/components/admin/AccountDrawer";
 import { RadarSetup } from "@/components/admin/RadarSetup";
+import { TerritoryAtlas } from "@/components/admin/TerritoryAtlas";
 import { AccuracyPanel, StageChip } from "@/components/admin/RadarIntel";
 
 const PAGE = 40;
 const FILTERS = ["q", "competitor", "strength", "segment", "country", "state", "territory", "owner", "status", "line", "ready_only", "industry", "verified_only", "stage"];
 const TABS = [
-  ["all", "All accounts"], ["new", "New for you"], ["todo", "To do"], ["territory", "By territory"], ["reps", "Reps"], ["ready", "Ready"], ["dives", "Deep dives"], ["review", "Review"],
+  ["all", "All accounts"], ["new", "New for you"], ["todo", "To do"], ["territory", "Territories"], ["reps", "Reps"], ["ready", "Ready"], ["dives", "Deep dives"], ["review", "Review"],
   ["jobs", "Competitor jobs"], ["problems", "Problem signals"], ["dns", "DNS"], ["news", "Filings & news"], ["tenders", "Tenders"], ["website", "Website intent"], ["intent", "Researching"],
   ["surge", "Surging"], ["lookalikes", "Lookalikes"], ["excluded", "Excluded"], ["accuracy", "Data accuracy"], ["setup", "Setup"],
 ];
@@ -281,6 +282,8 @@ export default function AdminRadar() {
           : tab === "accuracy" ? <AccuracyPanel onOpen={openAccount} />
           : tab === "territory" ? (
             <div className="space-y-5">
+              <TerritoryAtlas onPickOwner={(owner) => setParam({ owner, tab: "" })} />
+              <h3 className="pt-2 font-display text-lg text-foreground">Accounts by territory</h3>
               {summary?.territories?.map((t) => (
                 <Panel key={t.territory} title={t.territory} sub={`${t.accounts} accounts, ${t.strong} strong`}>
                   <ul className="divide-y divide-line/5">

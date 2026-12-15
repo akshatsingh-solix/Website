@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Download, ExternalLink, FlaskConical, Loader2, MailCheck, Phone, Plus, Search, Send, ShieldAlert, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { OwnerHistory } from "@/components/admin/OwnerHistory";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto border-line/10 bg-background text-foreground sm:max-w-2xl" data-testid="account-drawer">
         {!a ? (
-          <div className="grid h-full place-items-center"><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>
+          <div className="grid h-full place-items-center"><SheetTitle className="sr-only">Loading account</SheetTitle><SheetDescription className="sr-only">The account's details are loading.</SheetDescription><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>
         ) : (
           <>
             <SheetHeader className="text-left">
@@ -263,7 +264,8 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
                 ) : <p className="text-sm text-muted-foreground">No website leads from this account yet. Leads link here automatically when their business email matches one of the account's domains.</p>}
               </TabsContent>
 
-              <TabsContent value="history" className="mt-4">
+              <TabsContent value="history" className="mt-4 space-y-5">
+                <OwnerHistory entity="company" id={a.id} refreshKey={a.owner} />
                 <ul className="divide-y divide-line/5">
                   {[...(a.history || [])].reverse().map((h, i) => (
                     <li key={i} className="py-2 text-xs"><p className="text-foreground">{h.detail || h.action}</p><p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{fmtDateTime(h.at)} · {h.by}</p></li>

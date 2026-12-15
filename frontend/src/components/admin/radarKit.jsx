@@ -47,7 +47,7 @@ export const SegmentBadge = ({ segment, employees, status, flags }) => {
   }
   return segment ? <Badge className={SEGMENT_TONE[segment]} title={[employees && `${Number(employees).toLocaleString()} employees`, SIZE_STATUS_LABELS[status]].filter(Boolean).join(" · ") || undefined}>{SEGMENT_LABELS[segment] || segment}</Badge> : null;
 };
-export const BASIS_LABELS = { named: "named account", state: "US state", country: "country", needs_routing: "needs routing", manual: "set by hand" };
+export const BASIS_LABELS = { named: "named account", state: "US state", country: "country", needs_routing: "needs routing", interim: "open seat, interim cover", manual: "set by hand" };
 
 export const StrengthBadge = ({ strength = "Unrated" }) => <Badge className={STRENGTH_TONE[strength] || STRENGTH_TONE.Unrated}>{strength}</Badge>;
 export const AccountStatus = ({ status = "new" }) => <Badge className={STATUS_TONE[status] || "border-line/15 bg-line/5 text-muted-foreground"}>{STATUS_LABELS[status] || status}</Badge>;
