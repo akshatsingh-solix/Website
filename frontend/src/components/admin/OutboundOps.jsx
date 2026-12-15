@@ -86,6 +86,29 @@ export function CompliancePanel({ settings, onSaved }) {
         )}
       </Panel>
 
+      <Panel title="Records and caps for go-live" sub="The DPIA, record of processing and visitor-signal review the readiness check looks for, plus two gate settings. Journey > Go-live readiness shows what is still missing." className="lg:col-span-2" testId="compliance-records">
+        {!can("manage") ? (
+          <p className="text-sm text-muted-foreground">DPIA {s.dpia_ref || "not recorded"} · RoPA {s.ropa_ref || "not recorded"} · Visitor review {s.visitor_review_ref || "not recorded"} · Europe cap {s.eu_account_email_cap ?? 100} emails per account. Only admins can change these.</p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-xs text-muted-foreground">DPIA reference<Input className={cn(inputCls, "mt-1")} value={s.dpia_ref || ""} onChange={(e) => setS({ ...s, dpia_ref: e.target.value })} placeholder="DPIA-2026-11" data-testid="compliance-dpia-ref" /></label>
+              <label className="text-xs text-muted-foreground">DPIA completed on<Input type="date" className={cn(inputCls, "mt-1")} value={s.dpia_date || ""} onChange={(e) => setS({ ...s, dpia_date: e.target.value })} /></label>
+              <label className="text-xs text-muted-foreground">Record of processing (Art. 30)<Input className={cn(inputCls, "mt-1")} value={s.ropa_ref || ""} onChange={(e) => setS({ ...s, ropa_ref: e.target.value })} placeholder="RoPA entry" /></label>
+              <label className="text-xs text-muted-foreground">Website-visitor signal review<Input className={cn(inputCls, "mt-1")} value={s.visitor_review_ref || ""} onChange={(e) => setS({ ...s, visitor_review_ref: e.target.value })} placeholder="Counsel memo or ticket" /></label>
+              <label className="text-xs text-muted-foreground">Europe: emails per account, ever<Input type="number" min={0} className={cn(inputCls, "mt-1")} value={s.eu_account_email_cap ?? 100} onChange={(e) => setS({ ...s, eu_account_email_cap: e.target.value })} /></label>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm sm:col-span-3"><input type="checkbox" checked={s.require_company_size !== false} onChange={(e) => setS({ ...s, require_company_size: e.target.checked })} /> Hold accounts with no known employee count or revenue (confidence gate G3)</label>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button size="sm" disabled={busy === "settings"} data-testid="compliance-records-save" onClick={() => saveSettings({
+                dpia_ref: (s.dpia_ref || "").trim(), dpia_date: s.dpia_date || "", ropa_ref: (s.ropa_ref || "").trim(), visitor_review_ref: (s.visitor_review_ref || "").trim(),
+                eu_account_email_cap: Math.max(0, Number(s.eu_account_email_cap ?? 100) || 0), require_company_size: s.require_company_size !== false,
+              })}>{busy === "settings" ? <Loader2 className="animate-spin" /> : <Check />} Save records</Button>
+            </div>
+          </>
+        )}
+      </Panel>
+
       <Panel title="Legitimate Interest Assessments" sub="GDPR Art. 6(1)(f). Outbound to a region stays blocked until its LIA is signed by compliance.">
         <ul className="divide-y divide-line/5">
           {lia.map((l) => (

@@ -30,6 +30,7 @@ export const NAV = [
           { tab: "new", label: "New for you" },
           { tab: "ready", label: "Ready for outreach" },
           { tab: "review", label: "Deep-dive review", badge: "dives" },
+          { tab: "territory", label: "Territories" },
           { tab: "setup", label: "Setup & sources" },
         ],
       },
@@ -116,7 +117,7 @@ const OUTBOUND_STAGE = { contacts: "detect", approvals: "compose", sequences: "s
 export const stageFor = (pathname, search) => {
   const tab = new URLSearchParams(search).get("tab");
   if (pathname.startsWith("/admin/pipeline")) return "all";
-  if (pathname.startsWith("/admin/radar")) return tab === "setup" ? null : RADAR_QUALIFY.has(tab) ? "qualify" : "detect";
+  if (pathname.startsWith("/admin/radar")) return tab === "setup" || tab === "territory" ? null : RADAR_QUALIFY.has(tab) ? "qualify" : "detect";
   if (pathname.startsWith("/admin/outbound")) return OUTBOUND_STAGE[tab] || (tab === "compliance" || tab === "health" ? null : "all");
   if (pathname.startsWith("/admin/leads")) return "respond";
   return null;

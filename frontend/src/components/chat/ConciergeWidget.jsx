@@ -298,7 +298,7 @@ export const ConciergeWidget = ({ defaultOpen = false }) => {
               {messages.length === 0 && (
                 <div className="space-y-4">
                   <div className="rounded-2xl rounded-bl-md border border-line/10 bg-muted px-4 py-3 text-sm text-foreground">
-                    {tx("Hi, I'm Sol. Ask me anything about Solix — archiving, application retirement, governed AI, pricing conversations, or how to get a demo.")}
+                    {tx("Hi, I'm Sol, Solix's AI assistant. Ask me anything about Solix — archiving, application retirement, governed AI, pricing conversations, or how to get a demo. A person on our team is always one message away.")}
                   </div>
                   <div className="grid gap-2">
                     {CHAT_SUGGESTIONS.map((s) => (

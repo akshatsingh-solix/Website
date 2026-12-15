@@ -5,7 +5,7 @@
 //   2. Where is every lead, and is every safety gate holding?   the five stages with their gates (G1–G11)
 //   3. Is MarkHub in sync with everything it talks to?           the sync map: sources in, channels and CRM out
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CheckCircle2, CircleDashed, Loader2, Lock, OctagonAlert, Repeat, ShieldCheck, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -14,6 +14,8 @@ import { fetchPipeline, formatApiError } from "@/lib/adminApi";
 import { ago, Panel, useLiveRefresh } from "@/components/admin/kit";
 import { EASE, LiveDot } from "@/components/admin/motion";
 import { MarkHubMark } from "@/components/admin/MarkHubBrand";
+import { useAdmin } from "@/components/admin/AdminAuth";
+import { LearningReview, Readiness } from "@/components/admin/GoLive";
 
 const TONE = {
   ok: { dot: "bg-emerald-400", text: "text-emerald-300", ring: "border-emerald-400/30 bg-emerald-400/[0.06]", label: "Holding" },
@@ -41,6 +43,8 @@ const worst = (gates) => (gates.some((g) => g.state === "block" || g.state === "
 export default function AdminPipeline() {
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [params] = useSearchParams();
+  const { user } = useAdmin();
   const load = useCallback((silent) => fetchPipeline({ fresh: silent }).then(setData).catch((e) => !silent && toast.error(formatApiError(e))), []);
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(() => load(true), 30000);
@@ -81,6 +85,8 @@ export default function AdminPipeline() {
         {current && <StageDetail stage={current} />}
       </section>
 
+      {learn && !learn.locked && <LearningReview isAdmin={user?.role === "admin"} focus={params.get("learn") === "1"} />}
+      <Readiness />
       <SyncMap connectors={data.connectors} control={data.control} />
       {data.control && <ControlPlane control={data.control} />}
     </div>

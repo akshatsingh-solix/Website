@@ -98,7 +98,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto border-line/10 bg-background text-foreground sm:max-w-2xl" data-testid="account-drawer">
         {!a ? (
-          <div className="grid h-full place-items-center"><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>
+          <div className="grid h-full place-items-center"><SheetTitle className="sr-only">Loading account</SheetTitle><SheetDescription className="sr-only">The account's details are loading.</SheetDescription><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>
         ) : (
           <>
             <SheetHeader className="text-left">

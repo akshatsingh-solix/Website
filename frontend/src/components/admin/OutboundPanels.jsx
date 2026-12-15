@@ -257,6 +257,21 @@ export function ContactsPanel() {
 
 const blankStep = (day) => ({ day, subject_a: "", body_a: "", subject_b: "", body_b: "" });
 
+// Mirrors outbound.lint_sequence on the server (spec §10), so the editor warns before saving.
+const lintSequence = (seq) => {
+  const out = [];
+  const steps = seq?.steps || [];
+  if (steps.length && ["body_a", "body_b", "body"].some((k) => /https?:\/\/|\{resource_link\}|<a\s/i.test(steps[0]?.[k] || ""))) {
+    out.push("The first email has a link: plain text with no links in the first touch reaches more inboxes.");
+  }
+  steps.slice(1).forEach((b, i) => {
+    const a = steps[i];
+    const gap = (Number(b.day) || 0) - (Number(a.day) || 0);
+    if (gap < 3) out.push(`Touches on day ${a.day || 0} and day ${b.day || 0} are ${gap} day(s) apart: space them 3-5 days.`);
+  });
+  return out;
+};
+
 export function SequencesPanel() {
   const can = useCan();
   const [seqs, setSeqs] = useState([]);
@@ -311,6 +326,11 @@ export function SequencesPanel() {
             </div>
           ))}
         </div>
+        {lintSequence(editing).length > 0 && (
+          <ul className="mt-4 space-y-1 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] p-3 text-xs text-amber-200" data-testid="sequence-lint">
+            {lintSequence(editing).map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        )}
         <div className="mt-4 flex flex-wrap justify-between gap-2">
           <Button size="sm" variant="outline" onClick={() => set({ steps: [...editing.steps, blankStep((editing.steps.at(-1)?.day || 0) + 4)] })}><Plus /> Add email</Button>
           <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button size="sm" disabled={busy} onClick={save}>{busy ? <Loader2 className="animate-spin" /> : <Check />} Save sequence</Button></div>
@@ -324,7 +344,8 @@ export function SequencesPanel() {
         {seqs.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
             <div><p className="font-medium">{s.name} {!s.active && <span className="text-xs text-muted-foreground">(inactive)</span>}</p>
-              <p className="text-xs text-muted-foreground">{s.region.toUpperCase()} · {s.steps.length} emails on days {s.steps.map((x) => x.day).join(", ")} · {s.enrolled} enrolled{s.provider ? ` · ${s.provider}` : ""}{s.ab_winner ? ` · variant ${s.ab_winner} won` : ""}</p></div>
+              <p className="text-xs text-muted-foreground">{s.region.toUpperCase()} · {s.steps.length} emails on days {s.steps.map((x) => x.day).join(", ")} · {s.enrolled} enrolled{s.provider ? ` · ${s.provider}` : ""}{s.ab_winner ? ` · variant ${s.ab_winner} won` : ""}</p>
+              {s.warnings?.length > 0 && <p className="mt-1 text-xs text-amber-300" data-testid="sequence-warning">{s.warnings.join(" ")}</p>}</div>
             {can("editLeads") && <Button size="sm" variant="outline" onClick={() => setEditing(JSON.parse(JSON.stringify(s)))}>Edit</Button>}
           </li>
         ))}

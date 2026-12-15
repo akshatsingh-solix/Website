@@ -258,6 +258,7 @@ export const fetchResearchQueue = (status = "draft") => adminApi.get("/admin/rad
 export const reviewResearch = (id, body) => adminApi.patch(`/admin/radar/research/${id}`, body).then((r) => r.data);
 export const promoteToLead = (id, body) => adminApi.post(`/admin/radar/accounts/${id}/promote`, body).then((r) => r.data);
 export const fetchTerritories = () => adminApi.get("/admin/radar/territories").then((r) => r.data);
+export const fetchTerritoryAtlas = () => adminApi.get("/admin/radar/atlas", { fresh: true }).then((r) => r.data);
 export const saveTerritories = (body) => adminApi.put("/admin/radar/territories", body).then((r) => r.data);
 export const previewRouting = (params) => adminApi.get("/admin/radar/routing/preview", { params: clean(params) }).then((r) => r.data);
 export const fetchRadarConfig = () => adminApi.get("/admin/radar/config").then((r) => r.data);
@@ -352,6 +353,11 @@ export const fetchHome = (view) => adminApi.get("/admin/home", { params: view ? 
 // EchoLocate journey (pipeline.py): every stage, gate, waiting task and connector in one read; badges for the sidebar.
 export const fetchPipeline = (opts = {}) => adminApi.get("/admin/pipeline", { fresh: opts.fresh }).then((r) => r.data);
 export const fetchPipelineBadges = () => adminApi.get("/admin/pipeline/badges", { fresh: true }).then((r) => r.data);
+// Go-live readiness (sandbox and live checklists) and the weekly signal-weight review.
+export const fetchReadiness = () => adminApi.get("/admin/pipeline/readiness", { fresh: true, timeout: 30000 }).then((r) => r.data);
+export const fetchLearning = () => adminApi.get("/admin/outbound/learn", { fresh: true }).then((r) => r.data);
+export const decideLearning = (id, approve) => adminApi.post(`/admin/outbound/learn/proposals/${id}`, { approve }).then((r) => r.data);
+export const saveLearningSettings = (body) => adminApi.put("/admin/outbound/learn/settings", body).then((r) => r.data);
 
 // Data accuracy (Radar), product fit, persona first touch and the weekly intelligence review.
 export const confirmAccountFields = (id, fields, audit = false) => adminApi.post(`/admin/radar/accounts/${id}/confirm`, { fields, audit }).then((r) => r.data);
