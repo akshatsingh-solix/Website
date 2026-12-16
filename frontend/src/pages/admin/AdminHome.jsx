@@ -7,6 +7,42 @@ import { BarList, CHANNEL_LABELS, Panel, SERIES, STAGE_LABELS, StatTile, useLive
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Segmented } from "@/components/admin/motion";
 import { IntelligenceBrief } from "@/components/admin/RadarIntel";
+import { DealDrawer, DealStage, money } from "@/components/admin/crmKit";
+
+/** Pipeline from Digiprise: the person's own deals (reps) or their team's (managers). */
+function CrmCard({ c }) {
+  const [deal, setDeal] = useState(null);
+  if (!c) return null;
+  const list = c.overdue?.length ? c.overdue : c.closing;
+  return (
+    <Panel title={c.scope === "own" ? "My pipeline" : c.scope === "team" ? "Team pipeline" : "Pipeline"} sub="From Digiprise"
+      action={<Link to="/admin/crm" className="text-xs text-primary-ink hover:underline">Open CRM</Link>} testId="home-crm">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[["Open", money(c.open_amount), `${c.open_count} deals`], ["Won this quarter", money(c.won_quarter), `${c.won_quarter_count} deals`],
+          ["Closing this quarter", money(c.closing_quarter), `${c.closing_quarter_count} deals`], ["Overdue", c.overdue_count, "past close date"]].map(([l, v, sub]) => (
+          <div key={l} className="rounded-xl border border-line/10 p-3"><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{l}</p><p className="mt-1 font-display text-xl">{v}</p><p className="text-xs text-muted-foreground">{sub}</p></div>
+        ))}
+      </div>
+      {list?.length > 0 && (
+        <>
+          <p className="mb-1 mt-4 text-xs text-muted-foreground">{c.overdue?.length ? "Overdue: update the stage or close date" : "Closing this quarter"}</p>
+          <ul>{list.map((d) => (
+            <li key={d.id}><button type="button" onClick={() => setDeal(d.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-line/5">
+              <span className="truncate">{d.name}</span><span className="flex shrink-0 items-center gap-2"><DealStage deal={d} /><span className="font-mono text-xs">{money(d.amount)}</span></span>
+            </button></li>
+          ))}</ul>
+        </>
+      )}
+      {c.moves?.length > 0 && (
+        <>
+          <p className="mb-1 mt-4 text-xs text-muted-foreground">Changes this week</p>
+          <ul className="space-y-1 text-sm">{c.moves.map((m) => <li key={m.id} className="truncate"><span className="text-muted-foreground">{m.label}:</span> {m.deal_name}</li>)}</ul>
+        </>
+      )}
+      <DealDrawer dealId={deal} onClose={() => setDeal(null)} />
+    </Panel>
+  );
+}
 
 const ExecutiveDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const VIEWS = [
@@ -107,6 +143,7 @@ function RepView({ d }) {
   const a = d.accounts;
   return (
     <div className="space-y-6">
+      <CrmCard c={d.crm} />
       <Grid>
         {a && <StatTile label="My accounts" value={a.total} icon={Crosshair} testId="home-rep-accounts" />}
         {a && <StatTile label="Next steps waiting" value={a.todo.length} icon={ListTodo} accent={SERIES.mqls} />}
@@ -159,6 +196,7 @@ function ManagerView({ d }) {
   const cov = d.coverage;
   return (
     <div className="space-y-6">
+      <CrmCard c={d.crm} />
       {cov && (
         <Grid>
           <StatTile label="Strong, unassigned" value={cov.unassigned_strong} icon={Target} accent={ACCENT_ALERT} testId="home-mgr-unassigned" />

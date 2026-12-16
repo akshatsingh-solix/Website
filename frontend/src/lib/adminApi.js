@@ -383,3 +383,66 @@ export const revertTuning = (id) => adminApi.post(`/admin/intelligence/tuning/${
 // Phone numbers: a contact's direct line or mobile, and the account's published numbers.
 export const findContactPhone = (id) => adminApi.post(`/admin/outbound/contacts/${id}/find-phone`, null, { timeout: 120000 }).then((r) => r.data);
 export const findAccountPhones = (id) => adminApi.post(`/admin/radar/accounts/${id}/phones`, null, { timeout: 120000 }).then((r) => r.data);
+
+// --- CRM (Digiprise deals, companies, contacts) ---------------------------------------------------------------------
+const crmParams = (p) => {
+  const out = {};
+  Object.entries(p || {}).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return;
+    out[k] = Array.isArray(v) ? v.join("|") : v;
+  });
+  return out;
+};
+export const fetchCrmMeta = () => adminApi.get("/admin/crm/meta").then((r) => r.data);
+export const fetchCrmOverview = (p) => adminApi.get("/admin/crm/overview", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmDeals = (p) => adminApi.get("/admin/crm/deals", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmDeal = (id) => adminApi.get(`/admin/crm/deals/${id}`, { fresh: true }).then((r) => r.data);
+export const patchCrmDeal = (id, body) => adminApi.patch(`/admin/crm/deals/${id}`, body).then((r) => r.data);
+export const createCrmDeal = (body) => adminApi.post("/admin/crm/deals", body).then((r) => r.data);
+export const fetchCrmAnalytics = (p) => adminApi.get("/admin/crm/analytics", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmMovement = (p) => adminApi.get("/admin/crm/movement", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmQuality = () => adminApi.get("/admin/crm/quality").then((r) => r.data);
+export const fetchCrmCompanies = (p) => adminApi.get("/admin/crm/companies", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmCompany = (id) => adminApi.get(`/admin/crm/companies/${id}`).then((r) => r.data);
+export const fetchCrmContacts = (p) => adminApi.get("/admin/crm/contacts", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmLookup = (p) => adminApi.get("/admin/crm/lookup", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmReports = () => adminApi.get("/admin/crm/reports", { fresh: true }).then((r) => r.data);
+export const saveCrmReport = (body, id) => (id ? adminApi.put(`/admin/crm/reports/${id}`, body) : adminApi.post("/admin/crm/reports", body)).then((r) => r.data);
+export const deleteCrmReport = (id) => adminApi.delete(`/admin/crm/reports/${id}`);
+export const crmExport = (kind, p) => adminApi.get(`/admin/crm/export/${kind}.csv`, { params: crmParams(p), responseType: "blob" }).then((r) => r.data);
+export const fetchCrmSettings = () => adminApi.get("/admin/crm/settings", { fresh: true }).then((r) => r.data);
+export const saveCrmSettings = (body) => adminApi.put("/admin/crm/settings", body).then((r) => r.data);
+export const fetchCrmImports = () => adminApi.get("/admin/crm/imports", { fresh: true }).then((r) => r.data);
+export const relinkCrm = () => adminApi.post("/admin/crm/relink", null, { timeout: 300000 }).then((r) => r.data);
+export const fetchCrmStatus = () => adminApi.get("/admin/crm/status", { fresh: true }).then((r) => r.data);
+/** Send a file in 4 MB pieces; a dropped piece is retried from where the server says it stopped. */
+export const uploadCrmFile = async (file, onProgress) => {
+  const { id, chunk_size: size } = (await adminApi.post("/admin/crm/uploads", { filename: file.name, size: file.size })).data;
+  let offset = 0;
+  while (offset < file.size) {
+    const piece = file.slice(offset, offset + size);
+    let tries = 0;
+    for (;;) {
+      try {
+        const r = await adminApi.put(`/admin/crm/uploads/${id}`, piece, { params: { offset }, headers: { "Content-Type": "application/octet-stream" }, timeout: 120000 });
+        offset = r.data.received;
+        break;
+      } catch (err) {
+        if (++tries >= 5) throw err;
+        await new Promise((res) => setTimeout(res, 1500 * tries));
+      }
+    }
+    onProgress?.(Math.min(1, offset / file.size));
+  }
+  return id;
+};
+export const previewCrmUpload = (id, body = {}) => adminApi.post(`/admin/crm/uploads/${id}/preview`, body, { timeout: 120000 }).then((r) => r.data);
+export const importCrmUpload = (id, body) => adminApi.post(`/admin/crm/uploads/${id}/import`, body).then((r) => r.data);
+export const fetchDigiprise = () => adminApi.get("/admin/crm/connection", { fresh: true }).then((r) => r.data);
+export const saveDigiprise = (body) => adminApi.put("/admin/crm/connection", body).then((r) => r.data);
+export const testDigiprise = () => adminApi.post("/admin/crm/connection/test", null, { timeout: 90000 }).then((r) => r.data);
+export const syncDigiprise = (body = {}) => adminApi.post("/admin/crm/connection/sync", body, { timeout: 600000 }).then((r) => r.data);
+export const fetchDigipriseLog = () => adminApi.get("/admin/crm/connection/log", { fresh: true }).then((r) => r.data);
+export const fetchCore = () => adminApi.get("/admin/core", { fresh: true }).then((r) => r.data);
+export const saveCore = (body) => adminApi.put("/admin/core", body).then((r) => r.data);
+export const setCoreOwner = (userId, owner) => adminApi.put(`/admin/core/owners/${userId}`, { owner }).then((r) => r.data);

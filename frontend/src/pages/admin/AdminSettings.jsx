@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { fetchNotifications, fetchSettings, formatApiError, saveSettings } from "@/lib/adminApi";
 import { SalesPeople } from "@/components/admin/SalesPeople";
 import { PasswordCard, ScoringCard, UsersCard } from "@/components/admin/SettingsCards";
-import { useCan } from "@/components/admin/kit";
+import { hasCore, useCan } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
+import { CoreControlsCard, CrmDataCard, DigipriseCard } from "@/components/admin/CrmSettings";
 import { AccessCard } from "@/components/admin/AccessCard";
 import { InternalTrafficCard } from "@/components/admin/InternalTraffic";
 
@@ -16,6 +18,7 @@ const STATUS = { sent: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10
 
 export default function AdminSettings() {
   const can = useCan();
+  const { user } = useAdmin();
   const [settings, setSettings] = useState(null);
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
@@ -51,7 +54,16 @@ export default function AdminSettings() {
         </div>
       </div>
 
-      {can("manage") && <div className="mt-6"><AccessCard /></div>}
+      {user?.owner && <div className="mt-6"><CoreControlsCard /></div>}
+
+      {can("manage") && hasCore(user, "access") && <div className="mt-6"><AccessCard /></div>}
+
+      {(hasCore(user, "crm_data") || hasCore(user, "crm_connection")) && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <CrmDataCard />
+          <DigipriseCard />
+        </div>
+      )}
 
       <div className="mt-6"><SalesPeople /></div>
 

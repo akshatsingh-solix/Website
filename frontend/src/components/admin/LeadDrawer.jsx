@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Ban, Bot, CalendarCheck, Check, Crosshair, FileText, History, Loader2, Mail, MousePointerClick, RefreshCw, Send, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { OwnerHistory } from "@/components/admin/OwnerHistory";
+import { CrmContext } from "@/components/admin/crmKit";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,6 +214,8 @@ export function LeadDrawer({ id, meta, onClose, onChanged }) {
             )}
 
             <Linked data={data} />
+
+            <CrmContext email={lead.email} />
 
             <section className="mt-6">
               <p className="eyebrow mb-2">Profile & source</p>

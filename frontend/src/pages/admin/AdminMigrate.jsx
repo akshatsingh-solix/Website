@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import {
   cancelMigration, downloadRedirects, fetchMigration, fetchMigrations, formatApiError, previewMigration, startMigration,
 } from "@/lib/adminApi";
-import { Badge, Panel, ago, fmtDate, fmtDateTime, inputCls, selectCls, useCan } from "@/components/admin/kit";
+import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls, useCan } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 import { TYPE_LABELS } from "@/pages/admin/AdminContent";
 
 const SOURCES = [
@@ -102,6 +103,7 @@ function JobCard({ job, onCancel }) {
 }
 
 export default function AdminMigrate() {
+  const { user } = useAdmin();
   const can = useCan();
   const [source, setSource] = useState("link");
   const [url, setUrl] = useState("");
@@ -178,6 +180,7 @@ export default function AdminMigrate() {
 
   const doStart = async () => {
     const what = opts.status === "published" ? "published on your site with their original dates" : "saved as drafts for review";
+    if (!hasCore(user, "data_admin")) { toast.info(OWNER_ONLY_NOTE); return; }
     if (!window.confirm(`Start the migration? Items will be ${what}. Existing items are ${opts.on_conflict === "update" ? "updated" : "left alone"}.`)) return;
     setBusy("start");
     try {

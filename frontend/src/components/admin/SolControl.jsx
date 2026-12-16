@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge, Panel, StatTile, ago, inputCls, selectCls } from "@/components/admin/kit";
+import { Badge, Panel, StatTile, ago, inputCls, selectCls, hasCore } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import {
   addSolLearned, clearSolCache, deleteSolLearned, dismissSolGap, fetchSolConfig, fetchSolGaps, fetchSolInsights, fetchSolLearned,
@@ -30,7 +30,7 @@ const Row = ({ label, help, children }) => (
 // ---------------------------------------------------------------- Control
 export const SolControlTab = () => {
   const { user } = useAdmin();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" && hasCore(user, "ai_tools");
   const [data, setData] = useState(null);
   const [cfg, setCfg] = useState(null);
   const [rows, setRows] = useState([]);

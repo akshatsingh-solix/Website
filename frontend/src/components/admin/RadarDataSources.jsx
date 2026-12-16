@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchRadarProviders, formatApiError, saveRadarProviders, testRadarProvider } from "@/lib/adminApi";
-import { Panel, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
+import { OWNER_ONLY_NOTE, Panel, fmtDate, hasCore, inputCls, selectCls } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 import { cn } from "@/lib/utils";
 
 // Every Radar function walks a chain of (mostly free) providers: one that is rate limited or out of
@@ -75,6 +76,8 @@ function AllowanceEditor({ p, limits, onSave, onClose, busy }) {
 }
 
 export function RadarDataSources() {
+  const { user } = useAdmin();
+  const canChange = hasCore(user, "integrations");
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(null);
   const [tests, setTests] = useState({});
@@ -84,6 +87,7 @@ export function RadarDataSources() {
   useEffect(() => { load(); }, [load]);
 
   const save = async (body, label) => {
+    if (!canChange) { toast.info(OWNER_ONLY_NOTE); throw new Error("owner only"); }
     setBusy(label);
     try {
       setData(await saveRadarProviders(body));

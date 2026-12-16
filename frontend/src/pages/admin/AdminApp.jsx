@@ -27,6 +27,7 @@ const pages = {
   Outbound: () => import("@/pages/admin/AdminOutbound"),
   Tools: () => import("@/pages/admin/AdminTools"),
   Pipeline: () => import("@/pages/admin/AdminPipeline"),
+  Crm: () => import("@/pages/admin/AdminCrm"),
 };
 const AdminLayout = lazy(pages.Layout);
 const AdminHome = lazy(pages.Home);
@@ -44,6 +45,7 @@ const AdminRadar = lazy(pages.Radar);
 const AdminOutbound = lazy(pages.Outbound);
 const AdminTools = lazy(pages.Tools);
 const AdminPipeline = lazy(pages.Pipeline);
+const AdminCrm = lazy(pages.Crm);
 
 // Fetch the other admin pages while the browser is idle, one at a time, so
 // switching tabs later never waits on the network.
@@ -66,6 +68,7 @@ export default function AdminApp() {
             <Route index element={<AdminHome />} />
             <Route path="pipeline" element={<AdminPipeline />} />
             <Route path="leads" element={<AdminLeads />} />
+            <Route path="crm" element={<AdminCrm />} />
             <Route path="radar" element={<AdminRadar />} />
             <Route path="outbound" element={<AdminOutbound />} />
             <Route path="inbox" element={<AdminSubmissions />} />

@@ -9,7 +9,7 @@ import {
   createMcpToken, dryRunTool, executeTool, fetchMcpTokens, fetchToolAudit, fetchTools, formatApiError, revokeMcpToken, routeTools, runRouterEval, saveToolPolicy,
 } from "@/lib/adminApi";
 import { useAdmin } from "@/components/admin/AdminAuth";
-import { Badge, Panel, StatTile, ago, inputCls, selectCls } from "@/components/admin/kit";
+import { Badge, OWNER_ONLY_NOTE, Panel, StatTile, ago, hasCore, inputCls, selectCls } from "@/components/admin/kit";
 
 const ACCESS_TONE = { read: "border-sky-400/40 text-sky-200", write: "border-amber-400/40 text-amber-200", delete: "border-red-400/40 text-red-200" };
 const API_BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
@@ -191,7 +191,11 @@ function McpPanel({ role }) {
 function PolicyPanel({ policy, tools, onSaved }) {
   const [p, setP] = useState(policy);
   useEffect(() => setP(policy), [policy]);
-  const save = async (patch) => { if (await call(() => saveToolPolicy(patch), "Policy saved")) onSaved(); };
+  const { user } = useAdmin();
+  const save = async (patch) => {
+    if (!hasCore(user, "ai_tools")) { toast.info(OWNER_ONLY_NOTE); return; }
+    if (await call(() => saveToolPolicy(patch), "Policy saved")) onSaved();
+  };
   return (
     <Panel title="Policy (admins)" testId="policy-panel" sub="Kill switches that apply to every AI surface at once.">
       <div className="space-y-3 text-sm">

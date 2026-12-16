@@ -231,7 +231,7 @@ export function HealthPanel() {
           </div>
         </Panel>
       )}
-      {can("manage") && h.outbox.failed > 0 && <FailedDeliveries onRetry={(id) => doit(`r${id}`, () => retryOutbox(id), "Retried")} />}
+      {can("manage") && int && h.outbox.failed > 0 && <FailedDeliveries onRetry={(id) => doit(`r${id}`, () => retryOutbox(id), "Retried")} />}
     </div>
   );
 }
