@@ -453,4 +453,9 @@ export const setCoreOwner = (userId, owner) => adminApi.put(`/admin/core/owners/
 export const fetchStorage = () => adminApi.get("/admin/storage", { fresh: true }).then((r) => r.data);
 export const saveStorage = (body) => adminApi.put("/admin/storage", body).then((r) => r.data);
 export const cleanStorage = () => adminApi.post("/admin/storage/cleanup", null, { timeout: 300000 }).then((r) => r.data);
+// File storage (owner only): uploaded files in an S3-compatible bucket instead of the database.
+export const fetchFileStore = () => adminApi.get("/admin/storage/files", { fresh: true }).then((r) => r.data);
+export const saveFileStore = (body) => adminApi.put("/admin/storage/files", body).then((r) => r.data);
+export const testFileStore = () => adminApi.post("/admin/storage/files/test", null, { timeout: 60000 }).then((r) => r.data);
+export const moveFilesNow = () => adminApi.post("/admin/storage/files/move", null, { timeout: 300000 }).then((r) => r.data);
 export const deleteCrmData = (confirm) => adminApi.post("/admin/storage/crm/delete", { confirm }, { timeout: 300000 }).then((r) => r.data);

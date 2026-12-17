@@ -1,12 +1,12 @@
 // Database storage (owner only). MarkHub keeps usage under a target share of the database plan by clearing old logs,
 // caches and raw page events; business records are never removed here.
 import { useEffect, useState } from "react";
-import { HardDrive, Loader2, Save, Sparkles, Trash2 } from "lucide-react";
+import { CheckCircle2, CloudUpload, HardDrive, Loader2, PlugZap, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cleanStorage, deleteCrmData, fetchStorage, formatApiError, saveStorage } from "@/lib/adminApi";
+import { cleanStorage, deleteCrmData, fetchFileStore, fetchStorage, formatApiError, moveFilesNow, saveFileStore, saveStorage, testFileStore } from "@/lib/adminApi";
 import { ago, hasCore } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 
@@ -30,6 +30,73 @@ const Bar = ({ u }) => {
       <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
         <span><span className="font-mono text-foreground">{u.used_mb} MB</span> of {u.limit_mb} MB · <span className="font-mono text-foreground">{u.pct}%</span></span>
         <span>Target {u.target_pct}% · Ceiling {u.ceiling_pct}% · Room before ceiling <span className="font-mono">{Math.max(0, u.room_mb)} MB</span></span>
+      </div>
+    </div>
+  );
+};
+
+// Uploaded files kept in Cloudflare R2 or Amazon S3, with only a small record of each in the database.
+const FileStorage = ({ onChange }) => {
+  const [d, setD] = useState(null);
+  const [form, setForm] = useState({ endpoint: "", bucket: "", region: "auto", access_key: "", secret: "" });
+  const [busy, setBusy] = useState("");
+  const load = () => fetchFileStore().then((r) => {
+    setD(r);
+    setForm((f) => ({ ...f, endpoint: r.config.endpoint, bucket: r.config.bucket, region: r.config.region || "auto", access_key: r.config.access_key }));
+  }).catch(() => {});
+  useEffect(() => { load(); }, []);
+  // While files are moving (25 a minute), refresh the counts.
+  const moving = d?.config.ready && d.status.in_database > 0;
+  useEffect(() => {
+    if (!moving) return undefined;
+    const id = setInterval(() => { fetchFileStore().then(setD).catch(() => {}); }, 30000);
+    return () => clearInterval(id);
+  }, [moving]);
+  if (!d) return null;
+  const st = d.status;
+  const total = st.in_database + st.in_storage;
+  const pct = total ? Math.round((st.in_storage / total) * 100) : 0;
+  const act = async (kind, fn, ok) => {
+    setBusy(kind);
+    try { const r = await fn(); const msg = ok(r); if (msg) toast.success(msg); load(); onChange(); } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
+  };
+  const save = () => act("save", () => {
+    const body = { endpoint: form.endpoint, bucket: form.bucket, region: form.region || "auto", access_key: form.access_key };
+    if (form.secret) body.secret = form.secret;
+    return saveFileStore(body).then((r) => { setForm((f) => ({ ...f, secret: "" })); return r; });
+  }, (r) => (r.config.ready ? "Saved. Files start moving within a minute." : "Saved"));
+  const test = () => act("test", testFileStore, (r) => { if (!r.ok) throw new Error(r.error); return "Connected: a test file was written, read back and removed"; });
+  return (
+    <div className="mt-6 rounded-xl border border-line/10 p-4" data-testid="file-storage">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="flex items-center gap-2 text-sm font-medium"><CloudUpload className="h-4 w-4 text-primary" /> File storage
+            {d.config.ready && <span className="inline-flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> Connected</span>}</p>
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Uploaded PDFs and images belong in file storage, not in the database. Connect a private bucket in
+            Cloudflare R2 (free up to 10 GB) or Amazon S3. Existing files move across on their own, 25 a minute, each checked before its database copy is removed. Links stay the same.</p>
+        </div>
+      </div>
+      <div className="mt-3 text-xs text-muted-foreground">
+        <div className="h-2 overflow-hidden rounded-full bg-line/10"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${pct}%` }} /></div>
+        <p className="mt-1.5"><span className="font-mono text-foreground">{st.in_storage}</span> files in file storage ({st.in_storage_mb} MB) ·{" "}
+          <span className="font-mono text-foreground">{st.in_database}</span> still in the database ({st.in_database_mb} MB)
+          {moving && " · moving"}</p>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {[["endpoint", "Endpoint", "https://<account id>.r2.cloudflarestorage.com"], ["bucket", "Bucket", "markhub-files"], ["region", "Region", "auto"],
+          ["access_key", "Access key ID", ""], ["secret", "Secret access key", d.config.has_secret ? "Saved. Type to replace" : ""]].map(([k, label, ph]) => (
+          <label key={k} className="text-xs text-muted-foreground">{label}
+            <Input className="mt-1" type={k === "secret" ? "password" : "text"} autoComplete="off" value={form[k]} placeholder={ph}
+              onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" disabled={!!busy} onClick={save}>{busy === "save" ? <Loader2 className="animate-spin" /> : <Save />} Save</Button>
+        <Button variant="outline" disabled={!!busy || !(d.config.endpoint && d.config.bucket && d.config.has_secret)} onClick={test}>
+          {busy === "test" ? <Loader2 className="animate-spin" /> : <PlugZap />} Test</Button>
+        <Button disabled={!!busy || !moving} onClick={() => act("move", moveFilesNow, (r) => `Moved ${r.moved} files (${r.freed_mb} MB freed)${r.failed ? `, ${r.failed} left in the database` : ""}`)}>
+          {busy === "move" ? <Loader2 className="animate-spin" /> : <CloudUpload />} Move now</Button>
       </div>
     </div>
   );
@@ -79,6 +146,8 @@ export const StorageCard = () => {
           ))}</ul>
         </div>
       </div>
+
+      <FileStorage onChange={load} />
 
       <div className="mt-6 flex flex-wrap items-end gap-3">
         {[["limit_mb", "Plan size (MB)"], ["target_pct", "Target %"], ["ceiling_pct", "Ceiling %"]].map(([k, label]) => (
