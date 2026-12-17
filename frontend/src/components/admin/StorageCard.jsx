@@ -38,11 +38,11 @@ const Bar = ({ u }) => {
 // Uploaded files kept in Cloudflare R2 or Amazon S3, with only a small record of each in the database.
 const FileStorage = ({ onChange }) => {
   const [d, setD] = useState(null);
-  const [form, setForm] = useState({ endpoint: "", bucket: "", region: "auto", access_key: "", secret: "" });
+  const [form, setForm] = useState({ endpoint: "", bucket: "", region: "", access_key: "", secret: "" });
   const [busy, setBusy] = useState("");
   const load = () => fetchFileStore().then((r) => {
     setD(r);
-    setForm((f) => ({ ...f, endpoint: r.config.endpoint, bucket: r.config.bucket, region: r.config.region || "auto", access_key: r.config.access_key }));
+    setForm((f) => ({ ...f, endpoint: r.config.endpoint, bucket: r.config.bucket, region: r.config.region === "auto" ? "" : r.config.region, access_key: r.config.access_key }));
   }).catch(() => {});
   useEffect(() => { load(); }, []);
   // While files are moving (25 a minute), refresh the counts.
@@ -61,7 +61,7 @@ const FileStorage = ({ onChange }) => {
     try { const r = await fn(); const msg = ok(r); if (msg) toast.success(msg); load(); onChange(); } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
   };
   const save = () => act("save", () => {
-    const body = { endpoint: form.endpoint, bucket: form.bucket, region: form.region || "auto", access_key: form.access_key };
+    const body = { endpoint: form.endpoint, bucket: form.bucket, region: form.region.trim(), access_key: form.access_key };
     if (form.secret) body.secret = form.secret;
     return saveFileStore(body).then((r) => { setForm((f) => ({ ...f, secret: "" })); return r; });
   }, (r) => (r.config.ready ? "Saved. Files start moving within a minute." : "Saved"));
@@ -73,7 +73,7 @@ const FileStorage = ({ onChange }) => {
           <p className="flex items-center gap-2 text-sm font-medium"><CloudUpload className="h-4 w-4 text-primary" /> File storage
             {d.config.ready && <span className="inline-flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> Connected</span>}</p>
           <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Uploaded PDFs and images belong in file storage, not in the database. Connect a private bucket in
-            Cloudflare R2 (free up to 10 GB) or Amazon S3. Existing files move across on their own, 25 a minute, each checked before its database copy is removed. Links stay the same.</p>
+            Backblaze B2 (free up to 10 GB, no card needed), Supabase Storage, Cloudflare R2 or Amazon S3. Existing files move across on their own, 25 a minute, each checked before its database copy is removed. Links stay the same.</p>
         </div>
       </div>
       <div className="mt-3 text-xs text-muted-foreground">
@@ -83,8 +83,9 @@ const FileStorage = ({ onChange }) => {
           {moving && " · moving"}</p>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {[["endpoint", "Endpoint", "https://<account id>.r2.cloudflarestorage.com"], ["bucket", "Bucket", "markhub-files"], ["region", "Region", "auto"],
-          ["access_key", "Access key ID", ""], ["secret", "Secret access key", d.config.has_secret ? "Saved. Type to replace" : ""]].map(([k, label, ph]) => (
+        {[["endpoint", "Endpoint", "https://s3.us-west-004.backblazeb2.com"], ["bucket", "Bucket", "solix-markhub-files"],
+          ["region", "Region (blank for Backblaze)", ""], ["access_key", "Access key ID (Backblaze: keyID)", ""],
+          ["secret", "Secret (Backblaze: applicationKey)", d.config.has_secret ? "Saved. Type to replace" : ""]].map(([k, label, ph]) => (
           <label key={k} className="text-xs text-muted-foreground">{label}
             <Input className="mt-1" type={k === "secret" ? "password" : "text"} autoComplete="off" value={form[k]} placeholder={ph}
               onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
