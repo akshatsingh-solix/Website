@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cleanStorage, deleteCrmData, fetchFileStore, fetchStorage, formatApiError, moveFilesNow, saveFileStore, saveStorage, testFileStore } from "@/lib/adminApi";
+import { cleanStorage, deleteCrmData, deleteDatabase, fetchFileStore, fetchStorage, formatApiError, moveFilesNow, saveFileStore, saveStorage, testFileStore } from "@/lib/adminApi";
 import { ago, hasCore } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 
@@ -103,6 +103,28 @@ const FileStorage = ({ onChange }) => {
   );
 };
 
+// Atlas counts every database on the cluster. Others (old copies, test databases) can be deleted here.
+const Databases = ({ u, busy, run }) => {
+  const [confirm, setConfirm] = useState({});
+  const others = (u.databases || []).filter((d) => !d.current);
+  if (!others.length) return null;
+  return (
+    <div className="mt-4 rounded-xl border border-line/10 p-4" data-testid="other-databases">
+      <p className="text-sm font-medium">Other databases on this cluster · {u.other_databases_mb} MB</p>
+      <p className="mt-1 text-xs text-muted-foreground">Atlas counts these against the same plan. MarkHub doesn't use them. Delete one only if you know it isn't needed: type its name to confirm.</p>
+      <ul className="mt-3 space-y-2 text-sm">{others.map((d) => (
+        <li key={d.name} className="flex flex-wrap items-center gap-2">
+          <span className="min-w-40 font-mono">{d.name}</span><span className="w-20 font-mono text-xs text-muted-foreground">{d.mb} MB</span>
+          <Input className="w-48" value={confirm[d.name] || ""} placeholder={d.name} onChange={(e) => setConfirm({ ...confirm, [d.name]: e.target.value })} />
+          <Button size="sm" variant="destructive" disabled={!!busy || (confirm[d.name] || "").trim() !== d.name}
+            onClick={() => run(`db-${d.name}`, () => deleteDatabase(d.name, confirm[d.name]), () => `Database ${d.name} deleted`)}>
+            {busy === `db-${d.name}` ? <Loader2 className="animate-spin" /> : <Trash2 />} Delete</Button>
+        </li>
+      ))}</ul>
+    </div>
+  );
+};
+
 export const StorageCard = () => {
   const { user } = useAdmin();
   const [data, setData] = useState(null);
@@ -128,6 +150,17 @@ export const StorageCard = () => {
         </div>
       </header>
       <Bar u={u} />
+      {data.writes_blocked && (
+        <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200" data-testid="writes-blocked">
+          MongoDB Atlas is refusing writes because the plan is full. With file storage connected, MarkHub moves all uploaded files out in one step
+          and Atlas allows writes again shortly after. Nothing to do here.</p>
+      )}
+      {data.files_rescue?.phase === "restoring" && (
+        <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">
+          Files are in file storage. {data.files_rescue.waiting} file records are waiting for Atlas to allow writes; they are put back every minute until it does. Files keep working meanwhile.</p>
+      )}
+      {data.files_rescue?.error && <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">File move stopped: {data.files_rescue.error}</p>}
+      <Databases u={u} busy={busy} run={run} />
       {u.pct > u.ceiling_pct && <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">Above the ceiling. Imports are paused until there is room.</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
