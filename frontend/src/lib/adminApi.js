@@ -413,7 +413,9 @@ export const crmExport = (kind, p) => adminApi.get(`/admin/crm/export/${kind}.cs
 export const fetchCrmSettings = () => adminApi.get("/admin/crm/settings", { fresh: true }).then((r) => r.data);
 export const saveCrmSettings = (body) => adminApi.put("/admin/crm/settings", body).then((r) => r.data);
 export const fetchCrmImports = () => adminApi.get("/admin/crm/imports", { fresh: true }).then((r) => r.data);
-export const relinkCrm = () => adminApi.post("/admin/crm/relink", null, { timeout: 300000 }).then((r) => r.data);
+export const relinkCrm = () => adminApi.post("/admin/crm/relink").then((r) => r.data);
+export const resumeCrmImport = (id) => adminApi.post(`/admin/crm/imports/${id}/resume`).then((r) => r.data);
+export const cancelCrmImport = (id) => adminApi.post(`/admin/crm/imports/${id}/cancel`).then((r) => r.data);
 export const fetchCrmStatus = () => adminApi.get("/admin/crm/status", { fresh: true }).then((r) => r.data);
 /** Send a file in 4 MB pieces; a dropped piece is retried from where the server says it stopped. */
 export const uploadCrmFile = async (file, onProgress) => {
