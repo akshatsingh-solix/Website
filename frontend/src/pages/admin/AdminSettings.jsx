@@ -12,6 +12,7 @@ import { hasCore, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { CoreControlsCard, CrmDataCard, DigipriseCard } from "@/components/admin/CrmSettings";
 import { AccessCard } from "@/components/admin/AccessCard";
+import { StorageCard } from "@/components/admin/StorageCard";
 import { InternalTrafficCard } from "@/components/admin/InternalTraffic";
 
 const STATUS = { sent: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10", failed: "text-red-300 border-red-500/30 bg-red-500/10", skipped: "text-amber-300 border-amber-500/30 bg-amber-500/10" };
@@ -55,6 +56,8 @@ export default function AdminSettings() {
       </div>
 
       {user?.owner && <div className="mt-6"><CoreControlsCard /></div>}
+
+      {hasCore(user, "storage") && <div className="mt-6"><StorageCard /></div>}
 
       {can("manage") && hasCore(user, "access") && <div className="mt-6"><AccessCard /></div>}
 

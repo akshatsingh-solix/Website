@@ -448,3 +448,9 @@ export const fetchDigipriseLog = () => adminApi.get("/admin/crm/connection/log",
 export const fetchCore = () => adminApi.get("/admin/core", { fresh: true }).then((r) => r.data);
 export const saveCore = (body) => adminApi.put("/admin/core", body).then((r) => r.data);
 export const setCoreOwner = (userId, owner) => adminApi.put(`/admin/core/owners/${userId}`, { owner }).then((r) => r.data);
+
+// Database storage (owner only): usage against the plan, automatic clean-up, deleting CRM data.
+export const fetchStorage = () => adminApi.get("/admin/storage", { fresh: true }).then((r) => r.data);
+export const saveStorage = (body) => adminApi.put("/admin/storage", body).then((r) => r.data);
+export const cleanStorage = () => adminApi.post("/admin/storage/cleanup", null, { timeout: 300000 }).then((r) => r.data);
+export const deleteCrmData = (confirm) => adminApi.post("/admin/storage/crm/delete", { confirm }, { timeout: 300000 }).then((r) => r.data);
