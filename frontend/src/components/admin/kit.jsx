@@ -206,3 +206,7 @@ export const useLiveRefresh = (refresh, ms = LIVE_REFRESH_MS) => {
     };
   }, [ms]);
 };
+
+/** Owner-only settings (Settings > Core controls): the owner, or an admin the owner shared that control with. */
+export const hasCore = (user, key) => !!user && (!!user.owner || (user.core_controls || []).includes(key));
+export const OWNER_ONLY_NOTE = "Only the MarkHub owner can change this";

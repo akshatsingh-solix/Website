@@ -12,7 +12,8 @@ import { Check, CheckCircle2, ChevronDown, CircleDashed, Info, Loader2, OctagonA
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { decideLearning, fetchLearning, fetchReadiness, formatApiError, saveLearningSettings } from "@/lib/adminApi";
-import { ago, Panel } from "@/components/admin/kit";
+import { OWNER_ONLY_NOTE, ago, hasCore, Panel } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 
 const STATE = {
   ok: { icon: CheckCircle2, text: "text-emerald-300", ring: "border-emerald-400/25 bg-emerald-400/[0.04]", label: "Ready" },
@@ -105,6 +106,7 @@ export function Readiness() {
 const pretty = (t) => String(t).replace(/_/g, " ");
 
 export function LearningReview({ isAdmin, focus }) {
+  const { user } = useAdmin();
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -135,6 +137,7 @@ export function LearningReview({ isAdmin, focus }) {
     }
   };
   const toggleAuto = async () => {
+    if (!hasCore(user, "sending")) { toast.info(OWNER_ONLY_NOTE); return; }
     setBusy(true);
     try {
       setData(await saveLearningSettings({ auto_apply: !data.auto_apply }));

@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { fetchInternal, formatApiError, markThisBrowser, rescanInternal, saveInternal } from "@/lib/adminApi";
 import { INTERNAL_VIEWS, isMarkedInternal, setMarkedInternal, useInternalView } from "@/lib/internalTraffic";
-import { Badge, inputCls, useCan } from "@/components/admin/kit";
+import { Badge, hasCore, inputCls, useCan } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 
 const TONE = "border-violet-400/40 bg-violet-400/10 text-violet-200";
 
@@ -97,7 +98,8 @@ const Toggle = ({ label, help, checked, onChange, disabled, testId }) => (
 /** Settings > Internal traffic: who counts as Solix, what is on record, and this browser. */
 export function InternalTrafficCard() {
   const can = useCan();
-  const manage = can("manage");
+  const { user } = useAdmin();
+  const manage = can("manage") && hasCore(user, "data_admin");
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);

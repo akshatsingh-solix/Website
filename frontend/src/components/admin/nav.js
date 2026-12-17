@@ -7,7 +7,7 @@
 // `feature` is the access area (Settings > Access) that decides whether an item shows; Settings always shows,
 // since everyone changes their own password there.
 import {
-  Bot, CalendarDays, Crosshair, FileText, Globe2, Inbox, LayoutDashboard, MessagesSquare, MonitorCog, Radar, Route, Send, Settings, Users,
+  BriefcaseBusiness, Bot, CalendarDays, Crosshair, FileText, Globe2, Inbox, LayoutDashboard, MessagesSquare, MonitorCog, Radar, Route, Send, Settings, Users,
 } from "lucide-react";
 import { canAccess } from "@/components/admin/kit";
 
@@ -50,6 +50,25 @@ export const NAV = [
         ],
       },
       { to: "/admin/leads", label: "Leads", icon: Users, feature: "leads", stage: "5", hint: "Hand-off: MQL, SAL, SQL and beyond", testId: "leads" },
+    ],
+  },
+  {
+    key: "crm",
+    label: "CRM · Digiprise",
+    items: [
+      {
+        to: "/admin/crm", label: "CRM", icon: BriefcaseBusiness, feature: "crm", hint: "Deals, revenue and movement", testId: "crm",
+        children: [
+          { tab: null, label: "Overview" },
+          { tab: "deals", label: "Deals" },
+          { tab: "movement", label: "Movement" },
+          { tab: "compare", label: "Compare" },
+          { tab: "reports", label: "Reports" },
+          { tab: "companies", label: "Companies" },
+          { tab: "contacts", label: "Contacts" },
+          { tab: "quality", label: "Data quality" },
+        ],
+      },
     ],
   },
   {

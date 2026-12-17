@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, Download, ExternalLink, FlaskConical, Loader2, MailCheck, Phone, Plus, Search, Send, ShieldAlert, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { OwnerHistory } from "@/components/admin/OwnerHistory";
+import { CrmContext } from "@/components/admin/crmKit";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
               </TabsList>
 
               <TabsContent value="overview" className="mt-4 space-y-5">
+                <CrmContext radarCompanyId={a.id} />
                 {a.next_action && (
                   <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4" data-testid="account-next-step">
                     <p className="eyebrow text-amber-200">Next step</p>

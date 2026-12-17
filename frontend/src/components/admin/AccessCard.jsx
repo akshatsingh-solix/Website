@@ -173,6 +173,14 @@ function PersonAccess({ u, data, busy, act }) {
             {Object.entries(data.dashboards).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
+        {data.crm_scopes && (
+          <label className="text-xs text-muted-foreground">CRM deals they see
+            <select value={u.crm_scope || ""} disabled={busy} onChange={(e) => save({ crm_scope: e.target.value }, "CRM access saved")} className={cn(selectCls, "mt-1 h-8 w-full text-xs")}>
+              <option value="">Follow their role</option>
+              {Object.entries(data.crm_scopes).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        )}
       </div>
       <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {data.features.map((f) => {

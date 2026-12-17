@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchRadarConfig, fetchTerritories, formatApiError, importRadar, importRadarIntent, previewRouting, recheckRadarSizes, runRadar, saveRadarConfig, saveTerritories } from "@/lib/adminApi";
-import { Panel, inputCls } from "@/components/admin/kit";
+import { Panel, hasCore, inputCls } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 import { RadarDataSources } from "@/components/admin/RadarDataSources";
 
 // Plain-text editors: one row per line, so a whole territory plan can be pasted from a sheet.
@@ -14,6 +15,7 @@ const parseLines = (text, fn) => text.split("\n").map((l) => l.trim()).filter(Bo
 const split2 = (line, sep) => { const i = line.indexOf(sep); return i < 0 ? null : [line.slice(0, i).trim(), line.slice(i + sep.length).trim()]; };
 
 export function RadarSetup({ meta, onChanged }) {
+  const { user } = useAdmin();
   const [cfg, setCfg] = useState(null);
   const [terr, setTerr] = useState(null);
   const [text, setText] = useState({});
@@ -128,10 +130,10 @@ export function RadarSetup({ meta, onChanged }) {
     <div className="grid gap-6 lg:grid-cols-2" data-testid="radar-setup">
       <LiveSources live={meta?.live_sources} />
       <RadarDataSources />
-      <Panel title="Import from the Leads Radar" sub="Upload radar.html (the page itself) or its JSON. Owner, Status and Notes are kept; running it again never duplicates.">
+      {hasCore(user, "data_admin") && <Panel title="Import from the Leads Radar" sub="Upload radar.html (the page itself) or its JSON. Owner, Status and Notes are kept; running it again never duplicates.">
         <input ref={file} type="file" accept=".html,.htm,.json" className="hidden" onChange={(e) => doImport(e.target.files?.[0])} />
         <Button onClick={() => file.current?.click()} disabled={busy === "import"}>{busy === "import" ? <Loader2 className="animate-spin" /> : <Upload />} Choose file</Button>
-      </Panel>
+      </Panel>}
 
       <Panel title="Companies researching competitors (intent data)" sub="Only a competitor can see who visits its own website. Intent providers collect who researches a competitor or a topic across their networks, lawfully: import their CSV export here. Each row becomes a Researching signal on the account (re-importing never duplicates)." className="lg:col-span-2" testId="intent-import">
         <div className="flex flex-wrap items-end gap-3">
