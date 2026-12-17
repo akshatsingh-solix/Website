@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  fetchCore, fetchCrmImports, fetchCrmSettings, fetchDigiprise, fetchDigipriseLog, formatApiError, importCrmUpload, previewCrmUpload, relinkCrm,
-  saveCore, saveCrmSettings, saveDigiprise, setCoreOwner, syncDigiprise, testDigiprise, uploadCrmFile,
+  cancelCrmImport, fetchCore, fetchCrmImports, fetchCrmSettings, fetchDigiprise, fetchDigipriseLog, formatApiError, importCrmUpload, previewCrmUpload, relinkCrm,
+  resumeCrmImport, saveCore, saveCrmSettings, saveDigiprise, setCoreOwner, syncDigiprise, testDigiprise, uploadCrmFile,
 } from "@/lib/adminApi";
 import { Badge, ago, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
@@ -26,8 +26,10 @@ const Card = ({ id, icon: Icon, title, sub, children, testId }) => (
   </section>
 );
 
-const OBJ_LABEL = { deal: "Deals", company: "Companies", contact: "Contacts" };
-const STATUS_TONE = { done: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", failed: "border-red-400/40 bg-red-400/10 text-red-200", running: "border-sky-400/40 bg-sky-400/10 text-sky-200", queued: "border-line/15 bg-line/5 text-muted-foreground" };
+const OBJ_LABEL = { deal: "Deals", company: "Companies", contact: "Contacts", links: "Links" };
+const STATUS_TONE = { done: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", failed: "border-red-400/40 bg-red-400/10 text-red-200", running: "border-sky-400/40 bg-sky-400/10 text-sky-200", linking: "border-sky-400/40 bg-sky-400/10 text-sky-200", queued: "border-line/15 bg-line/5 text-muted-foreground", cancelled: "border-line/15 bg-line/5 text-muted-foreground", stalled: "border-amber-400/40 bg-amber-400/10 text-amber-200" };
+const STATUS_LABEL = { done: "Done", failed: "Failed", running: "Importing", linking: "Linking", queued: "Waiting", cancelled: "Stopped", stalled: "Stopped: server restarted" };
+const ACTIVE = ["queued", "running", "linking"];
 
 // --- Import ----------------------------------------------------------------------------------------------------------
 
@@ -140,16 +142,50 @@ const Importer = ({ onDone }) => {
   );
 };
 
-const ImportHistory = ({ items }) => (
-  <ul className="divide-y divide-line/5 text-sm">{items.slice(0, 8).map((j) => (
-    <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-      <span className="min-w-0"><span className="font-medium">{OBJ_LABEL[j.object]}</span> <span className="text-muted-foreground">· {j.filename} · {ago(j.created_at)}</span></span>
-      <span className="flex items-center gap-2">
-        <span className="font-mono text-xs text-muted-foreground">{j.counts?.rows ? `${j.counts.rows.toLocaleString()} rows · ${(j.counts.added || 0).toLocaleString()} new · ${(j.counts.updated || 0).toLocaleString()} changed` : ""}</span>
-        <Badge className={STATUS_TONE[j.status] || STATUS_TONE.queued} title={j.error}>{j.status}</Badge>
-      </span>
+const n = (v) => (v || 0).toLocaleString();
+
+const ImportRow = ({ j, onChange }) => {
+  const [busy, setBusy] = useState("");
+  const status = j.stalled ? "stalled" : j.status;
+  const c = j.counts || {};
+  const total = j.total_rows || 0;
+  const read = j.rows_done || c.read || 0;
+  const pct = total ? Math.min(100, Math.round((read / total) * 100)) : null;
+  const act = async (kind) => {
+    setBusy(kind);
+    try {
+      if (kind === "resume") { await resumeCrmImport(j.id); toast.success("Continuing from where it stopped"); } else { await cancelCrmImport(j.id); toast.success("Stopped"); }
+      onChange();
+    } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
+  };
+  return (
+    <li className="py-2.5" data-testid={`crm-import-${j.id}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0"><span className="font-medium">{OBJ_LABEL[j.object] || j.object}</span> <span className="text-muted-foreground">· {j.filename} · {ago(j.created_at)}</span></span>
+        <span className="flex items-center gap-2">
+          {c.rows ? <span className="font-mono text-xs text-muted-foreground">{n(c.rows)} rows · {n(c.added)} new · {n(c.updated)} changed</span> : null}
+          <Badge className={STATUS_TONE[status] || STATUS_TONE.queued} title={j.error || j.warning}>{STATUS_LABEL[status] || status}</Badge>
+          {j.can_resume && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act("resume")} data-testid="crm-import-resume">{busy === "resume" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Resume</Button>}
+          {["queued", "running"].includes(j.status) && !j.stalled && <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => act("cancel")}>Stop</Button>}
+        </span>
+      </div>
+      {j.status === "running" && pct !== null && (
+        <div className="mt-2 flex items-center gap-3">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/10"><div className={cn("h-full rounded-full", j.stalled ? "bg-amber-400" : "bg-sky-400")} style={{ width: `${pct}%` }} /></div>
+          <span className="font-mono text-xs text-muted-foreground">{n(read)} / {n(total)}</span>
+        </div>
+      )}
+      {j.status === "linking" && !j.stalled && <p className="mt-1 text-xs text-muted-foreground">Rows are in. Connecting companies, contacts, deals, Radar and leads: this can take a few minutes.</p>}
+      {j.stalled && <p className="mt-1 text-xs text-amber-200">The server restarted during this import. It continues on its own within a few minutes, or press Resume. Rows already in are kept.</p>}
+      {j.status === "failed" && j.error && <p className="mt-1 text-xs text-red-200">{j.error}</p>}
+      {j.warning && <p className="mt-1 text-xs text-amber-200">{j.warning}</p>}
+      {j.resumed_from ? <p className="mt-1 text-xs text-muted-foreground">Continued from row {n(j.resumed_from)}.</p> : null}
     </li>
-  ))}</ul>
+  );
+};
+
+const ImportHistory = ({ items, onChange }) => (
+  <ul className="divide-y divide-line/5 text-sm">{items.slice(0, 8).map((j) => <ImportRow key={j.id} j={j} onChange={onChange} />)}</ul>
 );
 
 export const CrmDataCard = () => {
@@ -161,7 +197,7 @@ export const CrmDataCard = () => {
   const load = () => Promise.all([fetchCrmImports(), fetchCrmSettings()]).then(([i, s]) => { setImports(Array.isArray(i) ? i : i.items || []); setCfg(s); }).catch(() => {});
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!imports.some((j) => ["queued", "running"].includes(j.status))) return undefined;
+    if (!imports.some((j) => ACTIVE.includes(j.status))) return undefined;
     const t = setInterval(() => fetchCrmImports().then((i) => setImports(Array.isArray(i) ? i : i.items || [])).catch(() => {}), 4000);
     return () => clearInterval(t);
   }, [imports]);
@@ -174,11 +210,11 @@ export const CrmDataCard = () => {
       toast.success("CRM rules saved");
     } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
   };
-  const relink = async () => { setBusy("relink"); try { await relinkCrm(); toast.success("Links rebuilt"); } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); } };
+  const relink = async () => { setBusy("relink"); try { await relinkCrm(); toast.success("Rebuilding links: progress shows in the list above"); load(); } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); } };
   return (
     <Card id="crm-data" icon={Database} title="CRM data" sub="Digiprise exports, and the rules Radar and EchoLocate follow" testId="crm-data-card">
       <Importer onDone={load} />
-      {imports.length > 0 && <div className="mt-4"><ImportHistory items={imports} /></div>}
+      {imports.length > 0 && <div className="mt-4"><ImportHistory items={imports} onChange={load} /></div>}
       {cfg && (
         <div className="mt-6 grid gap-4 border-t border-line/10 pt-5">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Rules for Radar and EchoLocate</p>
