@@ -8,7 +8,7 @@
 // since everyone changes their own password there. `adminOnly` items show only to admins and the owner.
 import {
   Activity, BarChart3, BriefcaseBusiness, Bot, Building2, CalendarDays, Columns3, Contact, Crosshair, DatabaseZap, FileText, Globe2, Inbox, LayoutDashboard, ListChecks,
-  MessagesSquare, MonitorCog, Radar, Route, Send, Settings, Users,
+  MessagesSquare, MonitorCog, Radar, Route, Send, Settings, SlidersHorizontal, Users,
 } from "lucide-react";
 import { canAccess } from "@/components/admin/kit";
 
@@ -81,6 +81,7 @@ export const NAV = [
         ],
       },
       { to: "/admin/crm/data", label: "Data & sync", icon: DatabaseZap, feature: "crm", adminOnly: true, hint: "Data quality and Digiprise", testId: "crm-data" },
+      { to: "/admin/crm/settings", label: "CRM settings", icon: SlidersHorizontal, feature: "crm", hint: "Pipelines, products, quotas and notifications", testId: "crm-settings" },
     ],
   },
   {

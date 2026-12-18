@@ -30,8 +30,9 @@ const TITLES = {
   contacts: ["Contacts", "The people on your deals and accounts."],
   tasks: ["Tasks", "Calls, emails, meetings and to-dos."],
   activity: ["Activity", "Everything that happened on your deals."],
-  reports: ["Reports", "Ready-made reports, movement and comparisons."],
+  reports: ["Reports", "Build a report, or start from a ready-made one."],
   data: ["Data and sync", "Links to check, product values to add, and the Digiprise copy."],
+  settings: ["CRM settings", "Pipelines, products, weighting, quotas, rules and your notifications."],
 };
 const STORE = "solix_crm_view";
 const readStore = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || "{}"); } catch { return {}; } };

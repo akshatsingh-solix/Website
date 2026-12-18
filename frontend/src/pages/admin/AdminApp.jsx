@@ -39,6 +39,7 @@ const pages = {
   CrmWork: () => import("@/pages/admin/crm/CrmWork"),
   CrmReports: () => import("@/pages/admin/crm/CrmReports"),
   CrmData: () => import("@/pages/admin/crm/CrmData"),
+  CrmConfig: () => import("@/pages/admin/crm/CrmConfig"),
 };
 const AdminLayout = lazy(pages.Layout);
 // An admin address that matches no page (an old link, a typo): say so, inside the normal chrome.
@@ -71,6 +72,7 @@ const CrmRecord = lazy(pages.CrmRecord);
 const CrmWork = lazy(pages.CrmWork);
 const CrmReports = lazy(pages.CrmReports);
 const CrmData = lazy(pages.CrmData);
+const CrmConfig = lazy(pages.CrmConfig);
 
 // Fetch the other admin pages while the browser is idle, one at a time, so
 // switching tabs later never waits on the network.
@@ -106,6 +108,7 @@ export default function AdminApp() {
               <Route path="activity" element={<CrmWork kind="activity" />} />
               <Route path="reports" element={<CrmReports />} />
               <Route path="data" element={<CrmData />} />
+              <Route path="settings" element={<CrmConfig />} />
               <Route path="*" element={<AdminNotFound />} />
             </Route>
             <Route path="radar" element={<AdminRadar />} />
