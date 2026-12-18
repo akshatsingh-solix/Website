@@ -1,15 +1,15 @@
 // Settings for the CRM: importing Digiprise exports, the live Digiprise connection, CRM rules, and the owner's core controls.
 // Each card shows only to people the server lets in (the owner, or admins the owner delegated it to); everyone else never sees it.
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Copy, Database, KeyRound, Link2, Loader2, PlugZap, RefreshCw, Save, ShieldCheck, Upload, XCircle } from "lucide-react";
+import { Database, Link2, Loader2, RefreshCw, Save, ShieldCheck, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  cancelCrmImport, fetchCore, fetchCrmImports, fetchCrmSettings, fetchDigiprise, fetchDigipriseLog, formatApiError, importCrmUpload, previewCrmUpload, relinkCrm,
-  resumeCrmImport, saveCore, saveCrmSettings, saveDigiprise, setCoreOwner, syncDigiprise, testDigiprise, uploadCrmFile,
+  cancelCrmImport, fetchCore, fetchCrmImports, fetchCrmSettings, formatApiError, importCrmUpload, previewCrmUpload, relinkCrm,
+  resumeCrmImport, saveCore, saveCrmSettings, setCoreOwner, uploadCrmFile,
 } from "@/lib/adminApi";
 import { Badge, ago, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
@@ -253,99 +253,10 @@ export const CrmDataCard = () => {
   );
 };
 
-// --- Digiprise connection --------------------------------------------------------------------------------------------
+// --- Digiprise connection ----------------------------------------------------------------------------------------------
+// One card for the whole connection (mode, maps, shadow report and claim, health, dead letters): see crm/DigipriseConnection.
 
-export const DigipriseCard = () => {
-  const { user } = useAdmin();
-  const [c, setC] = useState(null);
-  const [token, setToken] = useState("");
-  const [secret, setSecret] = useState(null);
-  const [test, setTest] = useState(null);
-  const [log, setLog] = useState([]);
-  const [busy, setBusy] = useState("");
-  const allowed = hasCore(user, "crm_connection");
-  const load = () => Promise.all([fetchDigiprise(), fetchDigipriseLog()]).then(([conn, l]) => { setC(conn); setTest(conn.state?.last_test || null); setLog(Array.isArray(l) ? l : l.items || []); }).catch(() => {});
-  useEffect(() => { if (allowed) load(); }, [allowed]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!allowed || !c) return null;
-  const set = (k, v) => setC({ ...c, [k]: v });
-  const act = async (key, fn, ok) => {
-    setBusy(key);
-    try { const r = await fn(); if (ok) toast.success(ok); return r; } catch (e) { toast.error(formatApiError(e)); return null; } finally { setBusy(""); }
-  };
-  const save = (extra = {}) => act("save", async () => {
-    const out = await saveDigiprise({ enabled: c.enabled, base_url: c.base_url || null, auth: c.auth, auth_header: c.auth_header, paths: c.paths, page_style: c.page_style, page_size: Number(c.page_size) || undefined,
-      since_param: c.since_param, results_key: c.results_key, interval_minutes: Number(c.interval_minutes) || undefined, webhook_enabled: c.webhook_enabled, ...(token ? { token } : {}), ...extra });
-    if (out?.webhook_secret_once) setSecret(out.webhook_secret_once);
-    setToken("");
-    setC(out);
-    return out;
-  }, "Connection saved");
-  const last = c.state?.last_sync;
-  return (
-    <Card id="digiprise" icon={PlugZap} title="Digiprise connection" sub="Live sync of deals, companies and contacts. Until it is on, MarkHub uses the imported files." testId="digiprise-card">
-      <div className="grid gap-4">
-        <label className="flex items-center justify-between gap-4 text-sm"><span className="font-medium">Sync from Digiprise</span><Switch checked={!!c.enabled} onCheckedChange={(v) => set("enabled", v)} /></label>
-        <label className="text-xs text-muted-foreground">API address<Input className={cn(inputCls, "mt-1")} placeholder="https://api.digiprise.example.com" value={c.base_url || ""} onChange={(e) => set("base_url", e.target.value)} /></label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-muted-foreground">Sign-in
-            <select className={cn(selectCls, "mt-1 w-full")} value={c.auth} onChange={(e) => set("auth", e.target.value)}>
-              <option value="bearer">Bearer token</option><option value="header">Key in a header</option><option value="basic">User and password</option><option value="none">None</option>
-            </select>
-          </label>
-          <label className="text-xs text-muted-foreground">Token{c.token_set ? ` (saved ${c.token_hint})` : ""}
-            <Input type="password" autoComplete="off" className={cn(inputCls, "mt-1")} placeholder={c.token_set ? "Leave blank to keep" : "Paste the API token"} value={token} onChange={(e) => setToken(e.target.value)} />
-          </label>
-        </div>
-        <details className="rounded-lg border border-line/10 p-3">
-          <summary className="cursor-pointer text-sm">Advanced</summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {Object.keys(c.paths || {}).map((o) => (
-              <label key={o} className="text-xs text-muted-foreground">{OBJ_LABEL[o]} path<Input className={cn(inputCls, "mt-1")} value={c.paths[o] || ""} onChange={(e) => set("paths", { ...c.paths, [o]: e.target.value })} /></label>
-            ))}
-            {c.auth === "header" && <label className="text-xs text-muted-foreground">Header name<Input className={cn(inputCls, "mt-1")} value={c.auth_header || ""} onChange={(e) => set("auth_header", e.target.value)} /></label>}
-            <label className="text-xs text-muted-foreground">Paging
-              <select className={cn(selectCls, "mt-1 w-full")} value={c.page_style} onChange={(e) => set("page_style", e.target.value)}><option value="page">Page number</option><option value="offset">Offset</option><option value="cursor">Cursor</option></select>
-            </label>
-            <label className="text-xs text-muted-foreground">Records per page<Input type="number" className={cn(inputCls, "mt-1")} value={c.page_size || ""} onChange={(e) => set("page_size", e.target.value)} /></label>
-            <label className="text-xs text-muted-foreground">“Changed since” parameter<Input className={cn(inputCls, "mt-1")} value={c.since_param || ""} onChange={(e) => set("since_param", e.target.value)} /></label>
-            <label className="text-xs text-muted-foreground">Results key in the response<Input className={cn(inputCls, "mt-1")} placeholder="auto" value={c.results_key || ""} onChange={(e) => set("results_key", e.target.value)} /></label>
-            <label className="text-xs text-muted-foreground">Sync every (minutes)<Input type="number" min="5" className={cn(inputCls, "mt-1")} value={c.interval_minutes || ""} onChange={(e) => set("interval_minutes", e.target.value)} /></label>
-          </div>
-        </details>
-        <div className="rounded-lg border border-line/10 p-3">
-          <label className="flex items-center justify-between gap-4 text-sm"><span>Accept instant updates from Digiprise (webhook)</span><Switch checked={!!c.webhook_enabled} onCheckedChange={(v) => set("webhook_enabled", v)} /></label>
-          {c.webhook_enabled && (
-            <div className="mt-3 space-y-2 text-xs">
-              <p className="flex items-center gap-2 text-muted-foreground">Address for Digiprise: <code className="truncate rounded bg-line/5 px-1.5 py-0.5 text-foreground">{c.webhook_url}</code>
-                <Button size="icon" variant="ghost" className="h-6 w-6" aria-label="Copy" onClick={() => navigator.clipboard?.writeText(c.webhook_url)}><Copy className="h-3 w-3" /></Button></p>
-              <p className="text-muted-foreground">Signing secret: {c.webhook_secret_set ? "set" : "not set"} <Button size="sm" variant="link" className="h-auto p-0" onClick={() => save({ rotate_webhook_secret: true })}><KeyRound className="h-3 w-3" /> {c.webhook_secret_set ? "Replace" : "Create"}</Button></p>
-              {secret && <p className="rounded-lg border border-amber-400/30 bg-amber-400/5 p-2 text-amber-100">Copy now, shown once: <code className="break-all">{secret}</code></p>}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => save()} disabled={busy === "save"}>{busy === "save" ? <Loader2 className="animate-spin" /> : <Save />} Save</Button>
-          <Button variant="outline" disabled={!c.base_url || busy === "test"} onClick={() => act("test", testDigiprise).then((r) => r && setTest(r))}>{busy === "test" ? <Loader2 className="animate-spin" /> : <PlugZap />} Test</Button>
-          <Button variant="outline" disabled={!c.ready || busy === "sync"} onClick={() => act("sync", () => syncDigiprise(), "Sync finished").then(load)}>{busy === "sync" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync now</Button>
-        </div>
-        {test && (
-          <div className="rounded-lg border border-line/10 p-3 text-sm">
-            <p className="flex items-center gap-2">{test.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <XCircle className="h-4 w-4 text-red-400" />} Test {fmtDateTime(test.checked_at)}</p>
-            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{Object.entries(test.objects || {}).map(([o, r]) => (
-              <li key={o}>{OBJ_LABEL[o]}: {r.ok ? `${r.records} sample records, ${Object.keys(r.mapped || {}).length} fields matched` : r.error || `error ${r.status}`}</li>
-            ))}</ul>
-          </div>
-        )}
-        {last && <p className="text-xs text-muted-foreground">Last sync {ago(last.at)}{last.ok === false ? " · with errors" : ""}</p>}
-        {log.length > 0 && (
-          <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Change log</summary>
-            <ul className="mt-2 space-y-1">{log.slice(0, 20).map((l, i) => <li key={i} className="text-muted-foreground">{fmtDateTime(l.at)} · {l.event.replace(/\./g, " ")} · {l.by}</li>)}</ul>
-          </details>
-        )}
-      </div>
-    </Card>
-  );
-};
+export { DigipriseCard } from "@/components/admin/crm/DigipriseConnection";
 
 // --- Owner's core controls -------------------------------------------------------------------------------------------
 
