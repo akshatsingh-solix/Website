@@ -80,6 +80,11 @@ export const fetchAllDeals = async (params, max = 3000) => {
 export const sum = (rows, key) => rows.reduce((n, r) => n + (Number(typeof key === "function" ? key(r) : r[key]) || 0), 0);
 export const signedMoney = (v) => `${v >= 0 ? "+" : "−"}${money(Math.abs(v || 0))}`;
 export const dealPath = (id) => `/admin/crm/deals/${id}`;
+/** A server key in words: "would_links_added" → "Links added". */
+export const human = (k) => {
+  const s = String(k).replace(/^would_/, "").replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 // --- Small badges --------------------------------------------------------------------------------------------------------
 

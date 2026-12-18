@@ -438,6 +438,32 @@ export const fetchCrmContact = (id) => adminApi.get(`/admin/crm/contacts/${id}`)
 export const createCrmLink = (body) => adminApi.post("/admin/crm/links", body).then((r) => r.data);
 export const patchCrmLink = (id, body) => adminApi.patch(`/admin/crm/links/${id}`, body).then((r) => r.data);
 export const deleteCrmLink = (id) => adminApi.delete(`/admin/crm/links/${id}`).then((r) => r.data);
+export const fetchCrmLinks = (entity) => adminApi.get("/admin/crm/links", { params: { entity }, fresh: true }).then((r) => r.data);
+export const patchCrmCompany = (id, body) => adminApi.patch(`/admin/crm/companies/${id}`, body).then((r) => r.data);
+export const mergeCrmCompanies = (body) => adminApi.post("/admin/crm/companies/merge", body).then((r) => r.data);
+export const patchCrmContact = (id, body) => adminApi.patch(`/admin/crm/contacts/${id}`, body).then((r) => r.data);
+export const mergeCrmContacts = (body) => adminApi.post("/admin/crm/contacts/merge", body).then((r) => r.data);
+export const patchCrmOrganization = (id, body) => adminApi.patch(`/admin/crm/organizations/${id}`, body).then((r) => r.data);
+export const mergeCrmOrganizations = (body) => adminApi.post("/admin/crm/organizations/merge", body).then((r) => r.data);
+export const createCrmOrgAccount = (id, body) => adminApi.post(`/admin/crm/organizations/${id}/accounts`, body).then((r) => r.data);
+// The Needs linking and Needs product lines queues, and the repair runs (dry run, apply, undo).
+export const fetchCrmLinkReview = (p) => adminApi.get("/admin/crm/review/links", { params: crmParams(p), fresh: true }).then((r) => r.data);
+export const reviewCrmLink = (id, body) => adminApi.post(`/admin/crm/review/links/${id}`, body).then((r) => r.data);
+export const fetchCrmProductReview = (p) => adminApi.get("/admin/crm/review/products", { params: crmParams(p), fresh: true }).then((r) => r.data);
+export const reviewCrmProducts = (dealId, body) => adminApi.post(`/admin/crm/review/products/${dealId}`, body).then((r) => r.data);
+export const startCrmRepair = (kind, body) => adminApi.post(`/admin/crm/repair/${kind}`, body).then((r) => r.data);
+export const fetchCrmRepairRuns = () => adminApi.get("/admin/crm/repair/runs", { fresh: true }).then((r) => r.data);
+export const fetchCrmRepairRun = (id) => adminApi.get(`/admin/crm/repair/runs/${id}`, { fresh: true }).then((r) => r.data);
+export const undoCrmRepair = (id) => adminApi.post(`/admin/crm/repair/runs/${id}/undo`).then((r) => r.data);
+// Settings > CRM: pipelines and stage %, products and product lines, weighting, quotas.
+export const saveCrmPipelines = (pipelines) => adminApi.put("/admin/crm/pipelines", { pipelines }).then((r) => r.data);
+export const fetchCrmProductsAll = () => adminApi.get("/admin/crm/products", { params: { include_inactive: true }, fresh: true }).then((r) => r.data);
+export const createCrmProduct = (body) => adminApi.post("/admin/crm/products", body).then((r) => r.data);
+export const patchCrmProduct = (id, body) => adminApi.patch(`/admin/crm/products/${id}`, body).then((r) => r.data);
+export const saveCrmProductLines = (lines) => adminApi.put("/admin/crm/product-lines", { lines }).then((r) => r.data);
+export const fetchCrmWeighting = () => adminApi.get("/admin/crm/weighting", { fresh: true }).then((r) => r.data);
+export const saveCrmWeighting = (body) => adminApi.put("/admin/crm/weighting", body).then((r) => r.data);
+export const saveCrmQuotas = (quotas) => adminApi.put("/admin/crm/quotas", { quotas }).then((r) => r.data);
 
 // Endpoints of the work and insights step (spec section 5): home, search, tasks, activities, signals. Until the server
 // has them they answer 404; callers then build the same view from the endpoints above. A 404 is remembered for the
@@ -465,6 +491,13 @@ export const fetchCrmSignals = (p) => optional("signals", () => adminApi.get("/a
 export const fetchCrmForecast = (p) => optional("forecast", () => adminApi.get("/admin/crm/forecast", { params: crmParams(p) }));
 export const putCrmForecastCall = (body) => adminApi.put("/admin/crm/forecast/call", body).then((r) => r.data);
 export const patchCrmSignal = (id, body) => adminApi.patch(`/admin/crm/signals/${id}`, body).then((r) => r.data);
+export const deleteCrmTask = (id) => adminApi.delete(`/admin/crm/tasks/${id}`).then((r) => r.data);
+export const fetchCrmActivitySummary = (p) => optional("activities", () => adminApi.get("/admin/crm/activities/summary", { params: crmParams(p), fresh: true }));
+export const fetchCrmDataHealth = () => optional("data-health", () => adminApi.get("/admin/crm/data-health", { fresh: true }));
+// The report builder: one query (measures x grouping x period, with compare panes), as JSON or CSV.
+export const runCrmQuery = (body) => adminApi.post("/admin/crm/query", body, { timeout: 120000 }).then((r) => r.data);
+export const crmQueryCsv = (body) => adminApi.post("/admin/crm/query/csv", body, { responseType: "blob", timeout: 120000 }).then((r) => r.data);
+export const runCrmReport = (id) => adminApi.get(`/admin/crm/reports/${id}/run`, { fresh: true }).then((r) => r.data);
 /** Send a file in 4 MB pieces; a dropped piece is retried from where the server says it stopped. */
 export const uploadCrmFile = async (file, onProgress) => {
   const { id, chunk_size: size } = (await adminApi.post("/admin/crm/uploads", { filename: file.name, size: file.size })).data;
@@ -493,6 +526,16 @@ export const saveDigiprise = (body) => adminApi.put("/admin/crm/connection", bod
 export const testDigiprise = () => adminApi.post("/admin/crm/connection/test", null, { timeout: 90000 }).then((r) => r.data);
 export const syncDigiprise = (body = {}) => adminApi.post("/admin/crm/connection/sync", body, { timeout: 600000 }).then((r) => r.data);
 export const fetchDigipriseLog = () => adminApi.get("/admin/crm/connection/log", { fresh: true }).then((r) => r.data);
+// The one Digiprise connection: maps, shadow reconciliation and claim, conflicts, dead letters and health.
+export const fetchDigipriseMaps = () => adminApi.get("/admin/crm/connection/maps", { fresh: true }).then((r) => r.data);
+export const saveDigipriseMaps = (body) => adminApi.put("/admin/crm/connection/maps", body).then((r) => r.data);
+export const seedDigipriseMaps = () => adminApi.post("/admin/crm/connection/maps/seed").then((r) => r.data);
+export const fetchDigipriseReconcile = (p) => adminApi.get("/admin/crm/connection/reconcile", { params: crmParams(p), fresh: true }).then((r) => r.data);
+export const claimDigiprise = (body = {}) => adminApi.post("/admin/crm/connection/claim", body).then((r) => r.data);
+export const fetchDigipriseConflicts = (p) => adminApi.get("/admin/crm/connection/conflicts", { params: crmParams(p), fresh: true }).then((r) => r.data);
+export const fetchDigipriseDeadLetters = () => adminApi.get("/admin/crm/connection/dead-letters", { fresh: true }).then((r) => r.data);
+export const replayDigiprise = (ids) => adminApi.post("/admin/crm/connection/dead-letters/replay", ids === "all" ? { all: true } : { ids }).then((r) => r.data);
+export const fetchDigipriseHealth = () => adminApi.get("/admin/crm/connection/health", { fresh: true }).then((r) => r.data);
 export const fetchCore = () => adminApi.get("/admin/core", { fresh: true }).then((r) => r.data);
 export const saveCore = (body) => adminApi.put("/admin/core", body).then((r) => r.data);
 export const setCoreOwner = (userId, owner) => adminApi.put(`/admin/core/owners/${userId}`, { owner }).then((r) => r.data);
@@ -515,5 +558,14 @@ export const deleteCrmData = (confirm) => adminApi.post("/admin/storage/crm/dele
 export const fetchInbox = (params = {}) => adminApi.get("/admin/inbox", { params: clean(params), fresh: true }).then((r) => r.data);
 export const fetchInboxCount = () => adminApi.get("/admin/inbox/count", { fresh: true }).then((r) => r.data);
 export const markInboxRead = (ids) => adminApi.post("/admin/inbox/read", ids === "all" ? { all: true } : { ids }).then((r) => r.data);
-export const fetchInboxPrefs = () => adminApi.get("/admin/inbox/prefs", { fresh: true }).then((r) => r.data);
-export const saveInboxPrefs = (prefs) => adminApi.put("/admin/inbox/prefs", { prefs }).then((r) => r.data);
+// The server answers { kinds: { kind: { label, on } }, digest } and takes { kinds: { kind: bool }, digest }; the bell and
+// Settings > CRM read it as { prefs: { kind: "on" | "off" }, kinds: [{ key, label }], digest }.
+const inboxPrefsOut = (d) => {
+  if (!d || Array.isArray(d.kinds) || !d.kinds) return d;
+  const entries = Object.entries(d.kinds);
+  return { ...d, prefs: Object.fromEntries(entries.map(([k, v]) => [k, v?.on === false ? "off" : "on"])), kinds: entries.map(([k, v]) => ({ key: k, label: v?.label || k })) };
+};
+export const fetchInboxPrefs = () => adminApi.get("/admin/inbox/prefs", { fresh: true }).then((r) => inboxPrefsOut(r.data));
+export const saveInboxPrefs = (prefs, digest) => adminApi.put("/admin/inbox/prefs", {
+  kinds: Object.fromEntries(Object.entries(prefs || {}).map(([k, v]) => [k, v !== "off" && v !== false])), ...(digest !== undefined ? { digest } : {}),
+}).then((r) => inboxPrefsOut(r.data));

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  createCrmCompany, createCrmContact, createCrmOrganization, createCrmTask, fetchCrmCompanies, fetchCrmContacts, fetchCrmOrganizations, formatApiError,
+  createCrmCompany, createCrmContact, createCrmOrganization, createCrmTask, fetchCrmCompanies, fetchCrmContacts, fetchCrmDeals, fetchCrmOrganizations, formatApiError,
 } from "@/lib/adminApi";
 import { inputCls, selectCls } from "@/components/admin/kit";
 import { money } from "@/components/admin/crmKit";
@@ -213,7 +213,9 @@ export const NewAccountDialog = ({ open, onOpenChange, prefill }) => {
   const save = async () => {
     setBusy(true);
     try {
-      const body = Object.fromEntries(Object.entries({ ...f, force: !!dups }).filter(([, v]) => v !== "" && v !== undefined));
+      let org = f.organization_id;
+      if (org === "__new") org = (await createCrmOrganization({ name: (f.new_org || f.name).trim(), domain: f.domain?.trim() || undefined })).organization?.id;
+      const body = Object.fromEntries(Object.entries({ ...f, organization_id: org, new_org: undefined, force: !!dups }).filter(([, v]) => v !== "" && v !== undefined));
       const a = await createCrmCompany(body);
       toast.success("Account created");
       onOpenChange(false);
@@ -238,8 +240,10 @@ export const NewAccountDialog = ({ open, onOpenChange, prefill }) => {
         <Field label="Company (optional)">
           <select className={cn(selectCls, "mt-1 w-full")} value={f.organization_id || ""} onChange={(e) => setF({ ...f, organization_id: e.target.value })}>
             <option value="">Not part of a company</option>
+            <option value="__new">+ New company…</option>
             {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
+          {f.organization_id === "__new" && <Input className={cn(inputCls, "mt-1")} placeholder="Company name" value={f.new_org ?? f.name ?? ""} onChange={(e) => setF({ ...f, new_org: e.target.value })} />}
         </Field>
         <Field label="Owner">
           <select className={cn(selectCls, "mt-1 w-full")} value={f.owner || ""} onChange={(e) => setF({ ...f, owner: e.target.value })}>
@@ -290,30 +294,89 @@ export const NewContactDialog = ({ open, onOpenChange, prefill }) => {
 };
 
 const TASK_TYPES = [{ key: "call", label: "Call" }, { key: "email", label: "Email" }, { key: "meeting", label: "Meeting" }, { key: "todo", label: "To-do" }];
+
+/** Search deals and contacts to link a task or meeting to; `value` is { obj, id, name } or null. */
+const RecordSearch = ({ value, onChange }) => {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState([]);
+  useEffect(() => {
+    const t = q.trim();
+    if (value || t.length < 2) { setRows([]); return undefined; }
+    const h = setTimeout(async () => {
+      const [d, c] = await Promise.all([
+        fetchCrmDeals({ q: t, per_page: 5, sort: "-amount" }).then((r) => r.deals || []).catch(() => []),
+        fetchCrmContacts({ q: t, per_page: 5 }).then((r) => r.contacts || []).catch(() => []),
+      ]);
+      setRows([...d.map((x) => ({ obj: "deal", id: x.id, name: x.name, sub: [x.company_name, x.stage_label].filter(Boolean).join(" · ") })),
+        ...c.map((x) => ({ obj: "contact", id: x.id, name: x.name || x.email, sub: [x.title, x.company_name].filter(Boolean).join(" · ") }))]);
+    }, 250);
+    return () => clearTimeout(h);
+  }, [q, value]);
+  if (value) {
+    return (
+      <div className="mt-1 flex items-center justify-between gap-2 rounded-xl border border-teal/40 bg-teal/5 px-3 py-2 text-sm">
+        <span className="truncate">{value.obj === "deal" ? "Deal" : "Contact"}: {value.name}</span>
+        <Button size="sm" variant="ghost" onClick={() => onChange(null)}>Change</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-1">
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a deal or a person (optional)" className={inputCls} data-testid="crm-task-record-q" />
+      {rows.length > 0 && (
+        <ul className="mt-1 max-h-48 overflow-y-auto rounded-xl border border-line/10">{rows.map((r) => (
+          <li key={`${r.obj}:${r.id}`}><button type="button" onClick={() => onChange(r)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-line/5">
+            <span className="w-14 shrink-0 font-mono text-[10px] uppercase text-muted-foreground">{r.obj === "deal" ? "Deal" : "Person"}</span>
+            <span className="min-w-0"><span className="block truncate">{r.name}</span>{r.sub && <span className="block truncate text-xs text-muted-foreground">{r.sub}</span>}</span>
+          </button></li>
+        ))}</ul>
+      )}
+    </div>
+  );
+};
+
+/**
+ * A task or meeting. `prefill`: { type?, title?, due_at? (YYYY-MM-DD or YYYY-MM-DDTHH:MM), deal_id?, contact_id?, company_id?, label?, onCreated? }.
+ * Without a record in the prefill, the person can link it to a deal or contact here.
+ */
 export const NewTaskDialog = ({ open, onOpenChange, prefill }) => {
   const [f, setF] = useState({});
+  const [rec, setRec] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) setF({ type: "call", title: prefill?.title || "", due_at: todayIso(), priority: "medium" }); }, [open, prefill]);
+  const fixed = prefill?.deal_id || prefill?.contact_id || prefill?.company_id;
+  useEffect(() => {
+    if (!open) return;
+    const due = prefill?.due_at || todayIso();
+    setF({ type: prefill?.type || "call", title: prefill?.title || "", due_at: due.slice(0, 10), time: due.length > 10 ? due.slice(11, 16) : "", priority: "medium", notes: "" });
+    setRec(null);
+  }, [open, prefill]);
   const save = async () => {
     setBusy(true);
     try {
-      await createCrmTask({ ...f, ...(prefill?.deal_id ? { deal_id: prefill.deal_id } : {}), ...(prefill?.contact_id ? { contact_id: prefill.contact_id } : {}),
-        ...(prefill?.company_id ? { company_id: prefill.company_id } : {}) });
-      toast.success("Task added");
+      const target = fixed ? { ...(prefill?.deal_id ? { deal_id: prefill.deal_id } : {}), ...(prefill?.contact_id ? { contact_id: prefill.contact_id } : {}),
+        ...(prefill?.company_id ? { company_id: prefill.company_id } : {}) } : rec ? { [`${rec.obj}_id`]: rec.id } : {};
+      const t = await createCrmTask({ type: f.type, title: f.title.trim(), priority: f.priority, ...(f.due_at ? { due_at: f.time ? `${f.due_at}T${f.time}:00` : f.due_at } : {}),
+        ...(f.notes?.trim() ? { notes: f.notes.trim() } : {}), ...target });
+      toast.success(f.type === "meeting" ? "Meeting booked" : "Task added");
       onOpenChange(false);
-      prefill?.onCreated?.();
+      prefill?.onCreated?.(t);
     } catch (e) {
       toast.error(e?.response?.status === 404 ? "Tasks are not switched on yet." : formatApiError(e));
     } finally { setBusy(false); }
   };
+  const meeting = f.type === "meeting";
   return (
-    <Shell open={open} onOpenChange={onOpenChange} title="New task" sub={prefill?.label} onSave={save} busy={busy} ok={f.title?.trim()} saveLabel="Add task" testId="crm-new-task">
-      <div className="grid gap-3 sm:grid-cols-3">
+    <Shell open={open} onOpenChange={onOpenChange} title={meeting ? "Book a meeting" : "New task"} sub={prefill?.label} onSave={save} busy={busy} ok={f.title?.trim()}
+      saveLabel={meeting ? "Book it" : "Add task"} testId="crm-new-task">
+      <div className="grid gap-3 sm:grid-cols-4">
         <Field label="Type"><select className={cn(selectCls, "mt-1 w-full")} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{TASK_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></Field>
-        <Field label="Due"><Input type="date" className={cn(inputCls, "mt-1")} value={f.due_at || ""} onChange={(e) => setF({ ...f, due_at: e.target.value })} /></Field>
+        <Field label={meeting ? "Day" : "Due"}><Input type="date" className={cn(inputCls, "mt-1")} value={f.due_at || ""} onChange={(e) => setF({ ...f, due_at: e.target.value })} /></Field>
+        <Field label={meeting ? "Time" : "Time (optional)"}><Input type="time" className={cn(inputCls, "mt-1")} value={f.time || ""} onChange={(e) => setF({ ...f, time: e.target.value })} /></Field>
         <Field label="Priority"><select className={cn(selectCls, "mt-1 w-full")} value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></Field>
       </div>
-      <Field label="What to do"><Input autoFocus className={cn(inputCls, "mt-1")} value={f.title || ""} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Send the proposal" /></Field>
+      <Field label={meeting ? "What the meeting is about" : "What to do"}><Input autoFocus className={cn(inputCls, "mt-1")} value={f.title || ""} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={meeting ? "e.g. Demo for the IT team" : "e.g. Send the proposal"} /></Field>
+      {!fixed && <Field label="Linked to"><RecordSearch value={rec} onChange={setRec} /></Field>}
+      <Field label="Notes (optional)"><Input className={cn(inputCls, "mt-1")} value={f.notes || ""} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
     </Shell>
   );
 };
