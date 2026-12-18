@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge, Panel, StatTile, ago, inputCls, selectCls, hasCore } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { CopilotSettings } from "@/components/admin/crm/CopilotSettings";
 import {
   addSolLearned, clearSolCache, deleteSolLearned, dismissSolGap, fetchSolConfig, fetchSolGaps, fetchSolInsights, fetchSolLearned,
   formatApiError, learnSolGap, patchSolLearned, reindexSol, researchSol, saveSolConfig, testSolProvider,
@@ -149,6 +150,10 @@ export const SolControlTab = () => {
             To add a provider, set its variable on the backend service: {data.not_configured.map((n) => <span key={n.provider} className="mr-2 inline-block font-mono">{n.provider}: {n.env}</span>)}
           </p>
         )}
+      </Panel>
+
+      <Panel title="Sol for CRM" sub="The staff assistant in the Sales CRM. It reads deals, accounts and contacts, so choose which providers may see that data." testId="sol-crm-copilot">
+        <CopilotSettings canEdit={isAdmin} />
       </Panel>
 
       <Panel title="How Sol behaves" sub="Applies to the next message. Lower temperature gives steadier, more consistent answers.">
