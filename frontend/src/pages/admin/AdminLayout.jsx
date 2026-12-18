@@ -18,6 +18,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { ALL_LINKS, childHref, isActive, stageFor, visibleNav } from "@/components/admin/nav";
 import { SidebarContents } from "@/components/admin/Sidebar";
 import { JourneyBar } from "@/components/admin/JourneyBar";
+import { NotificationBell } from "@/components/admin/NotificationBell";
 
 export { visibleLinks } from "@/components/admin/nav";
 
@@ -171,6 +172,7 @@ export default function AdminLayout() {
                 <button type="button" onClick={() => setPalette(true)} className="grid h-9 w-9 place-items-center rounded-full border border-line/10 text-muted-foreground transition-colors hover:text-foreground md:hidden" aria-label="Search sections">
                   <Search className="h-4 w-4" />
                 </button>
+                <NotificationBell user={user} />
                 <button
                   type="button"
                   onClick={toggle}

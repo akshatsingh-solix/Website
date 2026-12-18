@@ -460,3 +460,12 @@ export const testFileStore = () => adminApi.post("/admin/storage/files/test", nu
 export const moveFilesNow = () => adminApi.post("/admin/storage/files/move", null, { timeout: 300000 }).then((r) => r.data);
 export const deleteDatabase = (name, confirm) => adminApi.post("/admin/storage/databases/delete", { name, confirm }, { timeout: 300000 }).then((r) => r.data);
 export const deleteCrmData = (confirm) => adminApi.post("/admin/storage/crm/delete", { confirm }, { timeout: 300000 }).then((r) => r.data);
+
+// --- Inbox: MarkHub's own notifications for the signed-in user (the bell in the header) ---
+// GET /admin/inbox?since=&unread=1 → { items: [{ id, kind, title, body, link, entity, at, read_at }] }
+// GET /admin/inbox/count → { unread }; POST /admin/inbox/read { ids } or { all: true }; GET/PUT /admin/inbox/prefs.
+export const fetchInbox = (params = {}) => adminApi.get("/admin/inbox", { params: clean(params), fresh: true }).then((r) => r.data);
+export const fetchInboxCount = () => adminApi.get("/admin/inbox/count", { fresh: true }).then((r) => r.data);
+export const markInboxRead = (ids) => adminApi.post("/admin/inbox/read", ids === "all" ? { all: true } : { ids }).then((r) => r.data);
+export const fetchInboxPrefs = () => adminApi.get("/admin/inbox/prefs", { fresh: true }).then((r) => r.data);
+export const saveInboxPrefs = (prefs) => adminApi.put("/admin/inbox/prefs", { prefs }).then((r) => r.data);
