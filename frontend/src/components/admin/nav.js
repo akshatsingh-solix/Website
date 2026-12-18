@@ -5,9 +5,10 @@
 // where work happens, and `badge` names a count from GET /admin/pipeline/badges (work waiting on a person).
 //
 // `feature` is the access area (Settings > Access) that decides whether an item shows; Settings always shows,
-// since everyone changes their own password there.
+// since everyone changes their own password there. `adminOnly` items show only to admins and the owner.
 import {
-  BriefcaseBusiness, Bot, CalendarDays, Crosshair, FileText, Globe2, Inbox, LayoutDashboard, MessagesSquare, MonitorCog, Radar, Route, Send, Settings, Users,
+  Activity, BarChart3, BriefcaseBusiness, Bot, Building2, CalendarDays, Columns3, Contact, Crosshair, DatabaseZap, FileText, Globe2, Inbox, LayoutDashboard, ListChecks,
+  MessagesSquare, MonitorCog, Radar, Route, Send, Settings, Users,
 } from "lucide-react";
 import { canAccess } from "@/components/admin/kit";
 
@@ -54,21 +55,31 @@ export const NAV = [
   },
   {
     key: "crm",
-    label: "CRM · Digiprise",
+    label: "Sales CRM",
     items: [
+      { to: "/admin/crm", label: "Home", icon: BriefcaseBusiness, end: true, feature: "crm", hint: "My day, team and overview", testId: "crm" },
       {
-        to: "/admin/crm", label: "CRM", icon: BriefcaseBusiness, feature: "crm", hint: "Deals, revenue and movement", testId: "crm",
+        to: "/admin/crm/pipeline", label: "Pipeline", icon: Columns3, feature: "crm", hint: "Board, list and forecast", testId: "crm-pipeline",
         children: [
-          { tab: null, label: "Overview" },
-          { tab: "deals", label: "Deals" },
-          { tab: "movement", label: "Movement" },
-          { tab: "compare", label: "Compare" },
-          { tab: "reports", label: "Reports" },
-          { tab: "companies", label: "Companies" },
-          { tab: "contacts", label: "Contacts" },
-          { tab: "quality", label: "Data quality" },
+          { tab: null, label: "Board" },
+          { tab: "list", label: "List", param: "view" },
+          { tab: "forecast", label: "Forecast", param: "view" },
         ],
       },
+      { to: "/admin/crm/accounts", label: "Accounts", icon: Building2, feature: "crm", hint: "Companies by geography", testId: "crm-accounts" },
+      { to: "/admin/crm/contacts", label: "Contacts", icon: Contact, feature: "crm", testId: "crm-contacts" },
+      { to: "/admin/crm/tasks", label: "Tasks", icon: ListChecks, feature: "crm", testId: "crm-tasks" },
+      { to: "/admin/crm/activity", label: "Activity", icon: Activity, feature: "crm", testId: "crm-activity" },
+      {
+        to: "/admin/crm/reports", label: "Reports", icon: BarChart3, feature: "crm", hint: "Revenue, movement and comparisons", testId: "crm-reports",
+        children: [
+          { tab: null, label: "Revenue overview" },
+          { tab: "movement", label: "Pipeline movement" },
+          { tab: "compare", label: "Compare" },
+          { tab: "saved", label: "Saved reports" },
+        ],
+      },
+      { to: "/admin/crm/data", label: "Data & sync", icon: DatabaseZap, feature: "crm", adminOnly: true, hint: "Data quality and Digiprise", testId: "crm-data" },
     ],
   },
   {
@@ -100,20 +111,23 @@ export const NAV = [
   },
 ];
 
+const isAdminUser = (user) => !!user && (!!user.owner || user.role === "admin");
+
 export const ALL_LINKS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
 
 /** The nav as this user may see it: items they can't access are dropped, and so are emptied groups. */
 export const visibleNav = (user) =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.feature || canAccess(user, l.feature)) })).filter((g) => g.items.length);
+  NAV.map((g) => ({ ...g, items: g.items.filter((l) => (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user))) })).filter((g) => g.items.length);
 export const visibleLinks = (user) => visibleNav(user).flatMap((g) => g.items);
 
 export const isActive = (pathname, l) => (l.end ? pathname === l.to || pathname === `${l.to}/` : pathname === l.to || pathname.startsWith(`${l.to}/`));
 
-/** A sub-link's URL and whether it's the one showing. The untabbed child matches the page's default view. */
-export const childHref = (parent, child) => (child.tab ? `${parent.to}?tab=${child.tab}` : parent.to);
+/** A sub-link's URL and whether it's the one showing. The untabbed child matches the page's default view. A sub-link
+ * opens a tab (?tab=), or another query parameter when it names one (`param`, e.g. ?view=). */
+export const childHref = (parent, child) => (child.tab ? `${parent.to}?${child.param || "tab"}=${child.tab}` : parent.to);
 export const childActive = (pathname, search, parent, child) => {
   if (!isActive(pathname, parent)) return false;
-  const tab = new URLSearchParams(search).get("tab");
+  const tab = new URLSearchParams(search).get(child.param || parent.children?.find((c) => c.param)?.param || "tab");
   return child.tab ? tab === child.tab : !tab || tab === "all" || tab === "overview";
 };
 

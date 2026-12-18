@@ -148,8 +148,8 @@ export default function AdminLayout() {
                 {here?.group && <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground/50 sm:inline" />}
                 <span className="truncate font-medium">{here?.label || "MarkHub"}</span>
                 {(() => {
-                  const tab = new URLSearchParams(location.search).get("tab");
-                  const child = tab && here?.children?.find((c) => c.tab === tab);
+                  const q = new URLSearchParams(location.search);
+                  const child = here?.children?.find((c) => c.tab && q.get(c.param || "tab") === c.tab);
                   return child ? (<><ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" /><span className="truncate text-muted-foreground">{child.label}</span></>) : null;
                 })()}
               </nav>

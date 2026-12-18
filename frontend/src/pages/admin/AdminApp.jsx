@@ -29,6 +29,16 @@ const pages = {
   Tools: () => import("@/pages/admin/AdminTools"),
   Pipeline: () => import("@/pages/admin/AdminPipeline"),
   Crm: () => import("@/pages/admin/AdminCrm"),
+  CrmShell: () => import("@/pages/admin/crm/CrmShell"),
+  CrmHome: () => import("@/pages/admin/crm/CrmHome"),
+  CrmPipeline: () => import("@/pages/admin/crm/CrmPipeline"),
+  CrmDeal: () => import("@/pages/admin/crm/CrmDeal"),
+  CrmAccounts: () => import("@/pages/admin/crm/CrmAccounts"),
+  CrmContacts: () => import("@/pages/admin/crm/CrmContacts"),
+  CrmRecord: () => import("@/pages/admin/crm/CrmRecord"),
+  CrmWork: () => import("@/pages/admin/crm/CrmWork"),
+  CrmReports: () => import("@/pages/admin/crm/CrmReports"),
+  CrmData: () => import("@/pages/admin/crm/CrmData"),
 };
 const AdminLayout = lazy(pages.Layout);
 // An admin address that matches no page (an old link, a typo): say so, inside the normal chrome.
@@ -50,7 +60,17 @@ const AdminRadar = lazy(pages.Radar);
 const AdminOutbound = lazy(pages.Outbound);
 const AdminTools = lazy(pages.Tools);
 const AdminPipeline = lazy(pages.Pipeline);
-const AdminCrm = lazy(pages.Crm);
+// Sales CRM: one shell (header, pipeline switcher, search, + New) around its pages.
+const CrmShell = lazy(pages.CrmShell);
+const CrmHome = lazy(pages.CrmHome);
+const CrmPipeline = lazy(pages.CrmPipeline);
+const CrmDeal = lazy(pages.CrmDeal);
+const CrmAccounts = lazy(pages.CrmAccounts);
+const CrmContacts = lazy(pages.CrmContacts);
+const CrmRecord = lazy(pages.CrmRecord);
+const CrmWork = lazy(pages.CrmWork);
+const CrmReports = lazy(pages.CrmReports);
+const CrmData = lazy(pages.CrmData);
 
 // Fetch the other admin pages while the browser is idle, one at a time, so
 // switching tabs later never waits on the network.
@@ -73,7 +93,21 @@ export default function AdminApp() {
             <Route index element={<AdminHome />} />
             <Route path="pipeline" element={<AdminPipeline />} />
             <Route path="leads" element={<AdminLeads />} />
-            <Route path="crm" element={<AdminCrm />} />
+            <Route path="crm" element={<CrmShell />}>
+              <Route index element={<CrmHome />} />
+              <Route path="pipeline" element={<CrmPipeline />} />
+              <Route path="deals/:id" element={<CrmDeal />} />
+              <Route path="accounts" element={<CrmAccounts />} />
+              <Route path="accounts/:id" element={<CrmRecord kind="account" />} />
+              <Route path="companies/:id" element={<CrmRecord kind="company" />} />
+              <Route path="contacts" element={<CrmContacts />} />
+              <Route path="contacts/:id" element={<CrmRecord kind="contact" />} />
+              <Route path="tasks" element={<CrmWork kind="tasks" />} />
+              <Route path="activity" element={<CrmWork kind="activity" />} />
+              <Route path="reports" element={<CrmReports />} />
+              <Route path="data" element={<CrmData />} />
+              <Route path="*" element={<AdminNotFound />} />
+            </Route>
             <Route path="radar" element={<AdminRadar />} />
             <Route path="outbound" element={<AdminOutbound />} />
             <Route path="inbox" element={<AdminSubmissions />} />
