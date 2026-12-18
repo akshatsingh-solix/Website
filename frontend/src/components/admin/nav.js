@@ -74,6 +74,7 @@ export const NAV = [
         to: "/admin/crm/reports", label: "Reports", icon: BarChart3, feature: "crm", hint: "Revenue, movement and comparisons", testId: "crm-reports",
         children: [
           { tab: null, label: "Revenue overview" },
+          { tab: "builder", label: "Build a report" },
           { tab: "movement", label: "Pipeline movement" },
           { tab: "compare", label: "Compare" },
           { tab: "saved", label: "Saved reports" },

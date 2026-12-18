@@ -1,13 +1,14 @@
-// Reports: the ready-made CRM analytics (overview, movement, compare) and saved reports, as templates in one place.
+// Reports: the report builder, the ready-made CRM analytics (overview, movement, compare) as templates, and saved reports.
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Segmented } from "@/components/admin/motion";
 import { CrmFilters } from "@/components/admin/crmKit";
 import { Compare, FILTER_KEYS, Movement, Overview, Reports } from "@/pages/admin/AdminCrm";
+import { ReportBuilder } from "@/components/admin/crm/ReportBuilder";
 import { useCrm } from "@/components/admin/crm/crmShared";
 
 const TABS = [
-  { key: "overview", label: "Revenue overview" }, { key: "movement", label: "Pipeline movement" }, { key: "compare", label: "Compare" }, { key: "saved", label: "Saved reports" },
+  { key: "overview", label: "Revenue overview" }, { key: "builder", label: "Build a report" }, { key: "movement", label: "Pipeline movement" }, { key: "compare", label: "Compare" }, { key: "saved", label: "Saved reports" },
 ];
 
 export default function CrmReports() {
@@ -31,6 +32,7 @@ export default function CrmReports() {
         {tab !== "saved" && <CrmFilters meta={meta} value={filters} onChange={setParam} />}
       </div>
       <div className="mt-6" key={`${tab}:${nonce}`}>
+        {tab === "builder" && <ReportBuilder params={params} setParam={setParam} filters={filters} />}
         {tab === "overview" && <Overview filters={filters} openDeal={openDeal} />}
         {tab === "movement" && <Movement filters={filters} openDeal={openDeal} />}
         {tab === "compare" && <Compare meta={meta} filters={filters} />}

@@ -393,7 +393,8 @@ export const Reports = ({ meta, filters, setParam }) => {
   const load = () => fetchCrmReports().then(setData).catch((e) => toast.error(formatApiError(e)));
   useEffect(() => { load(); }, []);
   if (!data) return <Spinner />;
-  const run = (r) => (r.config.view === "movement" ? setParam({ tab: "movement", ...savedFilters(r.config) }) : setOpen(r));
+  const run = (r) => (r.config.view === "movement" ? setParam({ tab: "movement", ...savedFilters(r.config) })
+    : r.config.view === "builder" ? setParam({ tab: "builder", ...r.config.params, ...savedFilters(r.config.filters || {}) }) : setOpen(r));
   const del = async (r) => { if (!window.confirm(`Delete “${r.name}”?`)) return; await deleteCrmReport(r.id).catch((e) => toast.error(formatApiError(e))); load(); };
   if (open) {
     return (
@@ -417,7 +418,7 @@ export const Reports = ({ meta, filters, setParam }) => {
       <Panel title="Ready-made reports" sub="Open one, change it, then save your own version.">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.templates.map((r) => <Card key={r.id} r={r} />)}</div>
       </Panel>
-      <Panel title="Saved reports" sub="Build one in Compare and press Save as report.">
+      <Panel title="Saved reports" sub="Build one under Build a report or in Compare, then save it.">
         {data.reports.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.reports.map((r) => <Card key={r.id} r={r} saved />)}</div> : <Empty>No saved reports yet.</Empty>}
       </Panel>
     </div>
