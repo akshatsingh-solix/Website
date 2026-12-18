@@ -33,10 +33,13 @@ export const subscribe = (email) =>
 
 // The corporate site and this site share an origin on GitHub Pages, so the
 // visitor's consent choice and anonymous id carry over. We only link a
-// registration to browsing history when the visitor accepted analytics.
+// registration to browsing history when the visitor accepted analytics and
+// the browser sends no Global Privacy Control or Do Not Track signal.
+const privacySignal = () => typeof navigator !== "undefined" && (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1");
+
 export function linkage() {
   try {
-    if (localStorage.getItem("solix-consent") !== "all") return {};
+    if (privacySignal() || localStorage.getItem("solix-consent") !== "all") return {};
     const vid = localStorage.getItem("solix_vid");
     return vid ? { visitor_id: vid } : {};
   } catch {
