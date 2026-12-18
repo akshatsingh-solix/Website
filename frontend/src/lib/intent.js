@@ -12,7 +12,9 @@ import { API } from "@/lib/api";
 import { isMarkedInternal } from "@/lib/internalTraffic";
 
 const CONSENT_KEY = "solix-consent"; // "all" | "essential"
-const VID_KEY = "solix_vid";
+const VID_KEY = "solix_vid"; // plain id string: Empower and MarkHub read it as is
+const VID_AT_KEY = "solix_vid_at"; // when the id was made (ms); it expires after VID_MAX_AGE_MS
+const VID_MAX_AGE_MS = 395 * 24 * 60 * 60 * 1000; // 13 months, the usual ceiling for analytics ids
 const SESSION_KEY = "solix_session"; // { id, last } in sessionStorage
 const TOUCH_KEY = "solix_touch"; // first-touch context for this session
 const SESSION_IDLE_MS = 30 * 60 * 1000;
@@ -33,6 +35,13 @@ const store = {
       /* storage blocked: tracking simply doesn't persist */
     }
   },
+  remove(area, key) {
+    try {
+      window[area].removeItem(key);
+    } catch {
+      /* storage blocked: nothing was stored */
+    }
+  },
 };
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
@@ -41,19 +50,37 @@ export const privacySignal = () => typeof navigator !== "undefined" && (navigato
 export const getConsent = () => store.get("localStorage", CONSENT_KEY);
 export const trackingAllowed = () => !privacySignal() && getConsent() === "all";
 
+/** Forget the anonymous id and anything queued, e.g. when analytics consent is withdrawn. */
+export const forgetVisitor = () => {
+  store.remove("localStorage", VID_KEY);
+  store.remove("localStorage", VID_AT_KEY);
+  store.remove("sessionStorage", SESSION_KEY);
+  store.remove("sessionStorage", TOUCH_KEY);
+  queue = [];
+};
+
 export const setConsent = (value) => {
   store.set("localStorage", CONSENT_KEY, value);
+  if (value !== "all") forgetVisitor();
   window.dispatchEvent(new CustomEvent("solix:consent", { detail: value }));
   if (value === "all") track("page_view", { path: currentPath(), topics: pageTopics() });
 };
 
-/** Anonymous visitor id, only once analytics are accepted. */
+/** Anonymous visitor id, only once analytics are accepted. It is renewed after 13 months. */
 export const visitorId = () => {
-  if (!trackingAllowed()) return null;
+  if (!trackingAllowed()) {
+    // Consent withdrawn (or never given) or a privacy signal: no id is kept on this browser.
+    if (store.get("localStorage", VID_KEY)) forgetVisitor();
+    return null;
+  }
   let id = store.get("localStorage", VID_KEY);
+  const at = Number(store.get("localStorage", VID_AT_KEY)) || 0;
+  if (id && !at) store.set("localStorage", VID_AT_KEY, String(Date.now())); // an id from before ids expired: its clock starts now
+  else if (id && Date.now() - at > VID_MAX_AGE_MS) id = null;
   if (!id) {
     id = uuid();
     store.set("localStorage", VID_KEY, id);
+    store.set("localStorage", VID_AT_KEY, String(Date.now()));
   }
   return id;
 };

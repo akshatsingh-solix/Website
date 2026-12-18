@@ -84,6 +84,10 @@ function BuiltinDialog({ open, onOpenChange, onDone }) {
     </Dialog>
   );
 }
+// A scheduled item whose time has come is live on the site (the public API serves it), even though its stored
+// status still says "scheduled": show it as published.
+const liveStatus = (c) => (c.status === "scheduled" && c.publish_at && new Date(c.publish_at).getTime() <= Date.now() ? "published" : c.status);
+
 const STATUS_TONE = {
   draft: "border-line/15 bg-line/5 text-muted-foreground",
   scheduled: "border-amber-400/40 bg-amber-400/10 text-amber-200",
@@ -242,8 +246,8 @@ export default function AdminContent() {
                 </td>
                 <td className="px-2 py-3 text-xs text-muted-foreground">{TYPE_LABELS[c.type] || c.type}</td>
                 <td className="px-2 py-3">
-                  <StatusBadge status={c.status} />
-                  {c.status === "scheduled" && <p className="mt-1 text-[11px] text-muted-foreground">{fmtDateTime(c.publish_at)}</p>}
+                  <StatusBadge status={liveStatus(c)} />
+                  {liveStatus(c) === "scheduled" && <p className="mt-1 text-[11px] text-muted-foreground">{fmtDateTime(c.publish_at)}</p>}
                 </td>
                 <td className="px-2 py-3 font-mono text-xs">{c.views_30d}</td>
                 <td className="px-2 py-3 font-mono text-xs">{c.downloads_30d}</td>

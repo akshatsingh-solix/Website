@@ -255,14 +255,16 @@ function MarketingView({ d }) {
 }
 
 function ComplianceView({ d }) {
-  const high = d.bounce_rate_7d != null && d.bounce_rate_7d > 3;
+  // Same thresholds as the server's deliverability guard: hold new enrollments at 1%, pause sending at 2%.
+  const high = d.bounce_rate_7d != null && d.bounce_rate_7d >= 2;
+  const warn = d.bounce_rate_7d != null && d.bounce_rate_7d >= 1;
   return (
     <div className="space-y-6">
       <Grid>
         <StatTile label="Suppressed" value={d.suppressed ?? 0} icon={MailX} testId="home-comp-suppressed" />
         <StatTile label="Erasures, 30 days" value={d.erasures_30d ?? 0} icon={ShieldCheck} accent={SERIES.sqls} />
         <StatTile label="Sends, 7 days" value={d.sends_7d ?? 0} icon={Send} />
-        <StatTile label="Bounce rate, 7 days" value={d.bounce_rate_7d == null ? "–" : `${d.bounce_rate_7d}%`} icon={AlertTriangle} accent={high ? ACCENT_ALERT : SERIES.sqls} sub={high ? "Above 3%: sending pauses" : "Healthy"} />
+        <StatTile label="Bounce rate, 7 days" value={d.bounce_rate_7d == null ? "–" : `${d.bounce_rate_7d}%`} icon={AlertTriangle} accent={high ? ACCENT_ALERT : SERIES.sqls} sub={high ? "2% or more: sending pauses" : warn ? "1% or more: new enrollments on hold" : "Healthy"} />
       </Grid>
       <Panel title="Legitimate interest assessments" sub="Outbound needs a signed LIA for each region it sends to">
         {d.lias?.length ? (

@@ -117,7 +117,7 @@ const EventLine = ({ e }) => {
   const detail = e.field === "amount" ? `${money(e.from)} → ${money(e.to)}`
     : e.field === "close_date" ? `${fmtDate(e.from)} → ${fmtDate(e.to)}`
       : e.field === "stage" ? [e.from_label, e.to_label].filter(Boolean).join(" → ")
-        : e.kind === "note" ? e.text : e.field === "owner" ? `${e.from || "—"} → ${e.to || "—"}` : null;
+        : e.kind === "note" ? (e.text || e.note) : e.field === "owner" ? `${e.from || "—"} → ${e.to || "—"}` : null;
   return (
     <li className="flex gap-3 border-b border-line/5 py-2 text-sm last:border-0">
       <span className="w-24 shrink-0 font-mono text-[11px] text-muted-foreground">{fmtDate(e.at)}</span>
@@ -131,7 +131,10 @@ const EventLine = ({ e }) => {
   );
 };
 
-/** One deal: details, gaps, history, and the edits a rep may make (sent on to Digiprise). */
+// Only say Digiprise gets an edit when the server says it queued a push for it (two-way sync on).
+export const savedToast = (res) => (res?.digiprise_push === true ? "Saved. Digiprise gets the change." : "Saved.");
+
+/** One deal: details, gaps, history, and the edits a rep may make (sent on to Digiprise when two-way sync is on). */
 export const DealDrawer = ({ dealId, onClose, onChanged }) => {
   const { user } = useAdmin();
   const canEdit = canAccess(user, "crm", "edit");
@@ -145,8 +148,8 @@ export const DealDrawer = ({ dealId, onClose, onChanged }) => {
   const save = async (body) => {
     setBusy(true);
     try {
-      await patchCrmDeal(dealId, body);
-      toast.success("Saved. Digiprise gets the change.");
+      const res = await patchCrmDeal(dealId, body);
+      toast.success(savedToast(res));
       setEdit(null);
       setNote("");
       await load();

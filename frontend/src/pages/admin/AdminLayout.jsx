@@ -18,6 +18,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { ALL_LINKS, childHref, isActive, stageFor, visibleNav } from "@/components/admin/nav";
 import { SidebarContents } from "@/components/admin/Sidebar";
 import { JourneyBar } from "@/components/admin/JourneyBar";
+import { NotificationBell } from "@/components/admin/NotificationBell";
 
 export { visibleLinks } from "@/components/admin/nav";
 
@@ -147,8 +148,8 @@ export default function AdminLayout() {
                 {here?.group && <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground/50 sm:inline" />}
                 <span className="truncate font-medium">{here?.label || "MarkHub"}</span>
                 {(() => {
-                  const tab = new URLSearchParams(location.search).get("tab");
-                  const child = tab && here?.children?.find((c) => c.tab === tab);
+                  const q = new URLSearchParams(location.search);
+                  const child = here?.children?.find((c) => c.tab && q.get(c.param || "tab") === c.tab);
                   return child ? (<><ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" /><span className="truncate text-muted-foreground">{child.label}</span></>) : null;
                 })()}
               </nav>
@@ -171,6 +172,7 @@ export default function AdminLayout() {
                 <button type="button" onClick={() => setPalette(true)} className="grid h-9 w-9 place-items-center rounded-full border border-line/10 text-muted-foreground transition-colors hover:text-foreground md:hidden" aria-label="Search sections">
                   <Search className="h-4 w-4" />
                 </button>
+                <NotificationBell user={user} />
                 <button
                   type="button"
                   onClick={toggle}

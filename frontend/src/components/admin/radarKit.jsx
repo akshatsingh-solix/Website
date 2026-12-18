@@ -68,7 +68,7 @@ export const useHighlighter = (terms) =>
   useMemo(() => {
     if (!terms) return null;
     const comps = new Set(terms.competitors.map((t) => t.toLowerCase()));
-    const rx = new RegExp(`(?<![\\w])(${terms.competitors.map(esc).concat(terms.problems).join("|")})(?![\\w])`, "gi");
+    const rx = new RegExp(`(?<![\\w])(${terms.competitors.concat(terms.problems || []).filter(Boolean).map(esc).join("|")})(?![\\w])`, "gi");
     return { rx, isComp: (m) => comps.has(m.toLowerCase()) };
   }, [terms]);
 

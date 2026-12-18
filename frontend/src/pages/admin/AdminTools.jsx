@@ -51,7 +51,7 @@ export default function AdminTools() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <RouterPanel />
         <ConsolePanel tools={allowed} />
-        <McpPanel isAdmin={isAdmin} role={user?.role} />
+        <McpPanel isAdmin={isAdmin} role={user?.role} canWrite={user?.role !== "viewer" && hasCore(user, "ai_tools")} />
         {isAdmin && <PolicyPanel policy={data.policy} tools={data.tools} onSaved={load} />}
         <RegistryPanel tools={data.tools} sol={data.sol_tools} />
         <AuditPanel isAdmin={isAdmin} />
@@ -149,7 +149,7 @@ function ConsolePanel({ tools }) {
   );
 }
 
-function McpPanel({ role }) {
+function McpPanel({ canWrite }) {
   const [items, setItems] = useState([]);
   const [form, setForm] = useState({ mode: "read", days: 30, label: "Claude Desktop" });
   const [fresh, setFresh] = useState(null);
@@ -162,12 +162,13 @@ function McpPanel({ role }) {
       sub="Issue a personal token for Claude, ChatGPT or any MCP client. It acts as you, with your access, and lists two tools (find_tools, call_tool) so the assistant loads only what it needs. Read tokens can't change anything.">
       <div className="grid gap-2 sm:grid-cols-3">
         <select className={selectCls} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} aria-label="Mode">
-          <option value="read">Read only (default)</option>{role !== "viewer" && <option value="write">Read and write (dry run + confirm)</option>}
+          <option value="read">Read only (default)</option>{canWrite && <option value="write">Read and write (dry run + confirm)</option>}
         </select>
         <select className={selectCls} value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })} aria-label="Expires"><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>
         <Input className={inputCls} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} aria-label="Label" />
       </div>
       <Button className="mt-3" onClick={async () => { const r = await call(() => createMcpToken(form), "Token created: copy it now, it's shown once"); if (r) { setFresh(r); load(); } }}><KeyRound /> Create token</Button>
+      {!canWrite && <p className="mt-2 text-xs text-muted-foreground" data-testid="mcp-write-note">Write tokens can be made only by the MarkHub owner, or an admin the owner shared AI tools with.</p>}
       {fresh && (
         <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-3 text-xs">
           <p className="font-medium text-emerald-200">Add this to your assistant's MCP settings (shown once):</p>

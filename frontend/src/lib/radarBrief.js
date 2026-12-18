@@ -31,7 +31,7 @@ export async function buildBrief(details, { terms, summaryTitle, subtitle, foote
   const rels = [];
   const png = await logoPng(512);
   const comps = new Set((terms?.competitors || []).map((t) => t.toLowerCase()));
-  const HL = terms ? new RegExp(`(?<![\\w])(${terms.competitors.map(esc).concat(terms.problems).join("|")})(?![\\w])`, "gi") : null;
+  const HL = terms ? new RegExp(`(?<![\\w])(${terms.competitors.concat(terms.problems || []).filter(Boolean).map(esc).join("|")})(?![\\w])`, "gi") : null;
   const rid = (url) => { const id = "rId" + (rels.length + 10); rels.push({ id, url }); return id; };
   const run = (t, o = {}) => `<w:r><w:rPr>${o.b ? "<w:b/>" : ""}${o.i ? "<w:i/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}${o.size ? `<w:sz w:val="${o.size}"/>` : ""}</w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
   const link = (url, t) => (safeUrl(url) ? `<w:hyperlink r:id="${rid(safeUrl(url))}"><w:r><w:rPr><w:color w:val="1C6FE0"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${X(t || url)}</w:t></w:r></w:hyperlink>` : run(t || ""));
