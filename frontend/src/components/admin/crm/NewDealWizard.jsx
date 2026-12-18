@@ -65,7 +65,11 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
   const [step, setStep] = useState(0);
   const [account, setAccount] = useState(null);
   const [contact, setContact] = useState(null);
-  const [f, setF] = useState({});
+  // The shell keeps the wizard mounted while it is closed, so the form starts filled with its defaults: every field the
+  // render reads (f.name.trim(), f.next_step.trim()) is a string from the first render, not only once the wizard opens.
+  const blank = () => ({ name: "", pipeline: shellPipeline && shellPipeline !== "all" ? shellPipeline : "commercial", stage: "qualified",
+    close_date: addDays(todayIso(), 90), owner: "", next_step: "", notes: "", forecast_category: "" });
+  const [f, setF] = useState(blank);
   const [lines, setLines] = useState([]);
   const [likes, setLikes] = useState([]);
   const [suggesting, setSuggesting] = useState(false);
@@ -79,8 +83,7 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
     setContact(prefill?.contact || null);
     setLines([]);
     setLikes([]);
-    setF({ name: "", pipeline: shellPipeline && shellPipeline !== "all" ? shellPipeline : "commercial", stage: "qualified", close_date: addDays(todayIso(), 90),
-      owner: "", next_step: "", notes: "", forecast_category: "" });
+    setF(blank());
   }, [open, prefill]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stages = useMemo(() => openStages(stagesOf(pipelines, f.pipeline)), [pipelines, f.pipeline]);
@@ -109,7 +112,7 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
     } catch (e) { toast.error(formatApiError(e)); } finally { setSuggesting(false); }
   };
 
-  const canNext = [!!account, !!contact, !!(f.name.trim() && norm(f.name) !== norm(`${account?.name || ""} –`) && f.pipeline && f.stage),
+  const canNext = [!!account, !!contact, !!((f.name || "").trim() && norm(f.name) !== norm(`${account?.name || ""} –`) && f.pipeline && f.stage),
     linesRequired ? draftsOk(lines) : lines.every((l) => (l.product_id || l.product) && (draftValue(l) || 0) > 0), true][step];
 
   const create = async () => {
