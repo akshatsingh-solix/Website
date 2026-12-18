@@ -5,6 +5,7 @@ import { ServerWakeNotice } from "@/components/admin/ServerWakeNotice";
 import { AdminThemeProvider } from "@/components/admin/theme";
 import { AdminBackdrop } from "@/components/admin/Backdrop";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import { EmptyState } from "@/components/admin/ui";
 
 // Everything under /admin lives in this chunk, so public visitors never
 // download the admin sign-in, API client or pages.
@@ -30,6 +31,10 @@ const pages = {
   Crm: () => import("@/pages/admin/AdminCrm"),
 };
 const AdminLayout = lazy(pages.Layout);
+// An admin address that matches no page (an old link, a typo): say so, inside the normal chrome.
+const AdminNotFound = () => (
+  <EmptyState title="This page doesn't exist" body="The link may be old or mistyped." action={{ label: "Go to Home", to: "/admin" }} testId="admin-not-found" />
+);
 const AdminHome = lazy(pages.Home);
 const AdminLeads = lazy(pages.Leads);
 const AdminSubmissions = lazy(pages.Submissions);
@@ -82,6 +87,7 @@ export default function AdminApp() {
             <Route path="conversations" element={<AdminConversations />} />
             <Route path="tools" element={<AdminTools />} />
             <Route path="settings" element={<AdminSettings />} />
+            <Route path="*" element={<AdminNotFound />} />
           </Route>
         </Routes>
       </Suspense>
