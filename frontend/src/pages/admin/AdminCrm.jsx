@@ -26,9 +26,9 @@ const TABS = [
 const COLORS = { won: "#199e70", lost: "#d0453a", created: SERIES.leads, open: "#3987e5", compare: "#8a94a6", weighted: "#d95926" };
 
 const Empty = ({ children }) => <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>;
-const Spinner = () => <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>;
+export const Spinner = () => <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>;
 
-const NoData = ({ canImport }) => (
+export const NoData = ({ canImport }) => (
   <Panel title="No CRM data yet" sub="Load the Digiprise exports to see deals, revenue and movement here.">
     {canImport
       ? <Button asChild><Link to="/admin/settings#crm-data">Import Digiprise data</Link></Button>
@@ -38,7 +38,7 @@ const NoData = ({ canImport }) => (
 
 // --- Overview --------------------------------------------------------------------------------------------------------
 
-const Overview = ({ filters, openDeal }) => {
+export const Overview = ({ filters, openDeal }) => {
   const ink = useChartInk();
   const [data, setData] = useState(null);
   useEffect(() => { setData(null); fetchCrmOverview(filters).then(setData).catch((e) => toast.error(formatApiError(e))); }, [filters]);
@@ -61,7 +61,7 @@ const Overview = ({ filters, openDeal }) => {
       {k.needs_review_count > 0 && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-sm text-amber-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{k.needs_review_count} deal{k.needs_review_count > 1 ? "s have" : " has"} no stage ({money(k.needs_review_amount)}) and {k.needs_review_count > 1 ? "are" : "is"} left out of the totals. <Link className="underline" to="/admin/crm?tab=deals&stage_group=review">Review</Link></span>
+          <span>{k.needs_review_count} deal{k.needs_review_count > 1 ? "s have" : " has"} no stage ({money(k.needs_review_amount)}) and {k.needs_review_count > 1 ? "are" : "is"} left out of the totals. <Link className="underline" to="/admin/crm/pipeline?view=list&stage_group=review">Review</Link></span>
         </div>
       )}
 
@@ -102,7 +102,7 @@ const Overview = ({ filters, openDeal }) => {
             <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Product family</th><th className="text-right">This year</th><th className="text-right">Last year</th><th className="text-right">Change</th></tr></thead>
             <tbody>{data.families.map((f) => (
               <tr key={f.family} className="border-t border-line/5">
-                <td className="py-2"><Link className="hover:underline" to={`/admin/crm?tab=deals&family=${encodeURIComponent(f.family)}`}>{f.family}</Link></td>
+                <td className="py-2"><Link className="hover:underline" to={`/admin/crm/pipeline?view=list&family=${encodeURIComponent(f.family)}`}>{f.family}</Link></td>
                 <td className="text-right font-mono tabular-nums">{money(f.won_ytd)}</td>
                 <td className="text-right font-mono tabular-nums text-muted-foreground">{money(f.won_last_ytd)}</td>
                 <td className="text-right"><Delta value={f.won_last_ytd ? (f.won_ytd - f.won_last_ytd) / f.won_last_ytd : null} /></td>
@@ -118,7 +118,7 @@ const Overview = ({ filters, openDeal }) => {
             <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Rep</th><th className="text-right">Won</th><th className="text-right">Open</th><th className="text-right">Win rate</th></tr></thead>
             <tbody>{(data.reps || []).slice(0, 15).map((r) => (
               <tr key={r.owner} className="border-t border-line/5">
-                <td className="py-2"><Link className="hover:underline" to={`/admin/crm?tab=deals&owner=${encodeURIComponent(r.owner)}`}>{r.owner}</Link></td>
+                <td className="py-2"><Link className="hover:underline" to={`/admin/crm/pipeline?view=list&owners=${encodeURIComponent(r.owner)}`}>{r.owner}</Link></td>
                 <td className="text-right font-mono tabular-nums">{money(r.won_amount)}</td>
                 <td className="text-right font-mono tabular-nums">{money(r.open_amount)}</td>
                 <td className="text-right font-mono tabular-nums text-muted-foreground">{pct(r.win_rate)}</td>
@@ -201,7 +201,7 @@ const Deals = ({ filters, openDeal, params, setParam }) => {
 
 // --- Movement --------------------------------------------------------------------------------------------------------
 
-const Movement = ({ filters, openDeal }) => {
+export const Movement = ({ filters, openDeal }) => {
   const ink = useChartInk();
   const [period, setPeriod] = useState({ preset: "last_30_days" });
   const [data, setData] = useState(null);
@@ -289,7 +289,7 @@ const Movement = ({ filters, openDeal }) => {
 
 // --- Compare (and saved reports open here) ---------------------------------------------------------------------------
 
-const FILTER_KEYS = ["owner", "family", "region", "deal_type", "stage_group", "quality"];
+export const FILTER_KEYS = ["owner", "family", "region", "deal_type", "stage_group", "quality"];
 const FILTER_LABELS = { owner: "owner", family: "product line", region: "region", deal_type: "deal type", stage_group: "stage", quality: "data quality" };
 const savedFilters = (config) => Object.fromEntries(FILTER_KEYS.filter((k) => config?.[k]).map((k) => [k, config[k]]));
 
@@ -386,7 +386,7 @@ export const Compare = ({ meta, filters, initial, onSaved }) => {
 
 // --- Reports ---------------------------------------------------------------------------------------------------------
 
-const Reports = ({ meta, filters, setParam }) => {
+export const Reports = ({ meta, filters, setParam }) => {
   const { user } = useAdmin();
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);
@@ -426,7 +426,7 @@ const Reports = ({ meta, filters, setParam }) => {
 
 // --- Companies and contacts ------------------------------------------------------------------------------------------
 
-const Companies = ({ openCompany }) => {
+export const Companies = ({ openCompany }) => {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("has_deals");
   const [page, setPage] = useState(1);
@@ -465,7 +465,7 @@ const Companies = ({ openCompany }) => {
   );
 };
 
-const Contacts = ({ openCompany }) => {
+export const Contacts = ({ openCompany, openContact }) => {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
@@ -484,7 +484,7 @@ const Contacts = ({ openCompany }) => {
             <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Name</th><th>Title</th><th>Company</th><th>Email</th><th>Owner</th></tr></thead>
             <tbody>{rows.map((c) => (
               <tr key={c.id} className="border-t border-line/5">
-                <td className="py-2.5 font-medium">{c.name || "—"}</td><td className="text-muted-foreground">{c.title || "—"}</td>
+                <td className="py-2.5 font-medium">{openContact ? <button type="button" className="hover:underline" onClick={() => openContact(c.id)}>{c.name || "—"}</button> : c.name || "—"}</td><td className="text-muted-foreground">{c.title || "—"}</td>
                 <td>{c.company_id ? <button type="button" className="hover:underline" onClick={() => openCompany(c.company_id)}>{c.company_name || "Company"}</button> : <span className="text-muted-foreground">{c.company_name || "—"}</span>}</td>
                 <td className="text-muted-foreground">{c.email || "—"}</td><td className="text-muted-foreground">{c.owner || "—"}</td>
               </tr>
@@ -503,7 +503,7 @@ const Contacts = ({ openCompany }) => {
 
 // --- Data quality ----------------------------------------------------------------------------------------------------
 
-const Quality = () => {
+export const Quality = () => {
   const [data, setData] = useState(null);
   useEffect(() => { fetchCrmQuality().then(setData).catch((e) => toast.error(formatApiError(e))); }, []);
   if (!data) return <Spinner />;
@@ -520,7 +520,7 @@ const Quality = () => {
         <Panel title="What is missing most" sub="Fields not recorded in Digiprise">
           <table className="w-full text-sm"><tbody>{data.gaps.map((g) => (
             <tr key={g.field} className="border-t border-line/5"><td className="py-2">{g.field}</td><td className="text-right font-mono tabular-nums">{num(g.count)} deals</td>
-              <td className="pl-3 text-right"><Link className="text-xs text-primary-ink hover:underline" to={`/admin/crm?tab=deals&quality=partial|sparse`}>View</Link></td></tr>
+              <td className="pl-3 text-right"><Link className="text-xs text-primary-ink hover:underline" to={`/admin/crm/pipeline?view=list&quality=partial|sparse`}>View</Link></td></tr>
           ))}</tbody></table>
         </Panel>
         <Panel title="Things to check" sub="Odd values found while importing">
