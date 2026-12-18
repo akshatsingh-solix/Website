@@ -27,6 +27,8 @@ const Card = ({ id, icon: Icon, title, sub, children, testId }) => (
 );
 
 const OBJ_LABEL = { deal: "Deals", company: "Companies", contact: "Contacts", links: "Links" };
+// What an import file can hold. "Links" is only a job label (a relink run), never a file type.
+const IMPORT_OBJECTS = ["deal", "company", "contact"];
 const STATUS_TONE = { done: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", failed: "border-red-400/40 bg-red-400/10 text-red-200", running: "border-sky-400/40 bg-sky-400/10 text-sky-200", linking: "border-sky-400/40 bg-sky-400/10 text-sky-200", queued: "border-line/15 bg-line/5 text-muted-foreground", cancelled: "border-line/15 bg-line/5 text-muted-foreground", stalled: "border-amber-400/40 bg-amber-400/10 text-amber-200" };
 const STATUS_LABEL = { done: "Done", failed: "Failed", running: "Importing", linking: "Linking", queued: "Waiting", cancelled: "Stopped", stalled: "Stopped: server restarted" };
 const ACTIVE = ["queued", "running", "linking"];
@@ -91,7 +93,7 @@ const Importer = ({ onDone }) => {
           <p className="text-sm font-medium">{upload.name}</p>
           <span className="text-xs text-muted-foreground">{preview.rows?.toLocaleString()} rows</span>
           <select aria-label="This file holds" value={obj} onChange={(e) => { setObj(e.target.value); setFullList(e.target.value === "deal"); repreview(e.target.value); }} className={selectCls}>
-            <option value="">This file holds…</option>{Object.entries(OBJ_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">This file holds…</option>{IMPORT_OBJECTS.map((k) => <option key={k} value={k}>{OBJ_LABEL[k]}</option>)}
           </select>
         </div>
         {obj && (

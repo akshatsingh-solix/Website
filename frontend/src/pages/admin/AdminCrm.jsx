@@ -11,7 +11,7 @@ import {
   crmExport, deleteCrmReport, fetchCrmAnalytics, fetchCrmCompanies, fetchCrmContacts, fetchCrmDeals, fetchCrmMeta, fetchCrmMovement,
   fetchCrmOverview, fetchCrmQuality, fetchCrmReports, formatApiError, saveCrmReport,
 } from "@/lib/adminApi";
-import { Badge, Panel, SERIES, StatTile, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
+import { Badge, Panel, SERIES, StatTile, canAccess, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
 import { useChartInk } from "@/components/admin/theme";
 import { useAdmin } from "@/components/admin/AdminAuth";
@@ -289,15 +289,24 @@ const Movement = ({ filters, openDeal }) => {
 
 // --- Compare (and saved reports open here) ---------------------------------------------------------------------------
 
+const FILTER_KEYS = ["owner", "family", "region", "deal_type", "stage_group", "quality"];
+const FILTER_LABELS = { owner: "owner", family: "product line", region: "region", deal_type: "deal type", stage_group: "stage", quality: "data quality" };
+const savedFilters = (config) => Object.fromEntries(FILTER_KEYS.filter((k) => config?.[k]).map((k) => [k, config[k]]));
+
 const MEASURE_OPTS = ["won_amount", "won_count", "open_amount", "weighted_amount", "lost_amount", "win_rate", "avg_won", "avg_days_to_close", "count", "amount"];
 
 export const Compare = ({ meta, filters, initial, onSaved }) => {
+  const { user } = useAdmin();
+  const canSave = canAccess(user, "crm", "edit"); // saving a report is a write; viewers can run and export
   const ink = useChartInk();
   const [cfg, setCfg] = useState(() => ({ group: "owner", measure: "won_amount", basis: "closed_on", preset: "ytd", compare: "yoy", split: "", ...(initial || {}) }));
   const [data, setData] = useState(null);
   useEffect(() => { if (initial) setCfg((c) => ({ ...c, ...initial })); }, [initial]);
-  const query = useMemo(() => ({ ...filters, ...(cfg.stage_group ? { stage_group: cfg.stage_group } : {}), group: cfg.group, split: cfg.split || undefined, basis: cfg.basis,
-    ...periodParams(cfg), compare: cfg.compare, sort: cfg.measure, limit: 100 }), [filters, cfg]);
+  // A saved report keeps the filters it was saved with (owner, product line, region, ...); they win over the page's.
+  const saved = useMemo(() => savedFilters(cfg), [cfg]);
+  const scoped = useMemo(() => ({ ...filters, ...saved }), [filters, saved]);
+  const query = useMemo(() => ({ ...scoped, group: cfg.group, split: cfg.split || undefined, basis: cfg.basis,
+    ...periodParams(cfg), compare: cfg.compare, sort: cfg.measure, limit: 100 }), [scoped, cfg]);
   useEffect(() => { setData(null); fetchCrmAnalytics(query).then(setData).catch((e) => toast.error(formatApiError(e))); }, [query]);
   const m = cfg.measure;
   const hasCmp = !!data?.compare_period;
@@ -305,7 +314,7 @@ export const Compare = ({ meta, filters, initial, onSaved }) => {
   const save = async () => {
     const name = window.prompt("Name this report");
     if (!name) return;
-    try { await saveCrmReport({ name, config: { view: "analytics", ...cfg, ...filters } }); toast.success("Report saved"); onSaved?.(); } catch (e) { toast.error(formatApiError(e)); }
+    try { await saveCrmReport({ name, config: { view: "analytics", ...cfg, ...savedFilters(scoped) } }); toast.success("Report saved"); onSaved?.(); } catch (e) { toast.error(formatApiError(e)); }
   };
   const exportCsv = () => crmExport("analytics", query).then((b) => downloadBlob(b, "comparison.csv")).catch((e) => toast.error(formatApiError(e)));
   const set = (k) => (e) => setCfg({ ...cfg, [k]: e.target.value });
@@ -319,9 +328,14 @@ export const Compare = ({ meta, filters, initial, onSaved }) => {
         <PeriodPicker value={cfg} onChange={(p) => setCfg({ ...cfg, ...p })} />
         <select aria-label="Date" value={cfg.basis} onChange={set("basis")} className={selectCls}>{Object.entries(meta?.date_bases || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select aria-label="Compare" value={cfg.compare} onChange={set("compare")} className={selectCls}><option value="none">No comparison</option><option value="prev">vs previous period</option><option value="yoy">vs same period last year</option></select>
-        <Button variant="outline" size="sm" onClick={save}><BookmarkPlus /> Save as report</Button>
+        {canSave && <Button variant="outline" size="sm" onClick={save}><BookmarkPlus /> Save as report</Button>}
         <Button variant="outline" size="sm" onClick={exportCsv}><Download /> CSV</Button>
       </div>
+      {Object.keys(saved).length > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="crm-report-filters">
+          Saved filters: {Object.entries(saved).map(([k, v]) => `${FILTER_LABELS[k] || k} ${v}`).join(" · ")}
+        </p>
+      )}
       {!data ? <Spinner /> : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -373,12 +387,13 @@ export const Compare = ({ meta, filters, initial, onSaved }) => {
 // --- Reports ---------------------------------------------------------------------------------------------------------
 
 const Reports = ({ meta, filters, setParam }) => {
+  const { user } = useAdmin();
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);
   const load = () => fetchCrmReports().then(setData).catch((e) => toast.error(formatApiError(e)));
   useEffect(() => { load(); }, []);
   if (!data) return <Spinner />;
-  const run = (r) => (r.config.view === "movement" ? setParam({ tab: "movement" }) : setOpen(r));
+  const run = (r) => (r.config.view === "movement" ? setParam({ tab: "movement", ...savedFilters(r.config) }) : setOpen(r));
   const del = async (r) => { if (!window.confirm(`Delete “${r.name}”?`)) return; await deleteCrmReport(r.id).catch((e) => toast.error(formatApiError(e))); load(); };
   if (open) {
     return (
@@ -394,7 +409,7 @@ const Reports = ({ meta, filters, setParam }) => {
         <p className="truncate font-medium">{r.name}</p>
         {saved && <p className="text-xs text-muted-foreground">{r.owner_name}{r.shared ? " · shared" : ""}</p>}
       </button>
-      {saved && <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => del(r)}><Trash2 className="h-4 w-4" /></Button>}
+      {saved && canAccess(user, "crm", "edit") && <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => del(r)}><Trash2 className="h-4 w-4" /></Button>}
     </div>
   );
   return (
@@ -528,8 +543,6 @@ const Quality = () => {
 };
 
 // --- Page ------------------------------------------------------------------------------------------------------------
-
-const FILTER_KEYS = ["owner", "family", "region", "deal_type", "stage_group", "quality"];
 
 export default function AdminCrm() {
   const { user } = useAdmin();
