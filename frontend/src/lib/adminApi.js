@@ -498,6 +498,50 @@ export const fetchCrmDataHealth = () => optional("data-health", () => adminApi.g
 export const runCrmQuery = (body) => adminApi.post("/admin/crm/query", body, { timeout: 120000 }).then((r) => r.data);
 export const crmQueryCsv = (body) => adminApi.post("/admin/crm/query/csv", body, { responseType: "blob", timeout: 120000 }).then((r) => r.data);
 export const runCrmReport = (id) => adminApi.get(`/admin/crm/reports/${id}/run`, { fresh: true }).then((r) => r.data);
+
+// Sol for CRM (the copilot): threads, a streamed answer (server-sent events), confirmations, feedback and suggestions.
+export const fetchCopilotThreads = () => adminApi.get("/admin/crm/copilot/threads", { params: { limit: 50 }, fresh: true }).then((r) => r.data);
+export const fetchCopilotThread = (id) => adminApi.get(`/admin/crm/copilot/threads/${id}`, { fresh: true }).then((r) => r.data);
+export const deleteCopilotThread = (id) => adminApi.delete(`/admin/crm/copilot/threads/${id}`);
+export const fetchCopilotSuggestions = () => adminApi.get("/admin/crm/copilot/suggestions", { fresh: true }).then((r) => r.data);
+export const confirmCopilotAction = (body) => adminApi.post("/admin/crm/copilot/confirm", body).then((r) => r.data);
+export const sendCopilotFeedback = (body) => adminApi.post("/admin/crm/copilot/feedback", body).then((r) => r.data);
+/**
+ * Ask Sol for CRM. `onEvent(ev)` gets each parsed event ({event:"thread"|"status"|"tool"|"action"|"answer"}, {delta},
+ * {done}, {error}). Rejects with { status, code, message } when the server answers with an error (503 = not set up).
+ */
+export const streamCopilotMessage = async (body, onEvent, signal) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const res = await fetch(`${API}/admin/crm/copilot/messages`, {
+    method: "POST", signal,
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.body) {
+    let detail = null;
+    try { detail = (await res.json())?.detail; } catch { /* not JSON */ }
+    const err = new Error(typeof detail === "string" ? detail : detail?.message || `Sol for CRM answered ${res.status}`);
+    Object.assign(err, { status: res.status, code: detail?.code, detail });
+    throw err;
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    // eslint-disable-next-line no-await-in-loop
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i = buf.indexOf("\n\n");
+    while (i >= 0) {
+      const chunk = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const data = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n");
+      if (data) { try { onEvent(JSON.parse(data)); } catch { /* skip a broken line */ } }
+      i = buf.indexOf("\n\n");
+    }
+  }
+};
 /** Send a file in 4 MB pieces; a dropped piece is retried from where the server says it stopped. */
 export const uploadCrmFile = async (file, onProgress) => {
   const { id, chunk_size: size } = (await adminApi.post("/admin/crm/uploads", { filename: file.name, size: file.size })).data;

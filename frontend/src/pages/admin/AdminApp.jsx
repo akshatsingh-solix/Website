@@ -38,6 +38,8 @@ const pages = {
   CrmRecord: () => import("@/pages/admin/crm/CrmRecord"),
   CrmWork: () => import("@/pages/admin/crm/CrmWork"),
   CrmReports: () => import("@/pages/admin/crm/CrmReports"),
+  CrmCompare: () => import("@/pages/admin/crm/CrmCompare"),
+  CrmCopilot: () => import("@/pages/admin/crm/CrmCopilot"),
   CrmData: () => import("@/pages/admin/crm/CrmData"),
   CrmConfig: () => import("@/pages/admin/crm/CrmConfig"),
 };
@@ -71,6 +73,8 @@ const CrmContacts = lazy(pages.CrmContacts);
 const CrmRecord = lazy(pages.CrmRecord);
 const CrmWork = lazy(pages.CrmWork);
 const CrmReports = lazy(pages.CrmReports);
+const CrmCompare = lazy(pages.CrmCompare);
+const CrmCopilot = lazy(pages.CrmCopilot);
 const CrmData = lazy(pages.CrmData);
 const CrmConfig = lazy(pages.CrmConfig);
 
@@ -107,6 +111,8 @@ export default function AdminApp() {
               <Route path="tasks" element={<CrmWork kind="tasks" />} />
               <Route path="activity" element={<CrmWork kind="activity" />} />
               <Route path="reports" element={<CrmReports />} />
+              <Route path="compare" element={<CrmCompare />} />
+              <Route path="copilot" element={<CrmCopilot />} />
               <Route path="data" element={<CrmData />} />
               <Route path="settings" element={<CrmConfig />} />
               <Route path="*" element={<AdminNotFound />} />

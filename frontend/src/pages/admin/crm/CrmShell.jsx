@@ -2,7 +2,7 @@
 // context the screens read, the deal quick look and the create dialogs. The screens render in the <Outlet />.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Building2, BriefcaseBusiness, Building, ChevronDown, ListTodo, Loader2, Plus, RefreshCw, Search, UserRound } from "lucide-react";
+import { Building2, BriefcaseBusiness, Building, ChevronDown, ListTodo, Loader2, Plus, RefreshCw, Search, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { money } from "@/components/admin/crmKit";
 import { CrmCtx, PERIODS, periodRange } from "@/components/admin/crm/crmShared";
 import { DealQuickLook } from "@/components/admin/crm/DealWorkspace";
 import { NewDealWizard } from "@/components/admin/crm/NewDealWizard";
+import { SolPanel } from "@/components/admin/crm/SolChat";
 import { NewAccountDialog, NewCompanyDialog, NewContactDialog, NewTaskDialog } from "@/components/admin/crm/CreateDialogs";
 
 const TITLES = {
@@ -31,6 +32,8 @@ const TITLES = {
   tasks: ["Tasks", "Calls, emails, meetings and to-dos."],
   activity: ["Activity", "Everything that happened on your deals."],
   reports: ["Reports", "Build a report, or start from a ready-made one."],
+  compare: ["Compare", "Put periods, reps, product lines or regions side by side."],
+  copilot: ["Sol for CRM", "Ask about your deals, accounts, forecast and quota. Answers come from the live data."],
   data: ["Data and sync", "Links to check, product values to add, and the Digiprise copy."],
   settings: ["CRM settings", "Pipelines, products, weighting, quotas, rules and your notifications."],
 };
@@ -232,6 +235,11 @@ export default function CrmShell() {
           </select>
           <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <GlobalSearch />
+            {seg !== "copilot" && (
+              <Button variant="outline" onClick={() => window.dispatchEvent(new Event("solix:sol-open"))} title="Ask Sol (Ctrl+J or Cmd+J)" data-testid="crm-ask-sol">
+                <Sparkles /> Ask Sol <kbd className="ml-1 hidden rounded border border-line/15 px-1 font-mono text-[10px] text-muted-foreground lg:inline">Ctrl J</kbd>
+              </Button>
+            )}
             {canEdit && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -257,6 +265,7 @@ export default function CrmShell() {
               : <Outlet />}
         </div>
 
+        <SolPanel />
         <DealQuickLook dealId={quick} onClose={() => setQuick(null)} />
         <NewDealWizard open={create?.kind === "deal"} prefill={create?.prefill} onOpenChange={(o) => !o && setCreate(null)} />
         <NewCompanyDialog open={create?.kind === "company"} onOpenChange={(o) => !o && setCreate(null)} />
