@@ -296,7 +296,8 @@ export const NewContactDialog = ({ open, onOpenChange, prefill }) => {
 const TASK_TYPES = [{ key: "call", label: "Call" }, { key: "email", label: "Email" }, { key: "meeting", label: "Meeting" }, { key: "todo", label: "To-do" }];
 
 /** Search deals and contacts to link a task or meeting to; `value` is { obj, id, name } or null. */
-const RecordSearch = ({ value, onChange }) => {
+/** Search a deal or a person to link something to; `value` is { obj, id, name } or null. */
+export const RecordSearch = ({ value, onChange, placeholder = "Search a deal or a person (optional)" }) => {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState([]);
   useEffect(() => {
@@ -322,7 +323,7 @@ const RecordSearch = ({ value, onChange }) => {
   }
   return (
     <div className="mt-1">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a deal or a person (optional)" className={inputCls} data-testid="crm-task-record-q" />
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className={inputCls} data-testid="crm-task-record-q" />
       {rows.length > 0 && (
         <ul className="mt-1 max-h-48 overflow-y-auto rounded-xl border border-line/10">{rows.map((r) => (
           <li key={`${r.obj}:${r.id}`}><button type="button" onClick={() => onChange(r)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-line/5">

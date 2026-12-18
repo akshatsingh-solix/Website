@@ -13,6 +13,7 @@ import { createCrmActivity, fetchCrmActivities, formatApiError } from "@/lib/adm
 import { fmtDate, fmtDateTime, inputCls } from "@/components/admin/kit";
 import { todayIso } from "@/components/admin/crm/crmShared";
 import { pathFor } from "@/components/admin/crm/LinkTools";
+import { RecordSearch } from "@/components/admin/crm/CreateDialogs";
 
 export const ACT_TYPES = [
   { key: "call", label: "Call", icon: Phone }, { key: "email", label: "Email", icon: Mail }, { key: "meeting", label: "Meeting", icon: Video },
@@ -24,16 +25,18 @@ const nowTime = () => { const d = new Date(); return `${String(d.getHours()).pad
 
 /**
  * Log a call, email, meeting or note. `target` is { deal_id?, company_id?, contact_id? } (at least one).
- * `onLogged(activity)` after it is saved.
+ * With no `target` the dialog asks which deal or person it is about. `onLogged(activity)` after it is saved.
  */
 export const LogActivityDialog = ({ open, onOpenChange, type = "call", target, title, onLogged }) => {
   const [f, setF] = useState({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) setF({ type, text: "", outcome: "", duration_min: "", day: todayIso(), time: nowTime() }); }, [open, type]);
+  const [rec, setRec] = useState(null);
+  useEffect(() => { if (open) { setF({ type, text: "", outcome: "", duration_min: "", day: todayIso(), time: nowTime() }); setRec(null); } }, [open, type]);
+  const on = target || (rec ? { [`${rec.obj}_id`]: rec.id } : null);
   const save = async () => {
     setBusy(true);
     try {
-      const body = { type: f.type, text: f.text.trim(), at: `${f.day}T${f.time || "12:00"}:00`, ...target };
+      const body = { type: f.type, text: f.text.trim(), at: `${f.day}T${f.time || "12:00"}:00`, ...on };
       if (f.outcome.trim()) body.outcome = f.outcome.trim();
       if (f.duration_min) body.duration_min = Number(f.duration_min);
       const a = await createCrmActivity(body);
@@ -54,6 +57,7 @@ export const LogActivityDialog = ({ open, onOpenChange, type = "call", target, t
             <t.icon className="h-3.5 w-3.5" /> {t.label}
           </button>
         ))}</div>
+        {!target && <label className="text-xs text-muted-foreground">About<RecordSearch value={rec} onChange={setRec} placeholder="Search a deal or a person" /></label>}
         <Textarea autoFocus rows={4} value={f.text || ""} onChange={(e) => setF({ ...f, text: e.target.value })}
           placeholder={f.type === "note" ? "What should the team know? Mention someone with @email" : "What was said, and what happens next"} data-testid="crm-log-text" />
         <div className="grid gap-3 sm:grid-cols-3">
@@ -64,7 +68,7 @@ export const LogActivityDialog = ({ open, onOpenChange, type = "call", target, t
         {f.type !== "note" && <label className="text-xs text-muted-foreground">Outcome (optional)<Input className={cn(inputCls, "mt-1")} value={f.outcome || ""} placeholder="e.g. Interested, call back next week" onChange={(e) => setF({ ...f, outcome: e.target.value })} /></label>}
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button disabled={busy || !(f.text || "").trim()} onClick={save} data-testid="crm-log-save">{busy && <Loader2 className="animate-spin" />} Log it</Button>
+          <Button disabled={busy || !on || !(f.text || "").trim()} onClick={save} data-testid="crm-log-save">{busy && <Loader2 className="animate-spin" />} Log it</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
