@@ -14,6 +14,7 @@ import { Panel, inputCls, selectCls } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
 import { useChartInk } from "@/components/admin/theme";
 import { days, downloadBlob, money, num, pct } from "@/components/admin/crmKit";
+import { QualityNote } from "@/components/admin/crm/QualityNote";
 
 export const MEASURES = [
   ["won", "Won"], ["won_count", "Deals won"], ["amount", "Amount"], ["count", "Deals"], ["open", "Open pipeline"], ["open_count", "Open deals"],
@@ -237,12 +238,7 @@ export const ReportBuilder = ({ params, setParam, filters, onSaved }) => {
               </table>
             </div>
             {res.total_rows > res.rows.length && <p className="mt-2 text-xs text-muted-foreground">Showing {res.rows.length} of {res.total_rows} rows. The CSV has them all up to 500.</p>}
-            {res.quality && (res.quality.excluded_total > 0 || res.quality.in_period != null) && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                {res.quality.in_period != null && `${num(res.quality.in_period)} deals in the period.`}
-                {res.quality.excluded_total > 0 && ` ${num(res.quality.excluded_total)} left out (duplicates, no stage or legacy).`}
-              </p>
-            )}
+            {res.quality && <QualityNote quality={res.panes?.[0]?.quality || res.quality} className="mt-3" testId="crm-builder-quality" />}
           </>
         )}
       </Panel>

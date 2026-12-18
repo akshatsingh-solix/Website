@@ -25,6 +25,7 @@ import { money, num, pct } from "@/components/admin/crmKit";
 import {
   LinesDialog, RiskIcons, addDays, dealPath, emailFor, fetchAllDeals, inRange, openStages, quotaTarget, stagesOf, sum, todayIso, useCrm,
 } from "@/components/admin/crm/crmShared";
+import { QualityNote } from "@/components/admin/crm/QualityNote";
 
 const PERSONAS = [{ key: "leader", label: "Overview" }, { key: "manager", label: "Team" }, { key: "rep", label: "My day" }];
 const C = { won: "#199e70", lost: "#d0453a", open: "#3987e5", weighted: "#d95926", target: "#e0a43a", best: "#8b7cf6" };
@@ -628,9 +629,7 @@ export default function CrmHome() {
           {persona === "rep" && <RepView h={h} stages={stages} reload={reload} />}
           {persona === "manager" && <ManagerView h={h} stages={stages} reload={reload} />}
           {persona === "leader" && <LeaderView h={h} stages={stages} pipelines={pipelines} />}
-          {h.quality?.excluded_total > 0 && (
-            <p className="text-xs text-muted-foreground">{num(h.quality.excluded_total)} deals are left out of these numbers (old records, no stage or no amount). <Link className="underline" to="/admin/crm/data">See why</Link></p>
-          )}
+          {h.quality && <QualityNote quality={h.quality} testId="crm-home-quality" />}
           {h.fallback && <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline h-3 w-3" />Tasks, stage conversion and customer health appear here once the CRM work features are on.</p>}
         </motion.div>
       )}

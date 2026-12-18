@@ -11,7 +11,10 @@ import { Badge, Panel, ago, fmtDateTime } from "@/components/admin/kit";
 import { EmptyState } from "@/components/admin/ui";
 import { money } from "@/components/admin/crmKit";
 import { Quality } from "@/pages/admin/AdminCrm";
-import { human } from "@/components/admin/crm/crmShared";
+import { fetchAllDeals, human, useCrm } from "@/components/admin/crm/crmShared";
+import { QualityNote } from "@/components/admin/crm/QualityNote";
+import { DealTable } from "@/components/admin/crm/DealTable";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 const ACTIVE = ["queued", "running", "undo_queued", "undoing"];
 const STATUS = {
@@ -127,31 +130,73 @@ export const RepairRuns = () => {
   );
 };
 
-/** Data quality: how complete and well linked the deals you see are, each figure with the list that fixes it. */
+// Fix lists the deal list page cannot filter by: shown here as a sortable, filterable list of the deals concerned.
+const LOCAL_FIXES = {
+  currency_assumed: (deals) => deals.filter((d) => d.currency_assumed),
+  inactive_owner: (deals) => deals.filter((d) => d.owner_active === false),
+  duplicates: (deals) => {
+    const key = (d) => `${String(d.name || "").trim().toLowerCase()}|${d.created_date || ""}`;
+    const n = {};
+    deals.forEach((d) => { if (d.name) n[key(d)] = (n[key(d)] || 0) + 1; });
+    return deals.filter((d) => d.name && n[key(d)] > 1);
+  },
+};
+// Links into the pipeline open its list (with the filter), not the board.
+const fixLink = (link) => (link.startsWith("/admin/crm/pipeline") && !/[?&]view=/.test(link) ? link.replace(/\?|$/, (m) => (m ? "?view=list&" : "?view=list")) : link);
+
+const FixList = ({ item, onClose }) => {
+  const { openDeal } = useCrm();
+  const [deals, setDeals] = useState(undefined);
+  useEffect(() => {
+    if (!item) return;
+    setDeals(undefined);
+    fetchAllDeals({ stage_group: "open|won|lost|no_opp|review" }, 6000).then((r) => setDeals(LOCAL_FIXES[item.key](r.deals))).catch((e) => { toast.error(formatApiError(e)); setDeals(null); });
+  }, [item]);
+  return (
+    <Sheet open={!!item} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="right" className="w-full overflow-y-auto border-line/10 bg-background text-foreground sm:max-w-5xl">
+        <SheetHeader><SheetTitle className="font-display">{item?.fix?.label || item?.label}</SheetTitle><SheetDescription>{item?.label}. Open a deal to fix it.</SheetDescription></SheetHeader>
+        <div className="mt-4">{deals === undefined ? <div className="grid h-32 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>
+          : deals === null ? <p className="text-sm text-muted-foreground">The deals could not be loaded.</p> : <DealTable deals={deals} onOpen={openDeal} />}</div>
+      </SheetContent>
+    </Sheet>
+  );
+};
+
+/**
+ * Data health (spec §11): how complete and well linked the deals you see are (confirmed account, contact, confirmed
+ * product lines, assumed currency, ambiguous links, duplicates), each figure with the queue or list that fixes it.
+ */
 export const DataHealth = () => {
   const [data, setData] = useState(undefined);
+  const [fix, setFix] = useState(null);
   useEffect(() => { fetchCrmDataHealth().then(setData).catch(() => setData(null)); }, []);
   if (data === undefined) return <div className="grid h-32 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>;
   if (data === null) return <Quality />;
   return (
     <div className="space-y-6" data-testid="crm-data-health">
-      <Panel title="Data quality" sub={`${(data.deals || 0).toLocaleString()} deals counted${data.quality?.excluded_total ? ` · ${data.quality.excluded_total.toLocaleString()} left out (old, duplicate or no stage)` : ""}`}>
+      <Panel title="Data health" sub={`${(data.deals || 0).toLocaleString()} deals counted${data.as_of ? ` · checked ${ago(data.as_of)}` : ""}`}
+        action={data.quality ? <QualityNote quality={data.quality} testId="crm-data-health-quality" /> : null}>
         <ul className="divide-y divide-line/5">{(data.items || []).map((it) => {
           const share = Math.round((it.pct || 0) * 100);
           const ok = it.good ? share >= 90 : share <= 5;
+          const showFix = it.fix && it.value > 0 && !(it.good && share === 100);
           return (
-            <li key={it.key} className="grid items-center gap-2 py-2.5 text-sm sm:grid-cols-[minmax(0,1fr)_200px_auto]">
+            <li key={it.key} className="grid items-center gap-2 py-2.5 text-sm sm:grid-cols-[minmax(0,1fr)_200px_auto]" data-testid={`crm-health-${it.key}`}>
               <span className="flex items-center gap-2">{ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" /> : <XCircle className="h-4 w-4 shrink-0 text-amber-400" />}{it.label}</span>
               <span className="flex items-center gap-2">
                 <span className="h-1.5 flex-1 rounded-full bg-line/10"><span className={cn("block h-1.5 rounded-full", ok ? "bg-emerald-400/70" : "bg-amber-400/70")} style={{ width: `${Math.max(1, share)}%` }} /></span>
                 <span className="w-24 text-right font-mono text-xs tabular-nums">{it.value.toLocaleString()} · {share}%</span>
               </span>
-              {it.fix && it.value > 0 && !(it.good && share === 100) ? <Link to={it.fix.link} className="text-xs text-primary-ink hover:underline sm:text-right">{it.fix.label} →</Link> : <span />}
+              {!showFix ? <span />
+                : LOCAL_FIXES[it.key] ? <button type="button" onClick={() => setFix(it)} className="text-left text-xs text-primary-ink hover:underline sm:text-right">{it.fix.label} →</button>
+                  : <Link to={fixLink(it.fix.link)} className="text-xs text-primary-ink hover:underline sm:text-right">{it.fix.label} →</Link>}
             </li>
           );
         })}</ul>
       </Panel>
       <Quality />
+      <FixList item={fix} onClose={() => setFix(null)} />
     </div>
   );
 };

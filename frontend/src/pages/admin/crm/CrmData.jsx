@@ -12,7 +12,7 @@ import { DataHealth, RepairRuns } from "@/components/admin/crm/RepairRuns";
 import { useCrm } from "@/components/admin/crm/crmShared";
 
 const TABS = [
-  { key: "quality", label: "Data quality" }, { key: "links", label: "Needs linking" }, { key: "products", label: "Needs product lines" },
+  { key: "quality", label: "Data health" }, { key: "links", label: "Needs linking" }, { key: "products", label: "Needs product lines" },
   { key: "repair", label: "Repair" }, { key: "imports", label: "Imports" }, { key: "sync", label: "Digiprise" },
 ];
 const FIXES = [

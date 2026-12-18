@@ -18,6 +18,7 @@ import { DealFlags, downloadBlob, money, num, pct } from "@/components/admin/crm
 import {
   RiskIcons, dealPath, emailFor, fetchAllDeals, openStages, quotaTarget, stagesOf, sum, todayIso, addDays, useCrm,
 } from "@/components/admin/crm/crmShared";
+import { QualityNote } from "@/components/admin/crm/QualityNote";
 import { useDealMover } from "@/components/admin/crm/dealMover";
 
 const VIEWS = [{ key: "board", label: "Board" }, { key: "list", label: "List" }, { key: "forecast", label: "Forecast" }];
@@ -494,6 +495,7 @@ export const Forecast = () => {
   const left = v.target != null ? Math.max(0, v.target - v.wonAmt) : null;
   return (
     <div className="space-y-6" data-testid="crm-forecast">
+      {data.server?.quality && <QualityNote quality={data.server.quality} testId="crm-forecast-quality" />}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Commit" value={money(v.wonAmt + v.commit)} sub={`Won ${money(v.wonAmt)} + commit ${money(v.commit)}`} accent={C.commit} testId="crm-fc-commit" />
         <KpiCard label="Best case" value={money(v.wonAmt + v.commit + v.best)} sub={`Adds best case ${money(v.best)}`} accent={C.best} />
