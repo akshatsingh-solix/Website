@@ -79,7 +79,8 @@ export const formatApiError = (err) => {
   if (!detail) return err?.message || "Something went wrong.";
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return detail.map((e) => e?.msg ?? JSON.stringify(e)).join(" ");
-  return detail?.msg ?? String(detail);
+  // Structured errors ({code, message}, e.g. the CRM's lines_required) carry their own plain message.
+  return detail?.message ?? detail?.msg ?? String(detail);
 };
 
 export const adminLogin = (email, password) => adminApi.post("/auth/login", { email, password }, { secret: true }).then((r) => r.data);
@@ -417,6 +418,53 @@ export const relinkCrm = () => adminApi.post("/admin/crm/relink").then((r) => r.
 export const resumeCrmImport = (id) => adminApi.post(`/admin/crm/imports/${id}/resume`).then((r) => r.data);
 export const cancelCrmImport = (id) => adminApi.post(`/admin/crm/imports/${id}/cancel`).then((r) => r.data);
 export const fetchCrmStatus = () => adminApi.get("/admin/crm/status", { fresh: true }).then((r) => r.data);
+
+// CRM v2: pipelines, products, deal writes, links, accounts and contacts (spec section 7).
+export const fetchCrmPipelines = () => adminApi.get("/admin/crm/pipelines").then((r) => r.data);
+export const fetchCrmProducts = () => adminApi.get("/admin/crm/products").then((r) => r.data);
+export const suggestCrmProducts = (body) => adminApi.post("/admin/crm/products/suggest", body).then((r) => r.data);
+export const moveCrmDeal = (id, body) => adminApi.post(`/admin/crm/deals/${id}/move`, body).then((r) => r.data);
+export const addCrmLine = (id, body) => adminApi.post(`/admin/crm/deals/${id}/lines`, body).then((r) => r.data);
+export const patchCrmLine = (id, lineId, body) => adminApi.patch(`/admin/crm/deals/${id}/lines/${lineId}`, body).then((r) => r.data);
+export const deleteCrmLine = (id, lineId) => adminApi.delete(`/admin/crm/deals/${id}/lines/${lineId}`).then((r) => r.data);
+export const crmDealApproval = (id, body) => adminApi.post(`/admin/crm/deals/${id}/approval`, body).then((r) => r.data);
+export const fetchCrmQuotas = (p) => adminApi.get("/admin/crm/quotas", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmOrganizations = (p) => adminApi.get("/admin/crm/organizations", { params: crmParams(p) }).then((r) => r.data);
+export const fetchCrmOrganization = (id) => adminApi.get(`/admin/crm/organizations/${id}`).then((r) => r.data);
+export const createCrmCompany = (body) => adminApi.post("/admin/crm/companies", body).then((r) => r.data);
+export const createCrmContact = (body) => adminApi.post("/admin/crm/contacts", body).then((r) => r.data);
+export const createCrmOrganization = (body) => adminApi.post("/admin/crm/organizations", body).then((r) => r.data);
+export const fetchCrmContact = (id) => adminApi.get(`/admin/crm/contacts/${id}`).then((r) => r.data);
+export const createCrmLink = (body) => adminApi.post("/admin/crm/links", body).then((r) => r.data);
+export const patchCrmLink = (id, body) => adminApi.patch(`/admin/crm/links/${id}`, body).then((r) => r.data);
+export const deleteCrmLink = (id) => adminApi.delete(`/admin/crm/links/${id}`).then((r) => r.data);
+
+// Endpoints of the work and insights step (spec section 5): home, search, tasks, activities, signals. Until the server
+// has them they answer 404; callers then build the same view from the endpoints above. A 404 is remembered for the
+// session, so a missing endpoint is asked once, not on every screen.
+const missing = new Set();
+const optional = (key, req) => {
+  if (missing.has(key)) return Promise.resolve(null);
+  return req().then((r) => r.data).catch((e) => {
+    if (e?.response?.status === 404 || e?.response?.status === 405) {
+      // A 404 with a detail is a real "not found" from a route that exists; only a bare one means no route.
+      if (!e.response.data?.detail || e.response.data.detail === "Not Found") { missing.add(key); return null; }
+    }
+    throw e;
+  });
+};
+export const crmHasEndpoint = (key) => !missing.has(key);
+export const fetchCrmHome = (p) => optional("home", () => adminApi.get("/admin/crm/home", { params: crmParams(p) }));
+export const fetchCrmSearch = (q) => optional("search", () => adminApi.get("/admin/crm/search", { params: { q } }));
+export const fetchCrmTasks = (p) => optional("tasks", () => adminApi.get("/admin/crm/tasks", { params: crmParams(p), fresh: true }));
+export const createCrmTask = (body) => adminApi.post("/admin/crm/tasks", body).then((r) => r.data);
+export const patchCrmTask = (id, body) => adminApi.patch(`/admin/crm/tasks/${id}`, body).then((r) => r.data);
+export const fetchCrmActivities = (p) => optional("activities", () => adminApi.get("/admin/crm/activities", { params: crmParams(p), fresh: true }));
+export const createCrmActivity = (body) => adminApi.post("/admin/crm/activities", body).then((r) => r.data);
+export const fetchCrmSignals = (p) => optional("signals", () => adminApi.get("/admin/crm/signals", { params: crmParams(p), fresh: true }));
+export const fetchCrmForecast = (p) => optional("forecast", () => adminApi.get("/admin/crm/forecast", { params: crmParams(p) }));
+export const putCrmForecastCall = (body) => adminApi.put("/admin/crm/forecast/call", body).then((r) => r.data);
+export const patchCrmSignal = (id, body) => adminApi.patch(`/admin/crm/signals/${id}`, body).then((r) => r.data);
 /** Send a file in 4 MB pieces; a dropped piece is retried from where the server says it stopped. */
 export const uploadCrmFile = async (file, onProgress) => {
   const { id, chunk_size: size } = (await adminApi.post("/admin/crm/uploads", { filename: file.name, size: file.size })).data;

@@ -24,7 +24,8 @@ const usd = (v) => {
 // --- StageStepper ---------------------------------------------------------------------------------------------------
 
 /**
- * Clickable stage stepper. `stages`: [{ key, label, pct (0..1 or 0..100), group: open|won|lost|no_opp }].
+ * Clickable stage stepper. `stages`: [{ key, label, pct (0..1 or 0..100), group: open|won|lost|no_opp, note?, slow? }]
+ * (`note` is a short line such as the date the deal entered the stage; `slow` shows it amber).
  * Open stages are the steps; won and lost/no-opp stages show as two end buttons. `onSelect(key)` is called
  * when a stage is clicked (leave it out for a read-only stepper).
  */
@@ -69,6 +70,7 @@ export const StageStepper = ({ stages = [], current, onSelect, disabled, classNa
                   <span className="truncate">{s.label}</span>
                 </span>
                 {s.pct != null && <span className="relative mt-0.5 pl-[22px] font-mono text-[10px] tabular-nums text-muted-foreground">{pctText(s.pct)}</span>}
+                {s.note && <span className={cn("relative pl-[22px] text-[10px]", s.slow ? "text-amber-300" : "text-muted-foreground")} title={s.slow ? "Took longer than usual in this stage" : undefined}>{s.note}</span>}
               </button>
             </li>
           );
