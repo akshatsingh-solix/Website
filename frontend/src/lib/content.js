@@ -54,6 +54,35 @@ const withTimeout = (url, ms) => {
   return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(t));
 };
 
+// The API returns at most PAGE items per call (its default is 200), so page through until a short page,
+// or nothing new comes back (a server that ignores `offset`). Without this, older items vanish from
+// Resources and the Newsroom once more than 200 are published.
+const PAGE = 1000;
+const MAX_PAGES = 10;
+async function fetchAllPublished() {
+  const items = [];
+  const seen = new Set();
+  let withdrawn = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const res = await withTimeout(`${API}/content?full=true&limit=${PAGE}&offset=${page * PAGE}`, 10000);
+    if (!res.ok) return page ? { items, withdrawn } : null;
+    const body = await res.json();
+    if (!page) withdrawn = body.withdrawn || [];
+    const batch = body.items || [];
+    let added = 0;
+    batch.forEach((i) => {
+      const key = i.id || i.slug;
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push(i);
+        added += 1;
+      }
+    });
+    if (batch.length < PAGE || !added) break;
+  }
+  return { items, withdrawn };
+}
+
 async function load() {
   if (state.source === "none") {
     const cached = readCache();
@@ -69,11 +98,10 @@ async function load() {
   }
   if (state.source === "api" && Date.now() - state.at < REVALIDATE_MS) return;
   try {
-    const res = await withTimeout(`${API}/content?full=true`, 10000);
-    if (res.ok) {
-      const { items, withdrawn = [] } = await res.json();
-      emit({ items, withdrawn, source: "api", at: Date.now() });
-      writeCache(items, withdrawn);
+    const got = await fetchAllPublished();
+    if (got) {
+      emit({ ...got, source: "api", at: Date.now() });
+      writeCache(got.items, got.withdrawn);
     }
   } catch {
     /* backend asleep or offline: keep showing snapshot / cached content */
