@@ -4,7 +4,9 @@
 // on a confirmation card.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar, BarChart, CartesianGrid, Cell, Funnel, FunnelChart, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from "recharts";
 import {
   AlertTriangle, BarChart3, Check, CheckCircle2, Copy, Loader2, MessageSquarePlus, PanelLeft, Save, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X,
 } from "lucide-react";
@@ -97,10 +99,74 @@ const AnswerText = ({ text }) => {
 
 const fmtFor = (s) => (v) => (v == null ? "—" : s?.rate ? pct(v) : s?.money ? money(v) : num(v));
 
+// Movement waterfalls: the first and last points are totals, the ones between are signed changes.
+const waterfallData = (data, key) => {
+  let run = 0;
+  return data.map((d, i) => {
+    const v = Number(d[key]) || 0;
+    if (i === 0 || i === data.length - 1) { run = i === 0 ? v : run; return { label: d.label, base: 0, up: i === 0 ? v : run, down: 0, total: true, value: i === 0 ? v : run }; }
+    const next = run + v;
+    const row = { label: d.label, base: Math.min(run, next), up: v >= 0 ? v : 0, down: v < 0 ? -v : 0, value: v };
+    run = next;
+    return row;
+  });
+};
+
 const SolChartView = ({ chart }) => {
   const ink = useChartInk();
   const series = chart.series || [];
   const f = fmtFor(series[0]);
+  const key = series[0]?.key;
+  const tip = { background: ink.ring, border: "none", borderRadius: 12, fontSize: 12 };
+  if ((chart.type === "funnel" || chart.type === "pie") && key) {
+    const data = (chart.data || []).map((d, i) => ({ name: d[chart.x || "label"], value: Number(d[key]) || 0, fill: PALETTE[i % PALETTE.length] })).filter((d) => d.value > 0);
+    return (
+      <figure className="rounded-xl border border-line/10 p-3" data-testid="sol-chart">
+        {chart.title && <figcaption className="mb-2 text-xs font-medium">{chart.title}</figcaption>}
+        <div className="h-56">
+          <ResponsiveContainer>
+            {chart.type === "funnel" ? (
+              <FunnelChart>
+                <Tooltip formatter={(v) => f(v)} contentStyle={tip} />
+                <Funnel dataKey="value" data={data} isAnimationActive={false}>
+                  <LabelList position="right" dataKey="name" fill={ink.ink} stroke="none" fontSize={10} />
+                </Funnel>
+              </FunnelChart>
+            ) : (
+              <PieChart>
+                <Tooltip formatter={(v) => f(v)} contentStyle={tip} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Pie data={data} dataKey="value" nameKey="name" innerRadius="45%" outerRadius="80%" isAnimationActive={false}>
+                  {data.map((d) => <Cell key={d.name} fill={d.fill} />)}
+                </Pie>
+              </PieChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+      </figure>
+    );
+  }
+  if (chart.type === "waterfall" && key && (chart.data || []).length >= 3) {
+    const data = waterfallData(chart.data, key);
+    return (
+      <figure className="rounded-xl border border-line/10 p-3" data-testid="sol-chart">
+        {chart.title && <figcaption className="mb-2 text-xs font-medium">{chart.title}</figcaption>}
+        <div className="h-56">
+          <ResponsiveContainer>
+            <BarChart data={data} margin={{ left: 4, right: 8, bottom: 4 }}>
+              <CartesianGrid vertical={false} stroke={ink.grid} />
+              <XAxis dataKey="label" tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(s) => (String(s).length > 10 ? `${String(s).slice(0, 9)}…` : s)} />
+              <YAxis tickFormatter={f} tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} width={56} />
+              <Tooltip formatter={(v, name, item) => (name === "base" ? null : f(item?.payload?.value ?? v))} contentStyle={tip} cursor={{ fill: ink.grid }} />
+              <Bar dataKey="base" stackId="w" fill="transparent" />
+              <Bar dataKey="up" name={series[0]?.label || "Up"} stackId="w">{data.map((d) => <Cell key={d.label} fill={d.total ? PALETTE[0] : PALETTE[2]} />)}</Bar>
+              <Bar dataKey="down" name="Down" stackId="w" fill={PALETTE[1]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </figure>
+    );
+  }
   const Plot = chart.type === "line" ? LineChart : BarChart;
   return (
     <figure className="rounded-xl border border-line/10 p-3" data-testid="sol-chart">
@@ -111,7 +177,7 @@ const SolChartView = ({ chart }) => {
             <CartesianGrid vertical={false} stroke={ink.grid} />
             <XAxis dataKey={chart.x || "label"} tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(s) => (String(s).length > 14 ? `${String(s).slice(0, 13)}…` : s)} />
             <YAxis tickFormatter={f} tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} width={56} />
-            <Tooltip formatter={(v, name, item) => fmtFor(series.find((s) => s.key === item?.dataKey))(v)} contentStyle={{ background: ink.ring, border: "none", borderRadius: 12, fontSize: 12 }} cursor={{ fill: ink.grid }} />
+            <Tooltip formatter={(v, name, item) => fmtFor(series.find((s) => s.key === item?.dataKey))(v)} contentStyle={tip} cursor={{ fill: ink.grid }} />
             {series.length > 1 && <Legend wrapperStyle={{ fontSize: 10 }} />}
             {series.map((s, i) => (chart.type === "line"
               ? <Line key={s.key} dataKey={s.key} name={s.label} stroke={PALETTE[i % PALETTE.length]} strokeWidth={2} dot={false} type="monotone" />
@@ -184,7 +250,7 @@ const AssistantMessage = ({ m, threadId, onUpdate, onAsk, compact }) => {
   const navigate = useNavigate();
   const [comment, setComment] = useState(null);
   const compareLink = (m.actions || []).find((a) => a.type === "open" && String(a.link || "").startsWith("/admin/crm/compare"))?.link;
-  const usedQuery = (m.tools || []).some((t) => String(t?.name || t).includes("query")) || (m.charts || []).length > 0;
+  const usedQuery = (m.tools || []).some((t) => String(t?.name || t) === "query_crm");
   const rate = async (rating, text) => {
     onUpdate({ rating });
     try { await sendCopilotFeedback({ thread_id: threadId, message_id: m.id, rating, ...(text ? { comment: text } : {}) }); if (text) toast.success("Thanks. That helps Sol get better."); }
@@ -216,7 +282,8 @@ const AssistantMessage = ({ m, threadId, onUpdate, onAsk, compact }) => {
       {m.verified === false && <p className="text-xs text-amber-500">Some figures could not be checked against the data{m.unverified?.length ? `: ${m.unverified.join(", ")}` : ""}.</p>}
       {!m.streaming && m.text && (
         <div className={cn("flex flex-wrap items-center gap-1", compact && "gap-0.5")}>
-          {compareLink && <Button size="sm" variant="outline" onClick={() => navigate(compareLink)}><BarChart3 /> Open in Compare</Button>}
+          {compareLink ? <Button size="sm" variant="outline" onClick={() => navigate(compareLink)}><BarChart3 /> Open in Compare</Button>
+            : usedQuery && <Button size="sm" variant="outline" onClick={() => onAsk("Open that in Compare")}><BarChart3 /> Open in Compare</Button>}
           {usedQuery && <Button size="sm" variant="outline" onClick={() => onAsk("Save that as a report")}><Save /> Save as report</Button>}
           <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Copy" title="Copy" onClick={() => navigator.clipboard.writeText(m.text).then(() => toast.success("Copied"), () => toast.error("Could not copy"))}><Copy className="h-4 w-4" /></Button>
           <Button size="icon" variant="ghost" className={cn("h-8 w-8", m.rating === "up" && "text-emerald-500")} aria-label="Good answer" title="Good answer" onClick={() => rate("up")}><ThumbsUp className="h-4 w-4" /></Button>
