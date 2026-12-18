@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   cancelMigration, downloadRedirects, fetchMigration, fetchMigrations, formatApiError, previewMigration, startMigration,
 } from "@/lib/adminApi";
-import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls, useCan } from "@/components/admin/kit";
+import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { TYPE_LABELS } from "@/pages/admin/AdminContent";
 
@@ -65,7 +65,7 @@ const Opt = ({ label, hint, children }) => (
   </label>
 );
 
-function JobCard({ job, onCancel }) {
+function JobCard({ job, onCancel, canCancel = true }) {
   const c = job.counts || {};
   const running = job.status === "running" || job.status === "queued";
   const pct = c.found ? Math.round((c.processed / c.found) * 100) : running ? 5 : 100;
@@ -73,7 +73,7 @@ function JobCard({ job, onCancel }) {
     <Panel
       title={<span className="flex items-center gap-2">Migration <Badge className={STATUS_TONE[job.status]}>{job.status}</Badge></span>}
       sub={`${SOURCES.find((s) => s.key === job.params?.source)?.label || job.params?.source} · ${job.params?.url || `${job.params?.urls_count || job.params?.records_count || 0} items`} · started ${ago(job.started_at || job.created_at)} by ${job.created_by}`}
-      action={running && <Button size="sm" variant="outline" onClick={onCancel} data-testid="migration-cancel"><Square /> Cancel</Button>}
+      action={running && canCancel && <Button size="sm" variant="outline" onClick={onCancel} data-testid="migration-cancel"><Square /> Cancel</Button>}
       testId="migration-job"
     >
       <div className="h-2 overflow-hidden rounded-full bg-line/10"><div className={cn("h-full rounded-full transition-[width] duration-500", job.status === "failed" ? "bg-red-400" : "bg-teal")} style={{ width: `${pct}%` }} /></div>
@@ -104,7 +104,6 @@ function JobCard({ job, onCancel }) {
 
 export default function AdminMigrate() {
   const { user } = useAdmin();
-  const can = useCan();
   const [source, setSource] = useState("link");
   const [url, setUrl] = useState("");
   const [urls, setUrls] = useState("");
@@ -194,6 +193,9 @@ export default function AdminMigrate() {
     }
   };
 
+  // Preview, start and cancel are bulk data changes: the server lets only the owner, or an admin the owner
+  // shared "Bulk data changes" with, run them (Settings > Core controls). Editors can read what ran.
+  const canRun = hasCore(user, "data_admin");
   const src = SOURCES.find((s) => s.key === source);
   const ready = source === "file" ? !!records : source === "urls" ? urls.trim().length > 0 : url.trim().length > 0;
 
@@ -203,7 +205,7 @@ export default function AdminMigrate() {
       <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Bring your existing website's content here.</h1>
       <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Import blogs, press releases, white papers and other pages from your current website. Each item keeps its original publish date and address, so your history lands in the right place in the content stream. Preview first; nothing is saved until you start. Afterwards, download the redirect map so old links keep working.</p>
 
-      {!can("editContent") && <p className="mt-6 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200">Only admins and content editors can run migrations.</p>}
+      {!canRun && <p className="mt-6 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can preview, start or cancel a migration. You can still see past migrations and download their redirect maps.</p>}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-12">
         <section className="space-y-6 xl:col-span-7">
@@ -279,8 +281,8 @@ export default function AdminMigrate() {
               </Opt>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={doPreview} disabled={!ready || !!busy || !can("editContent")} data-testid="migrate-preview">{busy === "preview" ? <Loader2 className="animate-spin" /> : <Search />} Preview</Button>
-              <Button onClick={doStart} disabled={!ready || !!busy || !can("editContent") || ["running", "queued"].includes(active?.status)} data-testid="migrate-start">{busy === "start" ? <Loader2 className="animate-spin" /> : <Play />} Start migration</Button>
+              <Button variant="outline" onClick={doPreview} disabled={!ready || !!busy || !canRun} data-testid="migrate-preview">{busy === "preview" ? <Loader2 className="animate-spin" /> : <Search />} Preview</Button>
+              <Button onClick={doStart} disabled={!ready || !!busy || !canRun || ["running", "queued"].includes(active?.status)} data-testid="migrate-start">{busy === "start" ? <Loader2 className="animate-spin" /> : <Play />} Start migration</Button>
             </div>
           </Panel>
 
@@ -328,7 +330,7 @@ export default function AdminMigrate() {
         </section>
 
         <aside className="space-y-6 xl:col-span-5">
-          {active && <JobCard job={active} onCancel={async () => { try { setActive(await cancelMigration(active.id)); } catch (e) { toast.error(formatApiError(e)); } }} />}
+          {active && <JobCard job={active} canCancel={canRun} onCancel={async () => { try { setActive(await cancelMigration(active.id)); } catch (e) { toast.error(formatApiError(e)); } }} />}
 
           <Panel title="Redirect map" sub="Old address → new address for everything migrated. Add it to the old web server so bookmarks and search results keep working.">
             <div className="flex flex-wrap gap-2">

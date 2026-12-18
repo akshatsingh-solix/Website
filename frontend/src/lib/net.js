@@ -82,7 +82,9 @@ export const makeResilient = (instance, { retries = BACKOFF_MS.length, retryWrit
     } else {
       config.__origTimeout = config.timeout;
     }
-    if (!IDEMPOTENT.has(method)) {
+    // `secret: true` marks a call whose response carries a credential (sign-in token, temporary password,
+    // MCP token): it gets no idempotency key, so the server never stores that response for replay.
+    if (!IDEMPOTENT.has(method) && !config.secret) {
       // One key per action, kept across retries (axios reuses this config object when it retries).
       config.__idemKey = config.__idemKey || newKey();
       config.headers = config.headers || {};

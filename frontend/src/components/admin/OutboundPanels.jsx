@@ -46,7 +46,7 @@ export function OverviewPanel() {
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatTile label="Emails sent" value={k.sends} />
-        <StatTile label="Bounce rate" value={pct(k.bounce_rate)} sub="Pauses itself over 3%" />
+        <StatTile label="Bounce rate" value={pct(k.bounce_rate)} sub="Holds new enrollments at 1%, pauses at 2%" />
         <StatTile label="Reply rate" value={pct(k.reply_rate)} />
         <StatTile label="Positive replies" value={k.positive} sub={k.positive_rate !== null ? `${k.positive_rate}% of sends` : "Target 0.64%+"} />
         <StatTile label="Meetings" value={k.meetings} />

@@ -82,7 +82,7 @@ export const formatApiError = (err) => {
   return detail?.msg ?? String(detail);
 };
 
-export const adminLogin = (email, password) => adminApi.post("/auth/login", { email, password }).then((r) => r.data);
+export const adminLogin = (email, password) => adminApi.post("/auth/login", { email, password }, { secret: true }).then((r) => r.data);
 export const adminMe = () => adminApi.get("/auth/me", { fresh: true }).then((r) => r.data);
 export const fetchStats = (opts = {}) => adminApi.get("/admin/stats", opts).then((r) => r.data);
 export const fetchLeads = (params, opts = {}) => adminApi.get("/admin/submissions", { params, ...opts }).then((r) => r.data);
@@ -155,8 +155,8 @@ export const deleteView = (id) => adminApi.delete(`/admin/views/${id}`);
 export const fetchScoring = () => adminApi.get("/admin/scoring").then((r) => r.data);
 export const saveScoring = (body) => adminApi.put("/admin/scoring", body).then((r) => r.data);
 export const fetchUsers = () => adminApi.get("/admin/users").then((r) => r.data);
-export const createUser = (body) => adminApi.post("/admin/users", body).then((r) => r.data);
-export const updateUser = (id, body) => adminApi.patch(`/admin/users/${id}`, body).then((r) => r.data);
+export const createUser = (body) => adminApi.post("/admin/users", body, { secret: true }).then((r) => r.data);
+export const updateUser = (id, body) => adminApi.patch(`/admin/users/${id}`, body, { secret: !!body?.reset_password }).then((r) => r.data);
 export const changePassword = (body) => adminApi.post("/auth/password", body);
 
 // --- Content (CMS) ----------------------------------------------------------
@@ -206,7 +206,7 @@ export async function downloadLeadsCsv(params) {
 
 // --- Events (SOLIXEmpower registrations) -------------------------------------
 export const fetchEvents = () => adminApi.get("/admin/events").then((r) => r.data);
-export const fetchEventSettings = (slug) => adminApi.get(`/admin/events/${slug}`).then((r) => r.data);
+export const fetchEventSettings = (slug, opts = {}) => adminApi.get(`/admin/events/${slug}`, opts).then((r) => r.data);
 export const saveEventSettings = (slug, body) => adminApi.put(`/admin/events/${slug}`, body).then((r) => r.data);
 export const fetchRegistrations = (slug, params) => adminApi.get(`/admin/events/${slug}/registrations`, { params: clean(params) }).then((r) => r.data);
 export const patchRegistration = (slug, id, body) => adminApi.patch(`/admin/events/${slug}/registrations/${id}`, body).then((r) => r.data);
@@ -332,7 +332,7 @@ export const executeTool = (tool, args, confirm_token) => adminApi.post("/admin/
 export const fetchToolAudit = (params) => adminApi.get("/admin/tools/audit", { params: clean(params), fresh: true }).then((r) => r.data);
 export const saveToolPolicy = (body) => adminApi.put("/admin/tools/policy", body).then((r) => r.data);
 export const fetchMcpTokens = () => adminApi.get("/admin/tools/mcp-tokens", { fresh: true }).then((r) => r.data);
-export const createMcpToken = (body) => adminApi.post("/admin/tools/mcp-tokens", body).then((r) => r.data);
+export const createMcpToken = (body) => adminApi.post("/admin/tools/mcp-tokens", body, { secret: true }).then((r) => r.data);
 export const revokeMcpToken = (jti) => adminApi.delete(`/admin/tools/mcp-tokens/${jti}`);
 export const runRouterEval = () => adminApi.get("/admin/tools/router-eval", { fresh: true, timeout: 60000 }).then((r) => r.data);
 

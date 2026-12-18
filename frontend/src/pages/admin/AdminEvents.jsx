@@ -203,6 +203,19 @@ function Registrations({ slug, event }) {
 const newTicket = () => ({ id: "", name: "", description: "", price: 0, currency: "USD", provider: "free", capacity: null, eventbrite_event_id: null, payment_link: null, sales_end_at: null, active: true });
 const newPromo = () => ({ code: "", percent_off: 10, active: true, max_uses: null, tickets: [], uses: 0 });
 
+// Registrations use codes while this form is open, so the use counts in it go stale. Re-read them just
+// before saving and send the server's own counts, so a save never winds a code's usage back.
+const promosWithLiveUses = async (slug, promos) => {
+  let live = [];
+  try {
+    live = (await fetchEventSettings(slug, { fresh: true }))?.promo_codes || [];
+  } catch {
+    return promos;
+  }
+  const uses = new Map(live.map((p) => [String(p.code || "").toUpperCase(), p.uses || 0]));
+  return promos.map((p) => ({ ...p, uses: uses.get(String(p.code || "").toUpperCase()) ?? 0 }));
+};
+
 function Settings({ slug, event, onSaved }) {
   const can = useCan();
   const editable = can("editContent");
@@ -221,7 +234,7 @@ function Settings({ slug, event, onSaved }) {
         name: form.name, theme: form.theme || "", registration_open: !!form.registration_open, capacity: form.capacity || null,
         contact_email: form.contact_email || null, eventbrite_event_id: form.eventbrite_event_id || null, refund_policy: form.refund_policy || null,
         tickets: form.tickets.map((t) => ({ ...t, id: t.id || t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""), price: Math.round(Number(t.price) || 0), capacity: t.capacity || null, eventbrite_event_id: t.eventbrite_event_id || null, payment_link: t.payment_link || null, sales_end_at: t.sales_end_at || null })),
-        promo_codes: form.promo_codes || [],
+        promo_codes: await promosWithLiveUses(slug, form.promo_codes || []),
       };
       const saved = await saveEventSettings(slug, body);
       toast.success("Saved. The Empower site picks this up within a minute.");

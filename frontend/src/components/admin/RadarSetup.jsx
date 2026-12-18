@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchRadarConfig, fetchTerritories, formatApiError, importRadar, importRadarIntent, previewRouting, recheckRadarSizes, runRadar, saveRadarConfig, saveTerritories } from "@/lib/adminApi";
-import { Panel, hasCore, inputCls } from "@/components/admin/kit";
+import { Panel, canAccess, hasCore, inputCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { RadarDataSources } from "@/components/admin/RadarDataSources";
 
@@ -130,7 +130,7 @@ export function RadarSetup({ meta, onChanged }) {
     <div className="grid gap-6 lg:grid-cols-2" data-testid="radar-setup">
       <LiveSources live={meta?.live_sources} />
       <RadarDataSources />
-      {hasCore(user, "data_admin") && <Panel title="Import from the Leads Radar" sub="Upload radar.html (the page itself) or its JSON. Owner, Status and Notes are kept; running it again never duplicates.">
+      {hasCore(user, "data_admin") && (user?.role === "admin" || canAccess(user, "radar", "full")) && <Panel title="Import from the Leads Radar" sub="Upload radar.html (the page itself) or its JSON. Owner, Status and Notes are kept; running it again never duplicates.">
         <input ref={file} type="file" accept=".html,.htm,.json" className="hidden" onChange={(e) => doImport(e.target.files?.[0])} />
         <Button onClick={() => file.current?.click()} disabled={busy === "import"}>{busy === "import" ? <Loader2 className="animate-spin" /> : <Upload />} Choose file</Button>
       </Panel>}
