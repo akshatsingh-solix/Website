@@ -16,7 +16,7 @@ import { TerritoryAtlas } from "@/components/admin/TerritoryAtlas";
 import { AccuracyPanel, StageChip } from "@/components/admin/RadarIntel";
 
 const PAGE = 40;
-const FILTERS = ["q", "competitor", "strength", "segment", "country", "state", "territory", "owner", "status", "line", "ready_only", "industry", "verified_only", "stage"];
+const FILTERS = ["q", "competitor", "strength", "segment", "country", "state", "territory", "owner", "status", "line", "ready_only", "industry", "verified_only", "stage", "crm"];
 const TABS = [
   ["all", "All accounts"], ["new", "New for you"], ["todo", "To do"], ["territory", "Territories"], ["reps", "Reps"], ["ready", "Ready"], ["dives", "Deep dives"], ["review", "Review"],
   ["jobs", "Competitor jobs"], ["problems", "Problem signals"], ["dns", "DNS"], ["news", "Filings & news"], ["tenders", "Tenders"], ["website", "Website intent"], ["intent", "Researching"],
@@ -36,6 +36,19 @@ const TAB_HINT = {
   website: "Accounts whose people are on the website: leads matched by email domain, and organisations identified from consenting visitors' networks (with any competitor they read about).",
   intent: "Companies researching a competitor or the problem, from intent data you import (G2 Buyer Intent, Bombora, TrustRadius, 6sense…) in Setup.",
 };
+
+/** Where the account stands in the CRM, so prospecting starts from what sales already knows. */
+function CrmTag({ crm }) {
+  if (!crm) return null;
+  const [label, cls, tip] = crm.open_deal_count
+    ? ["Open deal", "border-sky-400/30 bg-sky-400/10 text-sky-200", `${crm.open_deal || "Open deal"}${crm.open_stage ? ` · ${crm.open_stage}` : ""}`]
+    : crm.customer
+      ? ["Customer", "border-emerald-400/30 bg-emerald-400/10 text-emerald-200", `Won ${crm.won_deal_count || 0} deal(s) in the CRM`]
+      : ["lost", "no_opp"].includes(crm.last_closed_group)
+        ? ["Win back", "border-amber-400/30 bg-amber-400/10 text-amber-200", `Last deal closed ${crm.last_closed_group === "lost" ? "lost" : "with no opportunity"}${crm.last_closed_on ? ` on ${crm.last_closed_on}` : ""}`]
+        : ["In CRM", "border-line/20 bg-line/5 text-muted-foreground", "Account in the CRM"];
+  return <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`} title={tip} data-testid="radar-crm-tag">{label}</span>;
+}
 
 export default function AdminRadar() {
   const can = useCan();
@@ -142,9 +155,10 @@ export default function AdminRadar() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="eyebrow mb-2">Radar</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Every account with a live competitive signal.</h1>
+          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Every account worth winning, and why now.</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Competitor job postings, problem signals, DNS fingerprints, filings, tenders and website intent, scored, routed to the right rep and researched.
+            Competitor job postings, problem signals, DNS fingerprints, filings, tenders and website intent, scored, routed to the right rep and researched,
+            alongside every account already in the CRM.
             {summary?.last_run && <> Last run {ago(summary.last_run.started_at)} ({summary.last_run.status}).</>}
           </p>
         </div>
@@ -219,7 +233,7 @@ export default function AdminRadar() {
             </button>
           </div>
           {summary && (
-            <p className="text-sm text-muted-foreground"><b className="text-foreground">{summary.accounts} accounts</b> with a signal, <b className="text-foreground">{summary.signals} signals</b> in all. {summary.multi_signal ? <><b className="text-foreground">{summary.multi_signal}</b> with more than one kind of signal. </> : null}{summary.excluded ? `${summary.excluded} excluded from outreach.` : ""}</p>
+            <p className="text-sm text-muted-foreground"><b className="text-foreground">{summary.accounts} accounts</b>, <b className="text-foreground">{summary.signals} signals</b> in all. {summary.crm?.any ? <><b className="text-foreground">{summary.crm.any}</b> in the CRM ({summary.crm.customer} customers, {summary.crm.open} with an open deal, {summary.crm.winback} to win back). </> : null}{summary.multi_signal ? <><b className="text-foreground">{summary.multi_signal}</b> with more than one kind of signal. </> : null}{summary.excluded ? `${summary.excluded} excluded from outreach.` : ""}</p>
           )}
           <Panel title="Signals by competitor">
             <div className="space-y-2">
@@ -258,6 +272,7 @@ export default function AdminRadar() {
         {sel("status", "All statuses", Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>))}
         {sel("stage", "All buying stages", meta?.stages?.map((s) => <option key={s.key} value={s.key}>{s.label}</option>))}
         {sel("industry", "All industries", meta?.industries?.map((i) => <option key={i.key} value={i.key}>{i.label}</option>))}
+        {sel("crm", "Any CRM status", meta?.crm_filters?.map((f) => <option key={f.key} value={f.key}>{f.label}{summary?.crm?.[f.key] != null ? ` (${summary.crm[f.key]})` : ""}</option>))}
         <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-line/15 px-3 text-xs text-muted-foreground" title="Only accounts whose industry, HQ country, website and size are all verified">
           <input type="checkbox" className="h-3.5 w-3.5 accent-[#0088cf]" checked={filters.verified_only === "true"} onChange={(e) => setParam({ verified_only: e.target.checked ? "true" : "" })} /> Verified data only
         </label>
@@ -328,7 +343,7 @@ export default function AdminRadar() {
                         <li key={a.id}>
                           <button type="button" onClick={() => openAccount(a.id)} className={cn("grid w-full gap-2 rounded-2xl border bg-card p-4 text-left transition-colors hover:border-line/30 sm:grid-cols-[1fr_auto]", a.fresh !== "seen" ? "border-sky-400/25" : "border-line/10")}>
                             <div className="min-w-0">
-                              <p className="flex flex-wrap items-center gap-2"><span className="font-medium text-foreground">{a.name}</span><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><FreshTag fresh={a.fresh} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}<NextStep action={a.next_action} /><StageChip journey={a.journey} />{tab === "lookalikes" && a.lookalike && <span className="text-[11px] text-violet-200">{a.lookalike.score}% lookalike</span>}</p>
+                              <p className="flex flex-wrap items-center gap-2"><span className="font-medium text-foreground">{a.name}</span><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><FreshTag fresh={a.fresh} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}<NextStep action={a.next_action} /><StageChip journey={a.journey} /><CrmTag crm={a.crm} />{tab === "lookalikes" && a.lookalike && <span className="text-[11px] text-violet-200">{a.lookalike.score}% lookalike</span>}</p>
                               <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                 {(a.signal_types || []).map((t) => <span key={t}>{SIGNAL_LABELS[t] || t}</span>)}
                                 {(a.competitors || []).length > 0 && <span className="text-red-300/90">{a.competitors.join(", ")}</span>}

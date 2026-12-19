@@ -208,7 +208,7 @@ export const CrmDataCard = () => {
   const save = async () => {
     setBusy("save");
     try {
-      setCfg({ ...cfg, ...(await saveCrmSettings({ exclude_open_deals: cfg.exclude_open_deals, exclude_customers: cfg.exclude_customers, cooling_off_days: Number(cfg.cooling_off_days), owner_routing: cfg.owner_routing, stalled_days: Number(cfg.stalled_days), legacy_before: cfg.legacy_before, scopes: cfg.scopes, manager_scope: cfg.manager_scope })) });
+      setCfg({ ...cfg, ...(await saveCrmSettings({ exclude_open_deals: cfg.exclude_open_deals, exclude_customers: cfg.exclude_customers, cooling_off_days: Number(cfg.cooling_off_days), owner_routing: cfg.owner_routing, stalled_days: Number(cfg.stalled_days), legacy_before: cfg.legacy_before, scopes: cfg.scopes, manager_scope: cfg.manager_scope, radar_accounts: cfg.radar_accounts || "deals", radar_contacts: cfg.radar_contacts !== false })) });
       toast.success("CRM rules saved");
     } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
   };
@@ -228,6 +228,17 @@ export const CrmDataCard = () => {
             <label className="text-xs text-muted-foreground">Stalled after (days in a stage)<Input type="number" min="7" className={cn(inputCls, "mt-1")} value={cfg.stalled_days ?? 120} onChange={(e) => set("stalled_days", e.target.value)} /></label>
             <label className="text-xs text-muted-foreground">Old records are before<Input type="date" className={cn(inputCls, "mt-1")} value={cfg.legacy_before || ""} onChange={(e) => set("legacy_before", e.target.value)} /></label>
           </div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">CRM in Radar</p>
+          <label className="flex items-center justify-between gap-4 text-sm">
+            <span>CRM accounts in Radar<span className="block text-xs text-muted-foreground">Radar watches them for signals, finds people and suggests cross-sell and win-back plays. Open deals and customers still get no cold outreach.</span></span>
+            <select className={cn(selectCls, "w-56")} value={cfg.radar_accounts || "deals"} onChange={(e) => set("radar_accounts", e.target.value)} data-testid="crm-radar-accounts">
+              <option value="deals">Accounts with deals, and customers</option><option value="all">Every CRM account</option><option value="off">Only link accounts Radar found</option>
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-4 text-sm">
+            <span>CRM contacts in Radar<span className="block text-xs text-muted-foreground">The people sales already knows appear on the account, in the buying committee and in Outbound.</span></span>
+            <Switch checked={cfg.radar_contacts !== false} onCheckedChange={(v) => set("radar_contacts", v)} data-testid="crm-radar-contacts" />
+          </label>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Who sees which deals</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {["sales", "viewer", "editor", "compliance"].map((role) => (
