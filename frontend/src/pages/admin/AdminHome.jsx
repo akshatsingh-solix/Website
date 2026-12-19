@@ -8,6 +8,7 @@ import { useAdmin } from "@/components/admin/AdminAuth";
 import { Segmented } from "@/components/admin/motion";
 import { IntelligenceBrief } from "@/components/admin/RadarIntel";
 import { DealDrawer, DealStage, money } from "@/components/admin/crmKit";
+import LeadFlow from "@/components/admin/LeadFlow";
 
 /** Pipeline from Digiprise: the person's own deals (reps) or their team's (managers). */
 function CrmCard({ c }) {
@@ -70,9 +71,10 @@ export default function AdminHome() {
   const [data, setData] = useState(null);
 
   const load = (silent) => {
-    if (view === "executive") return Promise.resolve();
     if (!silent) setData(null);
-    return fetchHome(isAdmin ? view : undefined).then(setData).catch((e) => !silent && toast.error(formatApiError(e)));
+    // The executive overview is built in the browser; Home adds the CRM pipeline and lead flow to it, so a failure
+    // there stays quiet rather than covering the dashboard with an error.
+    return fetchHome(isAdmin ? view : undefined).then(setData).catch((e) => !silent && view !== "executive" && toast.error(formatApiError(e)));
   };
   useEffect(() => { load(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveRefresh(() => load(true), 60000);
@@ -89,6 +91,12 @@ export default function AdminHome() {
       <>
         {switcher}
         <div className="mb-8"><IntelligenceBrief isAdmin={isAdmin} compact /></div>
+        {(data?.data?.crm || data?.data?.lead_flow) && (
+          <div className="mb-8 space-y-6" data-testid="home-executive-crm">
+            <CrmCard c={data.data.crm} />
+            <LeadFlow flow={data.data.lead_flow} />
+          </div>
+        )}
         <ExecutiveDashboard />
       </>
     );
@@ -197,6 +205,7 @@ function ManagerView({ d }) {
   return (
     <div className="space-y-6">
       <CrmCard c={d.crm} />
+      <LeadFlow flow={d.lead_flow} />
       {cov && (
         <Grid>
           <StatTile label="Strong, unassigned" value={cov.unassigned_strong} icon={Target} accent={ACCENT_ALERT} testId="home-mgr-unassigned" />
@@ -240,6 +249,7 @@ const ACCENT_ALERT = "#ee2424";
 function MarketingView({ d }) {
   return (
     <div className="space-y-6">
+      <LeadFlow flow={d.lead_flow} />
       <Grid>
         {d.new_leads && <StatTile label="New leads, 30 days" value={d.new_leads.total} icon={Users} testId="home-mkt-leads" />}
         {d.new_leads && <StatTile label="Qualified of those" value={d.new_leads.mqls} icon={Target} accent={SERIES.mqls} />}

@@ -482,7 +482,7 @@ export const DealWorkspace = ({ dealId, compact, onClose }) => {
           </Panel>
           <Panel title="Facts">
             <dl className="space-y-1.5 text-sm">
-              {[["Pipeline", data.pipeline?.name || d.pipeline], ["Type", d.deal_type !== "Not recorded" && d.deal_type], ["Source", d.source && d.source !== "markhub" ? d.source : d.origin === "markhub" ? "Created in MarkHub" : null],
+              {[["Pipeline", data.pipeline?.name || d.pipeline], ["Type", d.deal_type !== "Not recorded" && d.deal_type], ["Lead source", d.lead_source && d.lead_source !== "Not recorded" ? d.lead_source : d.origin === "markhub" ? "Created in MarkHub" : null],
                 ["Created", d.created_date && fmtDate(d.created_date)], ["Closed", d.closed_on && fmtDate(d.closed_on)], ["Region", [d.region, d.country].filter(Boolean).join(" · ")],
                 ["Digiprise id", d.external_id], ["Currency", d.currency_assumed ? "USD (assumed)" : d.currency]].filter(([, v]) => v).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{v}</dd></div>
