@@ -1,4 +1,4 @@
-// Compare: the reporting workbench (spec §12). Up to four panes, each with its own filters, period and date basis;
+// Compare: the reporting workbench. Up to four panes, each with its own filters, period and date basis;
 // quick set-ups for period vs previous, vs last year, rep vs rep, product line vs product line and region vs region.
 // One query (POST /crm/query) gives a chart and a sortable table with the change between panes. Click a row for the
 // deals behind it. Save as a report, download CSV or XLSX, or copy a link: the whole state lives in the URL.

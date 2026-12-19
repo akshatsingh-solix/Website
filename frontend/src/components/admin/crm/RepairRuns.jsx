@@ -164,7 +164,7 @@ const FixList = ({ item, onClose }) => {
 };
 
 /**
- * Data health (spec §11): how complete and well linked the deals you see are (confirmed account, contact, confirmed
+ * Data health: how complete and well linked the deals you see are (confirmed account, contact, confirmed
  * product lines, assumed currency, ambiguous links, duplicates), each figure with the queue or list that fixes it.
  */
 export const DataHealth = () => {

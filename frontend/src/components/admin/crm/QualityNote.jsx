@@ -1,4 +1,4 @@
-// The "based on N deals · M excluded" note every CRM figure carries (spec §11), from the server's `quality` block:
+// The "based on N deals · M excluded" note every CRM figure carries, from the server's `quality` block:
 // {included, excluded:{reason:count}, excluded_total, assumed_usd, unconfirmed_lines, ambiguous_links, reasons?}.
 // Click it to see why deals were left out and what in the counted deals is uncertain, with links to fix it.
 import { Link } from "react-router-dom";
