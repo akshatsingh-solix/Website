@@ -23,6 +23,8 @@ import { ago } from "@/components/admin/kit";
 import { useChartInk } from "@/components/admin/theme";
 import { money, num, pct } from "@/components/admin/crmKit";
 import { QualityNote } from "@/components/admin/crm/QualityNote";
+import { CopilotSettings } from "@/components/admin/crm/CopilotSettings";
+import { useAdmin } from "@/components/admin/AdminAuth";
 
 const PALETTE = ["#3987e5", "#d95926", "#199e70", "#8b7cf6", "#c99a2e", "#db2777"];
 const FALLBACK_SUGGESTIONS = [
@@ -303,12 +305,14 @@ const AssistantMessage = ({ m, threadId, onUpdate, onAsk, compact }) => {
 // --- The chat --------------------------------------------------------------------------------------------------------------------
 
 const SETUP = {
-  copilot_off: "Sol for CRM is switched off. An admin can switch it on in Settings, under Sol.",
-  copilot_not_configured: "Sol for CRM needs an AI provider that keeps CRM data private. An admin can set one up in Settings, under Sol.",
+  copilot_off: "Sol for CRM is switched off.",
+  copilot_not_configured: "No AI provider may read CRM data yet. Choose which providers may answer below, or mark one private in Sol › Control.",
 };
 
 /** `focus`: {obj, id} of the record on screen (sent as context). `compact`: the slide-over layout. */
 export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
+  const { user } = useAdmin();
+  const isAdmin = user?.role === "admin" || !!user?.owner;
   const [threads, setThreads] = useState(null);
   const [threadId, setThreadId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -433,7 +437,10 @@ export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
             <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm" data-testid="sol-setup">
               <p className="font-medium">Sol for CRM is not ready</p>
               <p className="mt-1 text-muted-foreground">{setup}</p>
-              <Link to="/admin/settings" className="mt-2 inline-block text-primary-ink hover:underline">Open settings →</Link>
+              {isAdmin ? (
+                <CopilotSettings canEdit compact onSaved={(r) => { if (r.ready) { setSetup(null); fetchCopilotSuggestions().then(setInfo).catch(() => {}); } }} />
+              ) : <p className="mt-2 text-xs text-muted-foreground">Ask a MarkHub admin to switch it on.</p>}
+              <Link to="/admin/conversations?tab=control" className="mt-3 inline-block text-xs text-primary-ink hover:underline">All Sol settings →</Link>
             </div>
           ) : !messages.length ? (
             <div className="pt-6">

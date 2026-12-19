@@ -500,6 +500,8 @@ export const crmQueryCsv = (body) => adminApi.post("/admin/crm/query/csv", body,
 export const runCrmReport = (id) => adminApi.get(`/admin/crm/reports/${id}/run`, { fresh: true }).then((r) => r.data);
 
 // Sol for CRM (the copilot): threads, a streamed answer (server-sent events), confirmations, feedback and suggestions.
+export const fetchCopilotSettings = () => adminApi.get("/admin/crm/copilot/settings", { fresh: true }).then((r) => r.data);
+export const saveCopilotSettings = (body) => adminApi.put("/admin/crm/copilot/settings", body).then((r) => r.data);
 export const fetchCopilotThreads = () => adminApi.get("/admin/crm/copilot/threads", { params: { limit: 50 }, fresh: true }).then((r) => r.data);
 export const fetchCopilotThread = (id) => adminApi.get(`/admin/crm/copilot/threads/${id}`, { fresh: true }).then((r) => r.data);
 export const deleteCopilotThread = (id) => adminApi.delete(`/admin/crm/copilot/threads/${id}`);

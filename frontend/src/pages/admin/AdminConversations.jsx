@@ -165,7 +165,11 @@ const ConversationsTab = () => {
 };
 
 export default function AdminConversations() {
-  const [tab, setTab] = useState("conversations");
+  // ?tab=control opens a tab directly (the "Sol for CRM is not ready" card links here).
+  const [tab, setTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return ["conversations", "control", "knowledge", "quality"].includes(t) ? t : "conversations";
+  });
   return (
     <div data-testid="admin-conversations-page">
       <p className="eyebrow mb-2">Sol concierge</p>

@@ -41,18 +41,23 @@ const waitForOnline = (maxMs = 60000) => {
 };
 
 // --- Slow-request tracking ----------------------------------------------------
+// `slow`: requests running longer than SLOW_MS (the server may only be busy). `retrying`: requests that failed to
+// reach the server and are waiting to try again (it is asleep, restarting or unreachable). The UI words them apart.
 let slow = 0;
+let retrying = 0;
 const listeners = new Set();
 const emit = () => listeners.forEach((fn) => fn(slow));
+const stateListeners = new Set();
+const emitState = () => stateListeners.forEach((fn) => fn({ slow, retrying }));
 
 const startTimer = (config) => {
   stopTimer(config);
-  config.__slowTimer = setTimeout(() => { config.__slow = true; slow += 1; emit(); }, SLOW_MS);
+  config.__slowTimer = setTimeout(() => { config.__slow = true; slow += 1; emit(); emitState(); }, SLOW_MS);
 };
 function stopTimer(config) {
   if (!config) return;
   clearTimeout(config.__slowTimer);
-  if (config.__slow) { config.__slow = false; slow = Math.max(0, slow - 1); emit(); }
+  if (config.__slow) { config.__slow = false; slow = Math.max(0, slow - 1); emit(); emitState(); }
 }
 
 /** Number of requests currently taking longer than a few seconds. */
@@ -63,6 +68,17 @@ export const useSlowNetwork = () => {
     return () => listeners.delete(setN);
   }, []);
   return n;
+};
+
+/** { slow, retrying }: requests taking a while, and requests waiting to reach the server again. */
+export const useNetworkState = () => {
+  const [st, setSt] = useState({ slow, retrying });
+  useEffect(() => {
+    stateListeners.add(setSt);
+    setSt({ slow, retrying });
+    return () => stateListeners.delete(setSt);
+  }, []);
+  return st;
 };
 
 /** True on data-saver or 2G/3G-class connections (Network Information API, where supported). */
@@ -108,12 +124,12 @@ export const makeResilient = (instance, { retries = BACKOFF_MS.length, retryWrit
       if (Date.now() + wait + 5000 > (config.__deadline || 0)) throw err;  // out of time: report it, don't keep spinning
       config.__attempt = attempt + 1;
       // While waiting to retry, count as "slow" so the reconnecting notice stays up.
-      slow += 1; emit();
+      slow += 1; retrying += 1; emit(); emitState();
       try {
         await waitForOnline();
         await sleep(wait + Math.random() * 400);
       } finally {
-        slow = Math.max(0, slow - 1); emit();
+        slow = Math.max(0, slow - 1); retrying = Math.max(0, retrying - 1); emit(); emitState();
       }
       return instance.request(config);
     },
