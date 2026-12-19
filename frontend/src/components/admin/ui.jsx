@@ -2,6 +2,7 @@
 // sparkline, quota pace bar, undo toast, avatar stack, confidence chip and empty state.
 // They use the same glass panels, tokens and motion as kit.jsx, and read in both the day and night theme
 // (the light-theme colour overrides for the *-200/300 text classes live in index.css).
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Inbox } from "lucide-react";
@@ -37,9 +38,18 @@ export const StageStepper = ({ stages = [], current, onSelect, disabled, classNa
   const cur = stages.find((s) => s.key === current);
   const closed = cur && cur.group && cur.group !== "open";
   const click = (s) => !disabled && onSelect && s.key !== current && onSelect(s.key);
+  // On a narrow screen the track scrolls sideways: bring the current stage into view rather than the first one.
+  const track = useRef(null);
+  useEffect(() => {
+    const ol = track.current;
+    const here = ol?.querySelector('[aria-current="step"]');
+    if (ol && here && ol.scrollWidth > ol.clientWidth) {
+      ol.scrollLeft += here.getBoundingClientRect().left - ol.getBoundingClientRect().left - (ol.clientWidth - here.clientWidth) / 2;
+    }
+  }, [current]);
   return (
     <div className={cn("flex flex-wrap items-stretch gap-2", className)} data-testid={testId}>
-      <ol className="flex min-w-0 flex-1 items-stretch overflow-x-auto rounded-xl border border-line/10 bg-line/[0.03] p-1 [scrollbar-width:none]" aria-label="Stages">
+      <ol ref={track} className="flex min-w-0 flex-1 items-stretch overflow-x-auto rounded-xl border border-line/10 bg-line/[0.03] p-1 [scrollbar-width:none]" aria-label="Stages">
         {open.map((s, i) => {
           const done = !closed && at >= 0 && i < at;
           const here = s.key === current;
@@ -62,15 +72,15 @@ export const StageStepper = ({ stages = [], current, onSelect, disabled, classNa
                 {here && (
                   <motion.span layoutId={reduce ? undefined : `${testId}-here`} className="absolute inset-0 rounded-lg border border-teal/40 bg-teal/10" transition={{ type: "spring", stiffness: 420, damping: 36 }} />
                 )}
-                <span className="relative flex items-center gap-1.5 text-xs font-medium">
+                <span className="relative flex w-full min-w-0 items-center gap-1.5 text-xs font-medium">
                   <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full border text-[9px]",
                     done || (closed && cur.group === "won") ? "border-teal bg-teal text-white" : here ? "border-teal text-teal" : "border-line/20")}>
                     {done || (closed && cur.group === "won") ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : i + 1}
                   </span>
-                  <span className="truncate">{s.label}</span>
+                  <span className="min-w-0 truncate">{s.label}</span>
                 </span>
                 {s.pct != null && <span className="relative mt-0.5 pl-[22px] font-mono text-[10px] tabular-nums text-muted-foreground">{pctText(s.pct)}</span>}
-                {s.note && <span className={cn("relative pl-[22px] text-[10px]", s.slow ? "text-amber-300" : "text-muted-foreground")} title={s.slow ? "Took longer than usual in this stage" : undefined}>{s.note}</span>}
+                {s.note && <span className={cn("relative block max-w-full truncate pl-[22px] text-[10px]", s.slow ? "text-amber-300" : "text-muted-foreground")} title={s.slow ? "Took longer than usual in this stage" : undefined}>{s.note}</span>}
               </button>
             </li>
           );

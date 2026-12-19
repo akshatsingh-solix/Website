@@ -232,7 +232,7 @@ export default function AdminDashboard() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <table className="mt-4 w-full text-sm" data-testid="lines-table">
+              <div className="overflow-x-auto"><table className="mt-4 w-full text-sm" data-testid="lines-table">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-normal">Product line</th><th className="font-normal">Leads</th><th className="font-normal">MQLs</th><th className="font-normal">SQL+</th></tr></thead>
                 <tbody>
                   {lineRows.map((r) => (
@@ -242,7 +242,7 @@ export default function AdminDashboard() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </Panel>
 
             <Panel title="Funnel" sub="How far this period's leads have progressed" testId="panel-funnel">
@@ -258,7 +258,7 @@ export default function AdminDashboard() {
               <BarList rows={(data.product_interest || []).slice(0, 8).map((p) => ({ ...p, name: productName(p.slug) }))} valueKey="score" labelKey="name" color={SERIES.sqls} format={(v) => Math.round(v)} linkFor={(r) => `/admin/leads?product=${r.slug}`} />
             </Panel>
             <Panel title="Owners" sub="Leads created this period, by owner" testId="panel-owners">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-normal">Owner</th><th className="font-normal">Leads</th><th className="font-normal">MQL+</th><th className="font-normal">SQL+</th></tr></thead>
                 <tbody>
                   {(data.owners || []).slice(0, 8).map((o) => {
@@ -277,7 +277,7 @@ export default function AdminDashboard() {
                   })}
                   {!data.owners?.length && <tr><td colSpan={4} className="py-6 text-center text-muted-foreground">No leads in this period yet.</td></tr>}
                 </tbody>
-              </table>
+              </table></div>
             </Panel>
           </div>
 
@@ -287,7 +287,7 @@ export default function AdminDashboard() {
 
           <div className="grid gap-6 xl:grid-cols-3">
             <Panel title="Top content" sub="Resource views and downloads" className="xl:col-span-2" testId="panel-content">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-normal">Resource</th><th className="font-normal">Views</th><th className="font-normal">Downloads</th></tr></thead>
                 <tbody>
                   {(data.top_content || []).map((c) => (
@@ -298,7 +298,7 @@ export default function AdminDashboard() {
                   ))}
                   {!data.top_content?.length && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground">No resource activity tracked in this period yet.</td></tr>}
                 </tbody>
-              </table>
+              </table></div>
               <Link to="/admin/content" className="mt-4 inline-flex items-center gap-1 text-xs text-teal hover:underline">Manage content <ArrowRight className="h-3 w-3" /></Link>
             </Panel>
             <Panel title="Where leads are" sub="Country (from forms) and industry (from pages browsed)" testId="panel-geo">
@@ -458,7 +458,7 @@ function Influence({ inf }) {
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       <Panel title="Pipeline from the Radar and outbound" sub={`Leads created this period · ${inf.sends} outbound emails sent · ${inf.positive_replies} positive replies`} testId="panel-influence">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5 font-normal">Source</th><th className="font-normal">Leads</th><th className="font-normal">SQL+</th><th className="font-normal">Won</th></tr></thead>
           <tbody>
             {rows.map(([label, help, r, to]) => (
@@ -468,7 +468,7 @@ function Influence({ inf }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Panel>
       <Panel title="Radar accounts: signal to won" sub="Accounts with a competitive signal, by how far they have got (all time)" testId="panel-account-funnel">
         <BarList rows={(inf.account_funnel || []).map((r) => ({ ...r, name: ACCOUNT_STEPS[r.status] || r.status }))} valueKey="count" labelKey="name" color={SERIES.sqls}
