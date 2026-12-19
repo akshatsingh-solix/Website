@@ -178,10 +178,10 @@ function StageCard({ stage, index, last, active, onSelect }) {
       >
         <div className="flex items-center gap-2">
           <span className={cn("grid h-6 w-6 place-items-center rounded-full border font-mono text-[11px]", active ? "border-primary bg-primary text-white" : "border-line/20")}>{stage.n}</span>
-          <span className="font-display text-[15px] font-medium leading-tight">{stage.title}</span>
+          <span className="min-w-0 font-display text-[15px] font-medium leading-tight">{stage.title}</span>
           {stage.locked ? <Lock className="ml-auto h-3.5 w-3.5 text-muted-foreground" /> : <span className={cn("ml-auto h-2.5 w-2.5 rounded-full", TONE[state].dot)} title={`Gates: ${TONE[state].label}`} />}
         </div>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Spec steps {stage.steps}</p>
+        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Steps {stage.steps}</p>
         {stage.locked ? (
           <p className="mt-4 text-xs text-muted-foreground">You don't have access to this stage.</p>
         ) : (
@@ -194,11 +194,11 @@ function StageCard({ stage, index, last, active, onSelect }) {
                 </div>
               ))}
             </dl>
-            <div className="mt-auto flex items-center gap-1.5 pt-4">
+            <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
               {(stage.gates || []).map((g) => (
                 <span key={g.id} title={`${g.id} ${g.label}: ${g.detail}`} className={cn("rounded-md border px-1.5 py-0.5 font-mono text-[9px]", TONE[g.state]?.ring, TONE[g.state]?.text)}>{g.id}</span>
               ))}
-              {waiting > 0 && <span className="ml-auto rounded-full bg-primary/90 px-2 py-0.5 font-mono text-[10px] text-white">{waiting} waiting</span>}
+              {waiting > 0 && <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-primary/90 px-2 py-0.5 font-mono text-[10px] text-white">{waiting} waiting</span>}
             </div>
           </>
         )}

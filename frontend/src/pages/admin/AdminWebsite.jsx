@@ -146,8 +146,8 @@ function DeliveryCard({ onSent }) {
       <div className="mt-5 flex flex-wrap items-end gap-2">
         {admin && <Button onClick={save} disabled={!!busy} data-testid="delivery-save">{busy === "save" ? <Loader2 className="animate-spin" /> : <Check />} Save</Button>}
         {can("editContent") && (
-          <span className="flex flex-1 gap-2">
-            <Input type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className={cn(inputCls, "min-w-[180px] flex-1")} aria-label="Send a test to" />
+          <span className="flex min-w-0 flex-1 basis-full flex-wrap gap-2 sm:basis-auto">
+            <Input type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className={cn(inputCls, "min-w-0 flex-1 basis-44")} aria-label="Send a test to" />
             <Button variant="outline" onClick={test} disabled={!!busy || !testTo} data-testid="delivery-test">{busy === "test" ? <Loader2 className="animate-spin" /> : <Send />} Send test</Button>
           </span>
         )}

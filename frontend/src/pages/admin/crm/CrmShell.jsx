@@ -126,7 +126,7 @@ const GlobalSearch = () => {
         data-testid="crm-search"
       />
       {open && q.trim().length >= 2 && (
-        <div className="admin-glass absolute right-0 top-11 z-50 max-h-[420px] w-full min-w-[320px] overflow-y-auto rounded-xl border border-line/10 bg-popover/95 p-1 shadow-xl" data-testid="crm-search-results">
+        <div className="admin-glass absolute right-0 top-11 z-50 max-h-[420px] w-full min-w-[min(320px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line/10 bg-popover/95 p-1 shadow-xl" data-testid="crm-search-results">
           {busy && !res ? <div className="grid h-16 place-items-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
             : !res?.length ? <p className="px-3 py-4 text-sm text-muted-foreground">Nothing matches “{q.trim()}”.</p>
               : res.map((r, i) => {

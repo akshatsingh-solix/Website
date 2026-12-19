@@ -166,7 +166,7 @@ export function LearningReview({ isAdmin, focus }) {
               {pending ? `${rows.length} weight change(s) from ${prop.outcomes} outcomes, proposed ${ago(prop.at)}. Nothing changes until someone approves.`
                 : `Proposal ${prop.status} by ${prop.decided_by || "someone"} ${ago(prop.decided_at)}.`}
             </p>
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"><th className="py-1.5 font-normal">Signal type</th><th className="py-1.5 text-right font-normal">Now</th><th className="py-1.5 text-right font-normal">Proposed</th><th className="py-1.5 text-right font-normal">Change</th></tr></thead>
               <tbody className="divide-y divide-line/5">
                 {(showAll ? rows : rows.slice(0, 6)).map((r) => (
@@ -180,7 +180,7 @@ export function LearningReview({ isAdmin, focus }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             {rows.length > 6 && (
               <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                 <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showAll && "rotate-180")} /> {showAll ? "Fewer" : `All ${rows.length}`}

@@ -98,7 +98,7 @@ export const Overview = ({ filters, openDeal }) => {
           </div>
         </Panel>
         <Panel title="Products: won this year vs same time last year">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Product family</th><th className="text-right">This year</th><th className="text-right">Last year</th><th className="text-right">Change</th></tr></thead>
             <tbody>{data.families.map((f) => (
               <tr key={f.family} className="border-t border-line/5">
@@ -108,13 +108,13 @@ export const Overview = ({ filters, openDeal }) => {
                 <td className="text-right"><Delta value={f.won_last_ytd ? (f.won_ytd - f.won_last_ytd) / f.won_last_ytd : null} /></td>
               </tr>
             ))}</tbody>
-          </table>
+          </table></div>
         </Panel>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Sales reps this year" sub="Won year to date and open pipeline">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Rep</th><th className="text-right">Won</th><th className="text-right">Open</th><th className="text-right">Win rate</th></tr></thead>
             <tbody>{(data.reps || []).slice(0, 15).map((r) => (
               <tr key={r.owner} className="border-t border-line/5">
@@ -124,7 +124,7 @@ export const Overview = ({ filters, openDeal }) => {
                 <td className="text-right font-mono tabular-nums text-muted-foreground">{pct(r.win_rate)}</td>
               </tr>
             ))}</tbody>
-          </table>
+          </table></div>
         </Panel>
         <Panel title="Biggest open deals">
           <ul className="space-y-1">{data.top_open.map((d) => (
@@ -245,24 +245,24 @@ export const Movement = ({ filters, openDeal }) => {
           </Panel>
           <div className="grid gap-6 lg:grid-cols-2">
             <Panel title="By sales rep">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Rep</th><th className="text-right">New</th><th className="text-right">Won</th><th className="text-right">Lost</th><th className="text-right">Moved</th></tr></thead>
                 <tbody>{data.by_rep.slice(0, 15).map((r) => (
                   <tr key={r.rep} className="border-t border-line/5"><td className="py-2">{r.rep}</td>
                     <td className="text-right font-mono tabular-nums">{money(r.created_amount)}</td><td className="text-right font-mono tabular-nums text-emerald-300">{money(r.won_amount)}</td>
                     <td className="text-right font-mono tabular-nums text-red-300">{money(r.lost_amount)}</td><td className="text-right font-mono tabular-nums">{num((r.advanced || 0) + (r.moved_back || 0) + (r.stage_entered || 0))}</td></tr>
                 ))}</tbody>
-              </table>
+              </table></div>
               {!data.by_rep.length && <Empty>Nothing moved.</Empty>}
             </Panel>
             <Panel title="By product family">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Product</th><th className="text-right">New</th><th className="text-right">Won</th><th className="text-right">Lost</th></tr></thead>
                 <tbody>{data.by_product.map((r) => (
                   <tr key={r.family} className="border-t border-line/5"><td className="py-2">{r.family}</td>
                     <td className="text-right font-mono tabular-nums">{money(r.created_amount)}</td><td className="text-right font-mono tabular-nums text-emerald-300">{money(r.won_amount)}</td><td className="text-right font-mono tabular-nums text-red-300">{money(r.lost_amount)}</td></tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             </Panel>
           </div>
           <Panel title="Every change" sub={`${num(data.event_count)} changes`} action={(
@@ -272,11 +272,11 @@ export const Movement = ({ filters, openDeal }) => {
             </select>
           )}>
             <ul className="divide-y divide-line/5">{events.slice(0, 200).map((e) => (
-              <li key={e.id}><button type="button" onClick={() => openDeal(e.deal_id)} className="flex w-full items-center gap-3 px-1 py-2 text-left text-sm hover:bg-line/[0.03]">
+              <li key={e.id}><button type="button" onClick={() => openDeal(e.deal_id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-1 py-2 text-left text-sm hover:bg-line/[0.03] sm:flex-nowrap">
                 <span className="w-24 shrink-0 font-mono text-[11px] text-muted-foreground">{fmtDate(e.at)}</span>
-                <span className="w-40 shrink-0"><Badge className="border-line/15 bg-line/5 text-foreground">{e.label}</Badge></span>
-                <span className="min-w-0 flex-1 truncate">{e.deal?.name}<span className="text-muted-foreground"> · {e.deal?.owner}</span></span>
-                <span className="shrink-0 font-mono text-xs tabular-nums">{e.field === "amount" ? `${money(e.from)} → ${money(e.to)}` : money(e.deal?.amount)}</span>
+                <span className="shrink-0 sm:w-40"><Badge className="border-line/15 bg-line/5 text-foreground">{e.label}</Badge></span>
+                <span className="min-w-0 basis-full truncate sm:flex-1 sm:basis-auto">{e.deal?.name}<span className="text-muted-foreground"> · {e.deal?.owner}</span></span>
+                <span className="ml-auto shrink-0 font-mono text-xs tabular-nums">{e.field === "amount" ? `${money(e.from)} → ${money(e.to)}` : money(e.deal?.amount)}</span>
               </button></li>
             ))}</ul>
             {!events.length && <Empty>No changes in this period.</Empty>}
@@ -519,25 +519,25 @@ export const Quality = () => {
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="What is missing most" sub="Fields not recorded in Digiprise">
-          <table className="w-full text-sm"><tbody>{data.gaps.map((g) => (
+          <div className="overflow-x-auto"><table className="w-full text-sm"><tbody>{data.gaps.map((g) => (
             <tr key={g.field} className="border-t border-line/5"><td className="py-2">{g.field}</td><td className="text-right font-mono tabular-nums">{num(g.count)} deals</td>
               <td className="pl-3 text-right"><Link className="text-xs text-primary-ink hover:underline" to={`/admin/crm/pipeline?view=list&quality=partial|sparse`}>View</Link></td></tr>
-          ))}</tbody></table>
+          ))}</tbody></table></div>
         </Panel>
         <Panel title="Things to check" sub="Odd values found while importing">
-          <table className="w-full text-sm"><tbody>{data.warnings.map((w) => (
+          <div className="overflow-x-auto"><table className="w-full text-sm"><tbody>{data.warnings.map((w) => (
             <tr key={w.warning} className="border-t border-line/5"><td className="py-2">{w.warning}</td><td className="text-right font-mono tabular-nums">{num(w.count)}</td></tr>
-          ))}</tbody></table>
+          ))}</tbody></table></div>
           <p className="mt-3 text-xs text-muted-foreground">{num(data.currency_assumed)} deals have no currency and are read as USD. {num(data.owners_inactive)} deals belong to people who have left.</p>
         </Panel>
       </div>
       <Panel title="Completeness by year created">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-2">Year</th><th className="text-right">Complete</th><th className="text-right">Some missing</th><th className="text-right">Few details</th></tr></thead>
           <tbody>{data.by_year.map((y) => (
             <tr key={y.year} className="border-t border-line/5"><td className="py-1.5">{y.year}</td><td className="text-right font-mono tabular-nums">{num(y.complete || 0)}</td><td className="text-right font-mono tabular-nums">{num(y.partial || 0)}</td><td className="text-right font-mono tabular-nums">{num(y.sparse || 0)}</td></tr>
           ))}</tbody>
-        </table>
+        </table></div>
       </Panel>
     </div>
   );

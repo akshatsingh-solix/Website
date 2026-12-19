@@ -916,3 +916,12 @@
   }
   html.admin-ui aside .font-mono.uppercase { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; }
 }
+
+/* Nothing in the admin pushes its card or column wider than the screen: grid and flex children may shrink below their
+   content (a long URL, email or id truncates or wraps instead), and long unbroken values wrap. Tables and code blocks
+   that need their width scroll inside their own box. Every rule sits in :where(), so it has no specificity: it only
+   replaces the browser's defaults, and a width a component sets for itself (min-w-[96px]) still wins. */
+:where(html.admin-ui main, html.admin-ui [role="dialog"]) :where(.grid > *, .flex > .truncate, .flex > .flex-1) { min-width: 0; }
+:where(html.admin-ui main) :where(p, li, dd, label, h1, h2, h3, h4, code, a) { overflow-wrap: break-word; }
+:where(html.admin-ui main) :where(pre) { max-width: 100%; overflow-x: auto; }
+:where(html.admin-ui main) :where(input, select, textarea) { max-width: 100%; }
