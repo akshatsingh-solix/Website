@@ -104,7 +104,7 @@ const Maps = ({ canEdit }) => {
         <>
           {m.owners_without_email > 0 && <p className="mb-2 text-xs text-amber-200">{m.owners_without_email} Digiprise owner{m.owners_without_email === 1 ? " has" : "s have"} no MarkHub email yet: their deals keep the owner they have now.</p>}
           <div className="max-h-80 overflow-y-auto">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-1.5">Digiprise user ID</th><th>Name</th><th>MarkHub email</th><th /></tr></thead>
               <tbody>{owners.map((o) => {
                 const e = ownerEdits[o.user_id] || {};
@@ -117,7 +117,7 @@ const Maps = ({ canEdit }) => {
                   </tr>
                 );
               })}</tbody>
-            </table>
+            </table></div>
           </div>
           {canEdit && (
             <div className="mt-2 flex flex-wrap gap-2">
@@ -174,7 +174,7 @@ const Maps = ({ canEdit }) => {
         <div>
           <p className="mb-2 text-xs text-muted-foreground">Digiprise fields MarkHub does not know by name. Map each to a MarkHub field, or leave it ignored.</p>
           <Segmented layoutId="dp-field-obj" value={fieldObj} onChange={setFieldObj} options={Object.entries(OBJ_LABEL).map(([key, label]) => ({ key, label }))} />
-          <table className="mt-3 w-full text-sm">
+          <div className="overflow-x-auto"><table className="mt-3 w-full text-sm">
             <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-1.5">Digiprise field</th><th>MarkHub field</th></tr></thead>
             <tbody>{fRows.map(([src, dst]) => (
               <tr key={src} className="border-t border-line/5">
@@ -183,7 +183,7 @@ const Maps = ({ canEdit }) => {
                   <option value="">Ignore</option>{fields.markhub_fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</select></td>
               </tr>
             ))}</tbody>
-          </table>
+          </table></div>
           {!fRows.length && <p className="text-xs text-muted-foreground">No extra fields mapped.</p>}
           {canEdit && (
             <div className="mt-2 flex gap-2">
@@ -378,7 +378,7 @@ export const DigipriseCard = () => {
   const step = stepAt(c);
   const mode = MODES.find((m) => m.key === c.mode) || MODES[0];
   return (
-    <section id="digiprise" className="scroll-mt-24 rounded-2xl border border-line/10 bg-card p-6" data-testid="digiprise-card">
+    <section id="digiprise" className="min-w-0 scroll-mt-24 rounded-2xl border border-line/10 bg-card p-6" data-testid="digiprise-card">
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl border border-line/10 bg-accent/50 text-primary-ink"><PlugZap className="h-5 w-5" strokeWidth={1.5} /></span>
         <div className="min-w-0 flex-1"><p className="font-display text-lg font-medium">Digiprise connection</p><p className="text-xs text-muted-foreground">One connection for reading and sending deals, accounts and contacts.</p></div>
@@ -393,11 +393,11 @@ export const DigipriseCard = () => {
 
       <div className="mt-5 grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="API address" className="sm:col-span-2"><Input className={cn(inputCls, "mt-1")} placeholder="https://api.digiprise.example.com" value={c.base_url || ""} onChange={(e) => set("base_url", e.target.value)} /></Field>
+          <Field label="API address" className="sm:col-span-2"><Input type="url" name="digiprise-api-address" autoComplete="off" data-lpignore="true" data-1p-ignore className={cn(inputCls, "mt-1")} placeholder="https://api.digiprise.example.com" value={c.base_url || ""} onChange={(e) => set("base_url", e.target.value)} /></Field>
           <Field label="Sign-in"><select className={cn(selectCls, "mt-1 w-full")} value={c.auth} onChange={(e) => set("auth", e.target.value)}>
             <option value="bearer">Bearer token</option><option value="header">Key in a header</option><option value="basic">User and password</option><option value="none">None</option></select></Field>
           <Field label={`Token${c.token_set ? ` (${c.token_source === "environment" ? "from the server environment" : `saved ${c.token_hint || ""}`})` : ""}`}>
-            <Input type="password" autoComplete="off" className={cn(inputCls, "mt-1")} placeholder={c.token_set ? "Leave blank to keep" : "Paste the API token"} value={token} onChange={(e) => setToken(e.target.value)} /></Field>
+            <Input type="password" name="digiprise-api-token" autoComplete="new-password" data-lpignore="true" data-1p-ignore className={cn(inputCls, "mt-1")} placeholder={c.token_set ? "Leave blank to keep" : "Paste the API token"} value={token} onChange={(e) => setToken(e.target.value)} /></Field>
         </div>
         <details className="rounded-lg border border-line/10 p-3">
           <summary className="cursor-pointer text-sm">What is read and sent</summary>
@@ -428,8 +428,8 @@ export const DigipriseCard = () => {
           <label className="flex items-center justify-between gap-4 text-sm"><span>Accept instant updates from Digiprise (webhook)</span><Switch checked={!!c.webhook_enabled} onCheckedChange={(v) => set("webhook_enabled", v)} /></label>
           {c.webhook_enabled && (
             <div className="mt-3 space-y-2 text-xs">
-              <p className="flex items-center gap-2 text-muted-foreground">Address for Digiprise: <code className="truncate rounded bg-line/5 px-1.5 py-0.5 text-foreground">{c.webhook_url}</code>
-                <Button size="icon" variant="ghost" className="h-6 w-6" aria-label="Copy" onClick={() => { navigator.clipboard?.writeText(c.webhook_url); toast.success("Copied"); }}><Copy className="h-3 w-3" /></Button></p>
+              <p className="flex min-w-0 items-center gap-2 text-muted-foreground"><span className="shrink-0">Address for Digiprise:</span> <code className="min-w-0 truncate rounded bg-line/5 px-1.5 py-0.5 text-foreground" title={c.webhook_url}>{c.webhook_url}</code>
+                <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" aria-label="Copy" onClick={() => { navigator.clipboard?.writeText(c.webhook_url); toast.success("Copied"); }}><Copy className="h-3 w-3" /></Button></p>
               <p className="text-muted-foreground">Signing secret: {c.webhook_secret_set ? "set" : "not set"} <Button size="sm" variant="link" className="h-auto p-0" onClick={() => save({ rotate_webhook_secret: true })}><KeyRound className="h-3 w-3" /> {c.webhook_secret_set ? "Replace" : "Create"}</Button></p>
               {secret && <p className="rounded-lg border border-amber-400/30 bg-amber-400/5 p-2 text-amber-100">Copy now, shown once: <code className="break-all">{secret}</code></p>}
             </div>

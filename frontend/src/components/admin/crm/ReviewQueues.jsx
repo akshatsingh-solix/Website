@@ -206,7 +206,7 @@ export const ProductQueue = ({ canEdit, approvalPct }) => {
                   )}
                 </div>
                 {lines.length > 0 ? (
-                  <table className="mt-2 w-full text-xs">
+                  <div className="overflow-x-auto"><table className="mt-2 w-full text-xs">
                     <tbody>{lines.map((l, n) => (
                       <tr key={l.id || n} className="border-t border-line/5">
                         <td className="py-1 pr-2">{l.product || "Unknown product"}</td>
@@ -217,7 +217,7 @@ export const ProductQueue = ({ canEdit, approvalPct }) => {
                     ))}
                       <tr className="border-t border-line/10"><td colSpan={3} className="py-1 text-muted-foreground">Lines total{it.deal.amount != null && Math.abs(total - it.deal.amount) > 1 ? ` · deal amount ${money(it.deal.amount)}` : ""}</td><td className="text-right font-mono tabular-nums">{money(total)}</td></tr>
                     </tbody>
-                  </table>
+                  </table></div>
                 ) : <p className="mt-2 text-xs text-muted-foreground">No product could be found. Edit to add the lines.</p>}
                 {(it.flags || []).length > 0 && <ul className="mt-1 list-disc pl-5 text-xs text-amber-200">{it.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
               </li>

@@ -40,19 +40,19 @@ const Report = ({ run }) => {
   return (
     <div className="mt-3 grid gap-4 text-xs lg:grid-cols-2">
       {keys.length > 0 && (
-        <table className="w-full">
+        <div className="overflow-x-auto"><table className="w-full">
           <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-1">Measure</th><th className="text-right">Before</th><th className="text-right">{run.dry_run ? "" : "After"}</th></tr></thead>
           <tbody>{keys.map((k) => (
             <tr key={k} className="border-t border-line/5"><td className="py-1 pr-2">{human(k)}</td><td className="text-right font-mono tabular-nums">{fmt(k, before[k])}</td>
               <td className={cn("text-right font-mono tabular-nums", !run.dry_run && after[k] !== before[k] && "text-teal")}>{run.dry_run ? "" : fmt(k, after[k])}</td></tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       {counts.length > 0 && (
-        <table className="w-full">
+        <div className="overflow-x-auto"><table className="w-full">
           <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground"><th className="py-1">{run.dry_run ? "Would change" : "Changed"}</th><th className="text-right">Count</th></tr></thead>
           <tbody>{counts.sort((a, b) => b[1] - a[1]).map(([k, v]) => <tr key={k} className="border-t border-line/5"><td className="py-1 pr-2">{human(k)}</td><td className="text-right font-mono tabular-nums">{fmt(k, v)}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       )}
       {nested.slice(0, 2).map(([k, v]) => (
         <div key={k}><p className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{human(k)}</p>

@@ -202,12 +202,12 @@ export function HealthPanel() {
 
       <Panel title="Job runs" sub="Each scheduled job's heartbeat.">
         <div className="max-h-80 overflow-y-auto">
-          <table className="w-full text-xs">
+          <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead><tr className="text-left uppercase tracking-[0.12em] text-muted-foreground"><th className="py-1 font-normal">Job</th><th className="font-normal">Started</th><th className="font-normal">Status</th><th className="font-normal">Counts</th></tr></thead>
             <tbody>{h.runs.filter((r) => r.job !== "outbound_tick" || Object.keys(r.counts || {}).length).slice(0, 30).map((r) => (
               <tr key={r.id} className="border-t border-line/5 align-top"><td className="py-1.5 pr-2">{r.job.replace("_", " ")}</td><td className="pr-2 text-muted-foreground">{ago(r.started_at)}</td><td className={cn("pr-2", r.status === "ok" ? "text-emerald-300" : r.status === "failed" ? "text-red-300" : "text-amber-300")}>{r.status}</td><td className="break-all text-muted-foreground">{Object.entries(r.counts || {}).filter(([, v]) => v !== 0 && v !== "").slice(0, 6).map(([k, v]) => `${k}: ${v}`).join(", ")}{r.error ? ` · ${r.error}` : ""}</td></tr>
             ))}</tbody>
-          </table>
+          </table></div>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Deliveries: {h.outbox.pending} waiting, {h.outbox.failed} failed.</p>
       </Panel>
