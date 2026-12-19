@@ -257,7 +257,7 @@ export function ContactsPanel() {
 
 const blankStep = (day) => ({ day, subject_a: "", body_a: "", subject_b: "", body_b: "" });
 
-// Mirrors outbound.lint_sequence on the server (spec §10), so the editor warns before saving.
+// Mirrors outbound.lint_sequence on the server, so the editor warns before saving.
 const lintSequence = (seq) => {
   const out = [];
   const steps = seq?.steps || [];

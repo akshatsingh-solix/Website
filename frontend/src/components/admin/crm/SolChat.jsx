@@ -1,20 +1,20 @@
-// Sol for CRM (spec §13): a chat that answers from the live CRM. The same chat is a slide-over on every CRM screen
-// (Cmd/Ctrl+J) and a full page at /admin/crm/copilot. Answers stream in after short progress lines; charts come as
+// Sol for CRM: a chat that answers from the live CRM. The same chat sits in the dock at the bottom right of every
+// MarkHub screen (Cmd/Ctrl+J, SolDock.jsx) and on a full page at /admin/crm/copilot. Answers stream in after short progress lines; charts come as
 // specs built by the server from exact data, records as chips that open the page, and any change Sol proposes waits
 // on a confirmation card.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Bar, BarChart, CartesianGrid, Cell, Funnel, FunnelChart, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  AlertTriangle, BarChart3, Check, CheckCircle2, Copy, Loader2, MessageSquarePlus, PanelLeft, Save, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X,
+  AlertTriangle, ArrowUpRight, BarChart3, Check, CheckCircle2, Copy, Loader2, MessageSquarePlus, PanelLeft, Save, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   confirmCopilotAction, deleteCopilotThread, fetchCopilotSuggestions, fetchCopilotThread, fetchCopilotThreads, formatApiError, sendCopilotFeedback,
   streamCopilotMessage,
@@ -38,6 +38,7 @@ export const focusFromPath = (path) => {
   if (!m) return null;
   return { obj: { deals: "deal", accounts: "company", companies: "organization", contacts: "contact" }[m[1]], id: decodeURIComponent(m[2]) };
 };
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const FOCUS_LABEL = { deal: "this deal", company: "this account", organization: "this company", contact: "this person" };
 
 // --- Answer text: paragraphs, lists, bold, links and tables ------------------------------------------------------------------
@@ -310,7 +311,7 @@ const SETUP = {
 };
 
 /** `focus`: {obj, id} of the record on screen (sent as context). `compact`: the slide-over layout. */
-export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
+export const SolChat = ({ focus, compact, inputRef: outerRef, page, contextSuggestions, prompt, onAnswer, onAsk, dock }) => {
   const { user } = useAdmin();
   const isAdmin = user?.role === "admin" || !!user?.owner;
   const [threads, setThreads] = useState(null);
@@ -357,13 +358,14 @@ export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
     if (!question || busy) return;
     setText("");
     setBusy(true);
+    onAsk?.();
     const tmp = `tmp-${Date.now()}`;
     setMessages((ms) => [...ms, { id: `${tmp}-q`, role: "user", text: question }, { id: tmp, role: "assistant", text: "", progress: [], actions: [], streaming: true }]);
     let mid = tmp;
     const ctl = new AbortController();
     abort.current = ctl;
     try {
-      await streamCopilotMessage({ message: question, ...(threadId ? { thread_id: threadId } : {}), ...(focus && useFocus ? { context: focus } : {}) }, (ev) => {
+      await streamCopilotMessage({ message: question, ...(threadId ? { thread_id: threadId } : {}), ...(focus && useFocus ? { context: focus } : {}), ...(page ? { page } : {}) }, (ev) => {
         if (ev.event === "thread") {
           setThreadId(ev.thread_id);
           if (ev.message_id) { const old = mid; mid = ev.message_id; patchMsg(old, { id: ev.message_id }); }
@@ -397,10 +399,14 @@ export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
       patchMsg(mid, { streaming: false });
       setBusy(false);
       loadThreads();
+      onAnswer?.();
     }
   };
 
-  const suggestions = info?.suggestions?.length ? info.suggestions : FALLBACK_SUGGESTIONS;
+  useEffect(() => { if (prompt?.text) ask(prompt.text); }, [prompt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const base = info?.suggestions?.length ? info.suggestions : FALLBACK_SUGGESTIONS;
+  const suggestions = [...new Set([...(contextSuggestions || []), ...base])].slice(0, dock ? 5 : 8);
   const threadList = (
     <aside className={cn("flex min-h-0 flex-col", compact ? "max-h-64" : "w-60 shrink-0 border-r border-line/10 pr-3")} data-testid="sol-threads">
       <Button size="sm" variant="outline" onClick={newThread} className="mb-2 justify-start"><MessageSquarePlus /> New conversation</Button>
@@ -443,15 +449,24 @@ export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
               <Link to="/admin/conversations?tab=control" className="mt-3 inline-block text-xs text-primary-ink hover:underline">All Sol settings →</Link>
             </div>
           ) : !messages.length ? (
-            <div className="pt-6">
-              <p className="flex items-center gap-2 font-display text-lg"><Sparkles className="h-5 w-5 text-teal" /> Ask about your pipeline</p>
-              <p className="mt-1 text-sm text-muted-foreground">Sol reads the live CRM with your access and shows where each figure comes from. It asks before it changes anything.</p>
-              <div className="mt-4 flex flex-wrap gap-2" data-testid="sol-suggestions">
-                {suggestions.map((s) => <button key={s} type="button" onClick={() => ask(s)} className="rounded-full border border-line/15 px-3 py-1.5 text-left text-sm hover:bg-line/5">{s}</button>)}
+            <div className={cn(dock ? "pt-2" : "pt-6")}>
+              <p className="font-display text-[22px] font-semibold tracking-tight">{greeting()}{user?.name ? `, ${user.name.split(" ")[0]}` : ""}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Ask about deals, accounts, forecast or quota, or where to find anything in MarkHub. Sol reads the live CRM with your access and asks before it changes anything.</p>
+              <div className="mt-5 grid gap-2" data-testid="sol-suggestions">
+                {suggestions.map((s, i) => (
+                  <motion.button key={s} type="button" onClick={() => ask(s)}
+                    initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="group flex items-center gap-3 rounded-xl border border-line/10 bg-line/[0.02] px-3.5 py-2.5 text-left text-sm transition-colors hover:border-line/20 hover:bg-line/[0.05]">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-teal opacity-70" />
+                    <span className="flex-1">{s}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                  </motion.button>
+                ))}
               </div>
             </div>
           ) : messages.map((m) => (m.role === "user" ? (
-            <div key={m.id} className="ml-auto max-w-[85%] rounded-2xl bg-teal/10 px-3 py-2 text-sm">{m.text}</div>
+            <motion.div key={m.id} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-3.5 py-2 text-sm text-background shadow-sm">{m.text}</motion.div>
           ) : (
             <AssistantMessage key={m.id} m={m} threadId={threadId} compact={compact} onAsk={ask} onUpdate={(patch) => patchMsg(m.id, patch)} />
           )))}
@@ -475,43 +490,5 @@ export const SolChat = ({ focus, compact, inputRef: outerRef }) => {
         </form>
       </div>
     </div>
-  );
-};
-
-/** The slide-over on every CRM screen. Cmd/Ctrl+J opens and closes it (except on the full Sol page). */
-export const SolPanel = () => {
-  const location = useLocation();
-  const [open, setOpen] = useState(false);
-  const inputRef = useRef(null);
-  const onPage = location.pathname.startsWith("/admin/crm/copilot");
-  const focus = useMemo(() => focusFromPath(location.pathname), [location.pathname]);
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "j") {
-        e.preventDefault();
-        if (onPage) document.querySelector("[data-testid=sol-input]")?.focus();
-        else setOpen((o) => !o);
-      }
-    };
-    const onOpen = () => setOpen(true);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("solix:sol-open", onOpen);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("solix:sol-open", onOpen); };
-  }, [onPage]);
-  useEffect(() => { if (onPage) setOpen(false); }, [onPage]);
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="flex w-full flex-col border-line/10 bg-background text-foreground sm:max-w-xl" data-testid="sol-panel"
-        onOpenAutoFocus={(e) => { e.preventDefault(); setTimeout(() => inputRef.current?.focus(), 0); }}>
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 font-display"><Sparkles className="h-4 w-4 text-teal" /> Sol for CRM</SheetTitle>
-          <SheetDescription className="flex items-center justify-between gap-2">
-            <span>Answers from the live CRM, with your access.</span>
-            <Link to="/admin/crm/copilot" onClick={() => setOpen(false)} className="shrink-0 text-xs text-primary-ink hover:underline">Full page →</Link>
-          </SheetDescription>
-        </SheetHeader>
-        <div className="mt-3 min-h-0 flex-1">{open && <SolChat compact focus={focus} inputRef={inputRef} />}</div>
-      </SheetContent>
-    </Sheet>
   );
 };

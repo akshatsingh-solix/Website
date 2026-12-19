@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/admin/ui";
 
 const POLL_MS = 30000;
 
-// The kinds from the build spec (§5), in the order people think about them. The server's own list wins when it sends one.
+// The notification kinds, in the order people think about them. The server's own list wins when it sends one.
 export const INBOX_KINDS = [
   { key: "deal_assigned", label: "A deal is assigned to you" },
   { key: "deal_moved", label: "Someone else moves your deal" },

@@ -19,6 +19,7 @@ import { ALL_LINKS, childHref, isActive, stageFor, visibleNav } from "@/componen
 import { SidebarContents } from "@/components/admin/Sidebar";
 import { JourneyBar } from "@/components/admin/JourneyBar";
 import { NotificationBell } from "@/components/admin/NotificationBell";
+import { SolDock } from "@/components/admin/crm/SolDock";
 
 export { visibleLinks } from "@/components/admin/nav";
 
@@ -226,6 +227,8 @@ export default function AdminLayout() {
           </SafePresence>
         </main>
       </div>
+
+      <SolDock pageTitle={here?.label} />
 
       <CommandDialog open={palette} onOpenChange={setPalette} title="Jump to" contentClassName="admin-glass max-w-xl rounded-2xl border-line/10 bg-popover/80 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)]">
         <CommandInput placeholder="Where to? Type a section or action…" data-testid="admin-command-input" />

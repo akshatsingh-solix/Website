@@ -14,12 +14,12 @@ import {
 } from "@/lib/adminApi";
 import { Panel, canAccess, fmtDate, selectCls } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
+import { motion } from "framer-motion";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { money } from "@/components/admin/crmKit";
 import { CrmCtx, PERIODS, periodRange } from "@/components/admin/crm/crmShared";
 import { DealQuickLook } from "@/components/admin/crm/DealWorkspace";
 import { NewDealWizard } from "@/components/admin/crm/NewDealWizard";
-import { SolPanel } from "@/components/admin/crm/SolChat";
 import { NewAccountDialog, NewCompanyDialog, NewContactDialog, NewTaskDialog } from "@/components/admin/crm/CreateDialogs";
 
 const TITLES = {
@@ -194,6 +194,10 @@ export default function CrmShell() {
   const isAdmin = user?.role === "admin" || !!user?.owner;
   const active = (pipelines || []).filter((p) => p.active !== false);
   const plOptions = [{ key: "all", label: "All" }, ...active.map((p) => ({ key: p.key, label: p.name }))];
+  // A pipeline that no longer exists (Japan was folded into Commercial), kept in a saved view or link, falls back to All.
+  useEffect(() => {
+    if (pipelines && pipeline !== "all" && !pipelines.some((p) => p.key === pipeline)) setPipeline("all");
+  }, [pipelines, pipeline]); // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useMemo(() => ({
     meta, pipelines: pipelines || [], settings, pipeline, setPipeline, period, setPeriod, range, nonce, canEdit, isAdmin,
     approvalPct: settings?.approval_discount_pct ?? 15,
@@ -216,9 +220,10 @@ export default function CrmShell() {
       <div data-testid="admin-crm-page">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="eyebrow mb-2">Sales CRM{pipeline !== "all" ? ` · ${(active.find((p) => p.key === pipeline) || {}).name || pipeline}` : ""}</p>
-            {!record && <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>}
-            {!record && sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
+            <p className="eyebrow mb-1.5">Sales CRM{pipeline !== "all" ? ` · ${(active.find((p) => p.key === pipeline) || {}).name || pipeline}` : ""}</p>
+            {!record && <motion.h1 key={title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="font-display text-[28px] leading-tight sm:text-[32px]">{title}</motion.h1>}
+            {!record && sub && <p className="mt-1 text-[14px] text-muted-foreground">{sub}</p>}
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span title={lastImport ? `Last Digiprise import finished ${fmtDate(lastImport.finished_at)}` : undefined}>
@@ -265,7 +270,6 @@ export default function CrmShell() {
               : <Outlet />}
         </div>
 
-        <SolPanel />
         <DealQuickLook dealId={quick} onClose={() => setQuick(null)} />
         <NewDealWizard open={create?.kind === "deal"} prefill={create?.prefill} onOpenChange={(o) => !o && setCreate(null)} />
         <NewCompanyDialog open={create?.kind === "company"} onOpenChange={(o) => !o && setCreate(null)} />
