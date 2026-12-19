@@ -798,3 +798,121 @@
   html.admin-ui:not(.dark) :is(.text-orange-200, .text-orange-300) { color: #c2410c; }
   html.admin-ui:not(.dark) :is(.text-violet-200, .text-violet-300) { color: #6d28d9; }
 }
+
+/* ---------------------------------------------------------------------------
+ * MarkHub finish: one quiet type family, calm surfaces, soft depth and
+ * springy motion. Admin only (html.admin-ui).
+ * ------------------------------------------------------------------------- */
+@layer components {
+  html.admin-ui body {
+    font-family: Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", ui-sans-serif, sans-serif;
+    font-feature-settings: "cv11", "ss01", "ss03";
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  html.admin-ui .font-display {
+    font-family: Inter, "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", ui-sans-serif, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.024em;
+  }
+  html.admin-ui :is(.tabular-nums, td, .font-display) { font-variant-numeric: tabular-nums; }
+  html.admin-ui .eyebrow {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* Day: a soft paper ground, white cards, hairlines and a long, quiet shadow. */
+  html.admin-ui:not(.dark) {
+    --background: 220 23% 97%;
+    --card: 0 0% 100%;
+    --popover: 0 0% 100%;
+    --muted-foreground: 218 14% 42%;
+  }
+  html.admin-ui:not(.dark) .admin-glass {
+    background: #fff;
+    border-color: rgb(13 25 45 / 0.07);
+    box-shadow: 0 1px 2px rgb(13 25 45 / 0.04), 0 10px 30px -18px rgb(13 25 45 / 0.16);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html.admin-ui:not(.dark) .admin-blob { opacity: 0.12; }
+  html.admin-ui:not(.dark) .admin-grid { opacity: 0.5; }
+  html.admin-ui:not(.dark) .admin-tile-glow { opacity: 0.08; }
+  html.admin-ui:not(.dark) .admin-lift:hover .admin-tile-glow { opacity: 0.16; }
+
+  /* Night: deep ink, cards a step lighter, a lit top edge. */
+  html.admin-ui.dark {
+    --background: 222 47% 6%;
+    --card: 220 38% 10%;
+    --popover: 221 40% 9%;
+  }
+  html.admin-ui.dark .admin-glass {
+    background: linear-gradient(180deg, hsl(var(--card) / 0.86), hsl(var(--card) / 0.66));
+    border-color: rgb(255 255 255 / 0.065);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3), 0 24px 60px -36px rgb(0 0 0 / 0.75);
+  }
+  html.admin-ui.dark .admin-blob { opacity: 0.32; }
+
+  /* Lift: a small rise with a deeper shadow, on a spring-like curve. */
+  .admin-lift { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease; }
+  .admin-lift:hover { transform: translateY(-2px); }
+  html.admin-ui:not(.dark) .admin-lift:hover { box-shadow: 0 1px 2px rgb(13 25 45 / 0.05), 0 22px 44px -22px rgb(13 25 45 / 0.28); border-color: rgb(13 25 45 / 0.1); }
+  html.admin-ui.dark .admin-lift:hover { border-color: rgb(255 255 255 / 0.1); }
+
+  /* Tables: quiet headers, roomy rows. */
+  html.admin-ui main thead th { font-size: 11.5px; font-weight: 500; letter-spacing: 0.01em; color: hsl(var(--muted-foreground)); }
+
+  /* Focus that reads on both grounds. */
+  html.admin-ui :is(button, a, [role="button"], input, select, textarea):focus-visible {
+    outline: 2px solid rgb(0 136 207 / 0.55);
+    outline-offset: 2px;
+  }
+
+  /* Sol dock. */
+  .sol-icon-btn {
+    display: grid; place-items: center; height: 30px; width: 30px; border-radius: 9999px;
+    color: hsl(var(--muted-foreground)); transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .sol-icon-btn:hover { background: rgb(var(--line) / 0.07); color: hsl(var(--foreground)); }
+  .sol-launcher::after {
+    content: ""; position: absolute; inset: -6px; border-radius: 9999px; pointer-events: none;
+    background: radial-gradient(circle, rgb(0 136 207 / 0.28), transparent 70%);
+    animation: sol-breathe 4.5s ease-in-out infinite;
+  }
+  @keyframes sol-breathe { 0%, 100% { opacity: 0.35; transform: scale(0.94); } 50% { opacity: 0.9; transform: scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { .sol-launcher::after { animation: none; } }
+  html.admin-ui:not(.dark) .sol-dock-panel { background: rgb(255 255 255 / 0.97); }
+  /* Leave room so the launcher never covers the last row of a page. */
+  html.admin-ui main { padding-bottom: 6.5rem; }
+}
+
+@layer components {
+  /* Micro labels: sentence case in the body font instead of spaced monospace capitals. */
+  html.admin-ui :is(main, [role="dialog"]) .font-mono.uppercase:is(.text-\[10px\], .text-\[11px\]) {
+    font-family: inherit;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+}
+
+@layer components {
+  /* A denser, calmer scale on laptop and desktop screens (everything is rem-based). */
+  @media (min-width: 1024px) {
+    html.admin-ui { font-size: 14.5px; }
+  }
+  /* Figures and small labels in the body face with tabular digits; code and shortcuts keep the monospace. */
+  html.admin-ui :is(main, aside, [role="dialog"]) .font-mono:not(kbd):not(code):not(pre) {
+    font-family: Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", ui-sans-serif, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+  html.admin-ui aside .font-mono.uppercase { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; }
+}
