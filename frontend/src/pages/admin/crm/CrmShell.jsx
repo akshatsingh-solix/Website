@@ -194,6 +194,10 @@ export default function CrmShell() {
   const isAdmin = user?.role === "admin" || !!user?.owner;
   const active = (pipelines || []).filter((p) => p.active !== false);
   const plOptions = [{ key: "all", label: "All" }, ...active.map((p) => ({ key: p.key, label: p.name }))];
+  // A pipeline that no longer exists (Japan was folded into Commercial), kept in a saved view or link, falls back to All.
+  useEffect(() => {
+    if (pipelines && pipeline !== "all" && !pipelines.some((p) => p.key === pipeline)) setPipeline("all");
+  }, [pipelines, pipeline]); // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useMemo(() => ({
     meta, pipelines: pipelines || [], settings, pipeline, setPipeline, period, setPeriod, range, nonce, canEdit, isAdmin,
     approvalPct: settings?.approval_discount_pct ?? 15,
