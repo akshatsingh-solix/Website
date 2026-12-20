@@ -197,11 +197,11 @@ export function RadarSetup({ meta, onChanged }) {
           <div><p className="mb-1 text-xs text-muted-foreground">US states: <code>TX -&gt; Rep</code></p>{area("states", 12)}</div>
           <div className="space-y-3">
             <div><p className="mb-1 text-xs text-muted-foreground">Region owners: <code>Europe &amp; UK -&gt; Rep</code></p>{area("owners", 5)}</div>
-            <div><p className="mb-1 text-xs text-muted-foreground">Country overrides: <code>Germany -&gt; Rep</code></p>{area("countries", 6, "France -> Mike Hamm")}</div>
+            <div><p className="mb-1 text-xs text-muted-foreground">Country overrides: <code>Germany -&gt; Rep</code></p>{area("countries", 6, "France -> Pat Rep")}</div>
           </div>
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2"><p className="mb-1 text-xs text-muted-foreground">Rep emails: <code>Rep Name = email</code>. Reps whose name matches someone in Settings → Team are linked automatically.</p>{area("emails", 4, "Matt Long = matt.long@solix.com")}</div>
+          <div className="lg:col-span-2"><p className="mb-1 text-xs text-muted-foreground">Rep emails: <code>Rep Name = email</code>. Reps whose name matches someone in Settings → Team are linked automatically.</p>{area("emails", 4, "Pat Rep = pat.rep@example.com")}</div>
           <div className="space-y-2 text-xs text-muted-foreground">
             <p>California split</p>
             <div className="grid grid-cols-3 gap-2">
