@@ -227,7 +227,7 @@ export function RadarSetup({ meta, onChanged }) {
   );
 }
 
-// Which live data sources are switched on, and what each one adds. Keys are set on the server (Render → Environment).
+// Which live data sources are switched on, and what each one adds. Keys are set on the server (/opt/solix/app.env).
 const LIVE = [
   ["web_search", "Web research", "any web-search key (FIRECRAWL_API_KEY, TAVILY_API_KEY, SERPER_API_KEY, BRAVE_API_KEY…)", "Searches the web and reads leadership pages in full; deep dives cite them, Find people names leaders from them and the ATS X-ray finds new job boards. Up to ten search providers take over from each other. Repeat searches within a day cost nothing."],
   ["ai_model", "AI model", "any model key (GEMINI_API_KEY, GROQ_API_KEY… free) or OPENAI_API_KEY", "Writes deep dives, persona openers and reads replies. On free tiers, names, emails, phone numbers and profile links are removed before anything is sent, and leadership pages never leave the server. Without a model, briefs are rules-based."],

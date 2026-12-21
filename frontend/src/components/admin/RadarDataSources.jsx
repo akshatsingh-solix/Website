@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 // Every Radar function walks a chain of (mostly free) providers: one that is rate limited or out of
 // credits rests and the next answers. This shows each chain, what is set up and what is left this month.
-// Keys are set on the server (Render → Environment); sign-up links are in docs/radar-free-sources.md.
+// Keys are set on the server (/opt/solix/app.env, then sudo solix up); sign-up links are in docs/radar-free-sources.md.
 const dot = (p) => (!p.enabled ? "bg-line/30" : p.ready ? "bg-emerald-400" : p.configured ? "bg-amber-400" : "bg-line/30");
 
 function Bar({ used, cap }) {
@@ -124,7 +124,7 @@ export function RadarDataSources() {
   return (
     <Panel
       title="Data sources"
-      sub="Each Radar function tries these in order. A source that is rate limited or out of credits rests and the next one answers; each is paced to its free allowance. Add keys on the server (Render → Environment); the list of free sign-ups is in docs/radar-free-sources.md."
+      sub="Each Radar function tries these in order. A source that is rate limited or out of credits rests and the next one answers; each is paced to its free allowance. Add keys on the server (in /opt/solix/app.env, then run sudo solix up); the list of free sign-ups is in docs/radar-free-sources.md."
       className="lg:col-span-2"
       testId="radar-data-sources"
       action={<Button size="sm" variant="ghost" onClick={load}><RefreshCw /> Refresh</Button>}
