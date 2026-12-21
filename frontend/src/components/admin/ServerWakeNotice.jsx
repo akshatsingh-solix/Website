@@ -24,7 +24,7 @@ export const ServerWakeNotice = () => {
     <div role="status" aria-live="polite" className="fixed bottom-4 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-line/15 bg-background/95 px-4 py-2 text-sm shadow-lg backdrop-blur" data-testid="server-wake-notice">
       {online ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <WifiOff className="h-4 w-4 shrink-0 text-primary" />}
       <span>{!online ? "You're offline. We'll carry on when the connection is back."
-        : retrying ? "Reconnecting to the MarkHub server (it may be waking up or restarting). This can take up to a minute; your action will go through…"
+        : retrying ? "Reconnecting to the MarkHub server (it may be restarting after an update). This can take up to a minute; your action will go through…"
           : "Still loading… this is taking a little longer than usual."}</span>
     </div>
   );

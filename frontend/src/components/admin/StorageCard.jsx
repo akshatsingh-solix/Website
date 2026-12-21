@@ -1,12 +1,13 @@
-// Database storage (owner only). MarkHub keeps usage under a target share of the database plan by clearing old logs,
-// caches and raw page events; business records are never removed here.
+// Database storage (owner only). MarkHub keeps the database under a target share of the size set on the server by clearing
+// old logs, caches and raw page events; business records are never removed here. Also shows the server's disk and the
+// last nightly backup (written by `solix backup` on the server).
 import { useEffect, useState } from "react";
-import { CheckCircle2, CloudUpload, HardDrive, Loader2, PlugZap, Save, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CloudUpload, DatabaseBackup, HardDrive, Loader2, PlugZap, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cleanStorage, deleteCrmData, deleteDatabase, fetchFileStore, fetchStorage, formatApiError, moveFilesNow, saveFileStore, saveStorage, testFileStore } from "@/lib/adminApi";
+import { cleanStorage, deleteCrmData, fetchFileStore, fetchStorage, formatApiError, moveFilesNow, saveFileStore, testFileStore } from "@/lib/adminApi";
 import { ago, hasCore } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 
@@ -28,14 +29,14 @@ const Bar = ({ u }) => {
         <div className="absolute inset-y-0 border-l-2 border-red-300/80" style={{ left: `${u.ceiling_pct}%` }} title={`Ceiling ${u.ceiling_pct}%`} />
       </div>
       <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-        <span><span className="font-mono text-foreground">{u.used_mb} MB</span> of {u.limit_mb} MB · <span className="font-mono text-foreground">{u.pct}%</span></span>
+        <span><span className="font-mono text-foreground">{u.used_mb} MB</span> of {u.limit_mb} MB set on the server · <span className="font-mono text-foreground">{u.pct}%</span></span>
         <span>Target {u.target_pct}% · Ceiling {u.ceiling_pct}% · Room before ceiling <span className="font-mono">{Math.max(0, u.room_mb)} MB</span></span>
       </div>
     </div>
   );
 };
 
-// Uploaded files kept in Cloudflare R2 or Amazon S3, with only a small record of each in the database.
+// Uploaded files kept in Backblaze B2 (any S3-compatible bucket works), with only a small record of each in the database.
 const FileStorage = ({ onChange }) => {
   const [d, setD] = useState(null);
   const [form, setForm] = useState({ endpoint: "", bucket: "", region: "", access_key: "", secret: "" });
@@ -72,8 +73,8 @@ const FileStorage = ({ onChange }) => {
         <div>
           <p className="flex items-center gap-2 text-sm font-medium"><CloudUpload className="h-4 w-4 text-primary" /> File storage
             {d.config.ready && <span className="inline-flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> Connected</span>}</p>
-          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Uploaded PDFs and images belong in file storage, not in the database. Connect a private bucket in
-            Backblaze B2 (free up to 10 GB, no card needed), Supabase Storage, Cloudflare R2 or Amazon S3. Existing files move across on their own, 25 a minute, each checked before its database copy is removed. Links stay the same.</p>
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Uploaded PDFs and images are kept in a private Backblaze B2 bucket, not in the database.
+            A file that lands in the database moves across on its own (25 a minute, each checked before its database copy is removed). Links stay the same.</p>
         </div>
       </div>
       <div className="mt-3 text-xs text-muted-foreground">
@@ -103,24 +104,29 @@ const FileStorage = ({ onChange }) => {
   );
 };
 
-// Atlas counts every database on the cluster. Others (old copies, test databases) can be deleted here.
-const Databases = ({ u, busy, run }) => {
-  const [confirm, setConfirm] = useState({});
-  const others = (u.databases || []).filter((d) => !d.current);
-  if (!others.length) return null;
+// The server's disk and the last backup: the two things that matter on a self-hosted database.
+const ServerHealth = ({ u, backup }) => {
+  const diskPct = u.disk_total_mb ? Math.round((u.disk_used_mb * 100) / u.disk_total_mb) : null;
+  const ageH = backup?.at ? (Date.now() - new Date(backup.at).getTime()) / 3600000 : null;
+  const stale = ageH === null || ageH > 36;
   return (
-    <div className="mt-4 rounded-xl border border-line/10 p-4" data-testid="other-databases">
-      <p className="text-sm font-medium">Other databases on this cluster · {u.other_databases_mb} MB</p>
-      <p className="mt-1 text-xs text-muted-foreground">Atlas counts these against the same plan. MarkHub doesn't use them. Delete one only if you know it isn't needed: type its name to confirm.</p>
-      <ul className="mt-3 space-y-2 text-sm">{others.map((d) => (
-        <li key={d.name} className="flex flex-wrap items-center gap-2">
-          <span className="min-w-40 font-mono">{d.name}</span><span className="w-20 font-mono text-xs text-muted-foreground">{d.mb} MB</span>
-          <Input className="w-48" value={confirm[d.name] || ""} placeholder={d.name} onChange={(e) => setConfirm({ ...confirm, [d.name]: e.target.value })} />
-          <Button size="sm" variant="destructive" disabled={!!busy || (confirm[d.name] || "").trim() !== d.name}
-            onClick={() => run(`db-${d.name}`, () => deleteDatabase(d.name, confirm[d.name]), () => `Database ${d.name} deleted`)}>
-            {busy === `db-${d.name}` ? <Loader2 className="animate-spin" /> : <Trash2 />} Delete</Button>
-        </li>
-      ))}</ul>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="server-health">
+      {diskPct !== null && (
+        <div className="rounded-xl border border-line/10 p-4 text-xs text-muted-foreground">
+          <p className="flex items-center gap-2 text-sm font-medium text-foreground"><HardDrive className="h-4 w-4 text-primary" /> Server disk</p>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line/10"><div className={cn("h-full rounded-full", diskPct > 85 ? "bg-red-400" : diskPct > 70 ? "bg-amber-400" : "bg-emerald-400")} style={{ width: `${diskPct}%` }} /></div>
+          <p className="mt-1.5"><span className="font-mono text-foreground">{(u.disk_used_mb / 1024).toFixed(1)} GB</span> of {(u.disk_total_mb / 1024).toFixed(0)} GB used · {diskPct}%</p>
+        </div>
+      )}
+      <div className={cn("rounded-xl border p-4 text-xs text-muted-foreground", stale ? "border-amber-400/30" : "border-line/10")}>
+        <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+          {stale ? <AlertTriangle className="h-4 w-4 text-amber-300" /> : <DatabaseBackup className="h-4 w-4 text-primary" />} Nightly backup</p>
+        {backup?.at ? (
+          <p className="mt-2">Last one {ago(backup.at)} · <span className="font-mono">{backup.size_mb} MB</span>, encrypted ·{" "}
+            {backup.offsite ? <span className="text-emerald-300">copied to Backblaze</span> : <span className="text-amber-200">on the server only</span>}</p>
+        ) : <p className="mt-2">No backup recorded yet. The server makes one every night at 17:30 UTC.</p>}
+        {backup?.at && stale && <p className="mt-1 text-amber-200">Older than a day: check the server (sudo solix backup).</p>}
+      </div>
     </div>
   );
 };
@@ -128,11 +134,10 @@ const Databases = ({ u, busy, run }) => {
 export const StorageCard = () => {
   const { user } = useAdmin();
   const [data, setData] = useState(null);
-  const [form, setForm] = useState(null);
   const [busy, setBusy] = useState("");
   const [confirm, setConfirm] = useState("");
   const allowed = hasCore(user, "storage");
-  const load = () => fetchStorage().then((d) => { setData(d); setForm({ limit_mb: d.usage.limit_mb, target_pct: d.usage.target_pct, ceiling_pct: d.usage.ceiling_pct }); }).catch(() => {});
+  const load = () => fetchStorage().then(setData).catch(() => {});
   useEffect(() => { if (allowed) load(); }, [allowed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!allowed || !data) return null;
   const u = data.usage;
@@ -152,15 +157,11 @@ export const StorageCard = () => {
       <Bar u={u} />
       {data.writes_blocked && (
         <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200" data-testid="writes-blocked">
-          MongoDB Atlas is refusing writes because the plan is full. With file storage connected, MarkHub moves all uploaded files out in one step
-          and Atlas allows writes again shortly after. Nothing to do here.</p>
-      )}
-      {data.files_rescue?.phase === "restoring" && (
-        <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">
-          Files are in file storage. {data.files_rescue.waiting} file records are waiting for Atlas to allow writes; they are put back every minute until it does. Files keep working meanwhile.</p>
+          The database is refusing writes, most likely because the server disk is full. Press Clean up now below; if that isn't enough,
+          the server needs a bigger disk.</p>
       )}
       {data.files_rescue?.error && <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">File move stopped: {data.files_rescue.error}</p>}
-      <Databases u={u} busy={busy} run={run} />
+      <ServerHealth u={u} backup={data.backup} />
       {u.pct > u.ceiling_pct && <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">Above the ceiling. Imports are paused until there is room.</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -184,13 +185,6 @@ export const StorageCard = () => {
       <FileStorage onChange={load} />
 
       <div className="mt-6 flex flex-wrap items-end gap-3">
-        {[["limit_mb", "Plan size (MB)"], ["target_pct", "Target %"], ["ceiling_pct", "Ceiling %"]].map(([k, label]) => (
-          <label key={k} className="text-xs text-muted-foreground">{label}
-            <Input type="number" className="mt-1 w-28" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
-          </label>
-        ))}
-        <Button variant="outline" disabled={!!busy} onClick={() => run("save", () => saveStorage({ limit_mb: Number(form.limit_mb), target_pct: Number(form.target_pct), ceiling_pct: Number(form.ceiling_pct) }), () => "Saved")}>
-          {busy === "save" ? <Loader2 className="animate-spin" /> : <Save />} Save</Button>
         <Button disabled={!!busy} onClick={() => run("clean", cleanStorage, (r) => `Clean-up done: ${r.before_mb} MB → ${r.after_mb} MB`)} data-testid="storage-clean">
           {busy === "clean" ? <Loader2 className="animate-spin" /> : <Sparkles />} Clean up now</Button>
       </div>
@@ -206,7 +200,7 @@ export const StorageCard = () => {
 
       <div className="mt-6 rounded-xl border border-red-400/20 p-4">
         <p className="text-sm font-medium">Delete all CRM data</p>
-        <p className="mt-1 text-xs text-muted-foreground">Removes imported deals, companies, contacts and their history, and what the CRM sync added to Radar: accounts made from Digiprise that Radar hasn't worked on (no signals, leads, deep dive or notes) and contacts copied from Digiprise. CRM rules, field matching, saved reports and the Digiprise connection stay. If it fails right after freeing space, the database is still unblocking: try again in a few minutes. Type DELETE CRM DATA to confirm.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Removes imported deals, companies, contacts and their history, and what the CRM sync added to Radar: accounts made from Digiprise that Radar hasn't worked on (no signals, leads, deep dive or notes) and contacts copied from Digiprise. CRM rules, field matching, saved reports and the Digiprise connection stay. Type DELETE CRM DATA to confirm.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Input className="w-56" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE CRM DATA" />
           <Button variant="destructive" disabled={!!busy || confirm.trim().toUpperCase() !== "DELETE CRM DATA"}

@@ -595,7 +595,6 @@ export const fetchFileStore = () => adminApi.get("/admin/storage/files", { fresh
 export const saveFileStore = (body) => adminApi.put("/admin/storage/files", body).then((r) => r.data);
 export const testFileStore = () => adminApi.post("/admin/storage/files/test", null, { timeout: 60000 }).then((r) => r.data);
 export const moveFilesNow = () => adminApi.post("/admin/storage/files/move", null, { timeout: 300000 }).then((r) => r.data);
-export const deleteDatabase = (name, confirm) => adminApi.post("/admin/storage/databases/delete", { name, confirm }, { timeout: 300000 }).then((r) => r.data);
 export const deleteCrmData = (confirm) => adminApi.post("/admin/storage/crm/delete", { confirm }, { timeout: 300000 }).then((r) => r.data);
 
 // --- Inbox: MarkHub's own notifications for the signed-in user (the bell in the header) ---
