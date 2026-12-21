@@ -14,7 +14,7 @@ online, so each can be handed to a deployment team on its own.
 | --- | --- |
 | `frontend/` | The main site and the admin dashboard (React, Create React App + craco, Tailwind) |
 | `empower/` | SOLIXEmpower (Vite), served at `/Website/empower/` |
-| `.github/workflows/` | `deploy-pages.yml` builds and publishes both; `keep-backend-warm.yml` pings the API so its free tier does not sleep |
+| `.github/workflows/` | `deploy-pages.yml` builds and publishes both |
 
 ## How it connects to the backend
 
