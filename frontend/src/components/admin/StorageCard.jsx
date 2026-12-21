@@ -206,11 +206,11 @@ export const StorageCard = () => {
 
       <div className="mt-6 rounded-xl border border-red-400/20 p-4">
         <p className="text-sm font-medium">Delete all CRM data</p>
-        <p className="mt-1 text-xs text-muted-foreground">Removes imported deals, companies, contacts and their history. CRM rules, field matching, saved reports and the Digiprise connection stay. Type DELETE CRM DATA to confirm.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Removes imported deals, companies, contacts and their history, and what the CRM sync added to Radar: accounts made from Digiprise that Radar hasn't worked on (no signals, leads, deep dive or notes) and contacts copied from Digiprise. CRM rules, field matching, saved reports and the Digiprise connection stay. If it fails right after freeing space, the database is still unblocking: try again in a few minutes. Type DELETE CRM DATA to confirm.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Input className="w-56" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE CRM DATA" />
           <Button variant="destructive" disabled={!!busy || confirm.trim().toUpperCase() !== "DELETE CRM DATA"}
-            onClick={() => run("purge", () => deleteCrmData(confirm), (r) => `CRM data deleted (${r.freed_mb} MB freed)`).then(() => setConfirm(""))}>
+            onClick={() => run("purge", () => deleteCrmData(confirm), (r) => `CRM data deleted (${r.freed_mb} MB freed; ${r.radar_accounts_removed ?? 0} Radar accounts and ${r.radar_contacts_removed ?? 0} contacts removed)`).then(() => setConfirm(""))}>
             {busy === "purge" ? <Loader2 className="animate-spin" /> : <Trash2 />} Delete</Button>
         </div>
       </div>
