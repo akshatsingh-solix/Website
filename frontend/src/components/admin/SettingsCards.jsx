@@ -219,7 +219,7 @@ export function UsersCard() {
         </select>
         <Button type="submit" size="sm" className="h-10" disabled={busy} data-testid="user-add">{busy ? <Loader2 className="animate-spin" /> : <UserPlus />} Add</Button>
       </form>
-      <p className="mt-3 text-[11px] text-muted-foreground">Admin: everything · Sales: work leads · Content editor: publish content · Leadership: read-only dashboard, leads and exports.</p>
+      <p className="mt-3 text-[11px] text-muted-foreground">Admin: everything but the owner console · Sales: all deals and leads, Radar, Outbound; a manager also runs Radar territories · Content editor: content, SEO, website, events · Leadership: works the CRM, reads Radar, Outbound and leads · Compliance: Outbound compliance, reads the rest of sales.</p>
     </Card>
   );
 }
