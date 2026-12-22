@@ -187,7 +187,7 @@ export const useCan = () => {
   };
 };
 
-export const ROLE_LABELS = { admin: "Admin", sales: "Sales", editor: "Content editor", viewer: "Leadership (read-only)", compliance: "Compliance" };
+export const ROLE_LABELS = { admin: "Admin", sales: "Sales", editor: "Content editor", viewer: "Leadership", compliance: "Compliance" };
 
 // Re-runs `refresh` every `ms` while this admin tab is visible, and as soon as
 // it becomes visible again, so new leads (e.g. from Sol chats) appear without
