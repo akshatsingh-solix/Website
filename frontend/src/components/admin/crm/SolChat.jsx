@@ -282,6 +282,7 @@ const AssistantMessage = ({ m, threadId, onUpdate, onAsk, compact }) => {
         <ul className="space-y-0.5 text-xs text-muted-foreground">{m.caveats.map((c) => <li key={c} className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" /> {c}</li>)}</ul>
       )}
       {m.quality && <QualityNote quality={m.quality} />}
+      {m.council?.drafts > 1 && <p className="text-xs text-muted-foreground" data-testid="copilot-council">Checked by {m.council.drafts} AI models{m.council.chair ? `, final answer by ${m.council.chair.split("/").pop()}` : ""}.</p>}
       {m.verified === false && <p className="text-xs text-amber-500">Some figures could not be checked against the data{m.unverified?.length ? `: ${m.unverified.join(", ")}` : ""}.</p>}
       {!m.streaming && m.text && (
         <div className={cn("flex flex-wrap items-center gap-1", compact && "gap-0.5")}>
@@ -382,7 +383,7 @@ export const SolChat = ({ focus, compact, inputRef: outerRef, page, contextSugge
           patchMsg(mid, (m) => ({ text: (m.text || "") + ev.delta }));
         } else if (ev.event === "answer") {
           patchMsg(mid, { text: ev.text, charts: ev.charts, records: ev.records, caveats: ev.caveats, quality: ev.quality, verified: ev.verified, unverified: ev.unverified,
-            tools: ev.tools, ...(ev.actions ? { actions: ev.actions } : {}) });
+            tools: ev.tools, council: ev.council, ...(ev.actions ? { actions: ev.actions } : {}) });
         } else if (ev.error) {
           patchMsg(mid, { error: ev.error });
         }
