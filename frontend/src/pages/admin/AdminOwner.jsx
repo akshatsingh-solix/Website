@@ -2,7 +2,7 @@
 // Non-owners get the same "doesn't exist" page as any unknown address, and the server refuses each of these
 // controls to them anyway (it answers "not found"), so this page only gathers what the owner already had.
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Bot, DatabaseZap, HardDrive, PlugZap, ShieldCheck } from "lucide-react";
+import { ArrowRight, DatabaseZap, HardDrive, History, PlugZap, ShieldCheck } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Panel } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/admin/ui";
 import { CoreControlsCard, CrmDataCard } from "@/components/admin/CrmSettings";
 import { DigipriseCard } from "@/components/admin/crm/DigipriseConnection";
 import { StorageCard } from "@/components/admin/StorageCard";
+import { ActivityLog } from "@/components/admin/ActivityLog";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -17,6 +18,7 @@ const TABS = [
   { key: "storage", label: "Storage & backups" },
   { key: "connections", label: "Connections" },
   { key: "admins", label: "Admins & hand-over" },
+  { key: "activity", label: "Activity log" },
 ];
 
 const SECTIONS = [
@@ -24,6 +26,7 @@ const SECTIONS = [
   { key: "storage", icon: HardDrive, title: "Storage & backups", body: "How much space the database uses, clean-up, and backups." },
   { key: "connections", icon: PlugZap, title: "Connections", body: "The Digiprise sync, plus where Radar sources and sending channels are set up." },
   { key: "admins", icon: ShieldCheck, title: "Admins & hand-over", body: "Which owner controls admins may also use, and who else is an owner." },
+  { key: "activity", icon: History, title: "Activity log", body: "Everyone's sign-ins, changes and exports, and alerts on large exports." },
 ];
 
 const OtherPlace = ({ to, title, body }) => (
@@ -51,7 +54,7 @@ export default function AdminOwner() {
       <p className="eyebrow mb-2">Owner console</p>
       <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Only you can see this page.</h1>
       <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-        Data, storage, connections and admin rights. Nobody else sees this page in their menu, and the server refuses these controls to anyone but an owner.
+        Data, storage, connections, admin rights and the activity log. Nobody else sees this page in their menu, and the server refuses these controls to anyone but an owner.
       </p>
 
       <div className="mt-8"><Segmented layoutId="owner-tab" value={tab} onChange={setTab} options={TABS} testIdPrefix="owner" /></div>
@@ -90,6 +93,7 @@ export default function AdminOwner() {
           </div>
         )}
         {tab === "admins" && <CoreControlsCard />}
+        {tab === "activity" && <ActivityLog />}
       </div>
     </div>
   );
