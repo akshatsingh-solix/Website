@@ -37,18 +37,23 @@ export const CopilotSettings = ({ canEdit, onSaved, compact }) => {
       </label>
       <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
         <span>Which AI providers may read CRM data</span>
-        <select className={selectCls} value={draft.privacy} disabled={!canEdit} onChange={(e) => setDraft((d) => ({ ...d, privacy: e.target.value }))} data-testid="crm-copilot-privacy">
+        <select className={selectCls} value={s.policy === "strict" ? "private_only" : draft.privacy} disabled={!canEdit || s.policy === "strict"} onChange={(e) => setDraft((d) => ({ ...d, privacy: e.target.value }))} data-testid="crm-copilot-privacy">
           <option value="private_only">Private providers only</option>
           <option value="any">Any provider set up for Sol</option>
         </select>
       </div>
+      {s.policy === "strict" && (
+        <p className="text-xs text-muted-foreground" data-testid="crm-copilot-strict">
+          Locked by the server's strict AI data policy: CRM data goes only to private providers (a model on your own server, or a paid API that doesn't keep or train on prompts). Free and shared AI services never receive it.
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
-        {draft.privacy === "any"
+        {s.policy === "strict" ? "" : draft.privacy === "any"
           ? "Deal, account and contact details go to whichever provider Sol uses (for example Groq, Gemini or OpenRouter). Free tiers of some providers may keep prompts or use them for training."
           : "Only providers marked private answer: OpenAI's API, your own local model or a custom endpoint. Mark one private in Sol › Control › Who answers."}
       </p>
       <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-        <span>Council: several AI models answer, the strongest writes the final answer</span>
+        <span>Council: several AI models answer, the strongest writes the final answer{s.council_private ? ` (private providers only: ${s.council_private.length ? s.council_private.join(", ") : "none set up"})` : ""}</span>
         <div className="flex gap-2">
           <select className={selectCls} value={draft.council} disabled={!canEdit} onChange={(e) => setDraft((d) => ({ ...d, council: e.target.value }))} data-testid="crm-copilot-council">
             <option value="auto">For hard questions</option>
