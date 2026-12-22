@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/admin/ui";
 // Everything under /admin lives in this chunk, so public visitors never
 // download the admin sign-in, API client or pages.
 const AdminLogin = lazy(() => import("@/pages/admin/AdminLogin"));
+const AdminResetPassword = lazy(() => import("@/pages/admin/AdminResetPassword"));
 const pages = {
   Layout: () => import("@/pages/admin/AdminLayout"),
   Dashboard: () => import("@/pages/admin/AdminDashboard"),
@@ -95,6 +96,7 @@ export default function AdminApp() {
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
         <Routes>
           <Route path="login" element={<AdminLogin />} />
+          <Route path="reset-password" element={<AdminResetPassword />} />
           <Route element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
             <Route index element={<AdminHome />} />
             <Route path="pipeline" element={<AdminPipeline />} />

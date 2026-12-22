@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { fetchNotifications, fetchSettings, formatApiError, saveSettings } from "@/lib/adminApi";
 import { SalesPeople } from "@/components/admin/SalesPeople";
-import { PasswordCard, ScoringCard, UsersCard } from "@/components/admin/SettingsCards";
+import { PasswordCard, ScoringCard, SecurityCard, UsersCard } from "@/components/admin/SettingsCards";
 import { hasCore, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { CoreControlsCard, CrmDataCard, DigipriseCard } from "@/components/admin/CrmSettings";
@@ -52,6 +52,7 @@ export default function AdminSettings() {
         <div className="space-y-6">
           {can("manage") && <UsersCard />}
           <PasswordCard />
+          <SecurityCard />
         </div>
       </div>
 
