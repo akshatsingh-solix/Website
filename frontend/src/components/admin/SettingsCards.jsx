@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Gauge, KeyRound, Loader2, UserPlus, UsersRound } from "lucide-react";
+import { Check, Copy, Fingerprint, Gauge, KeyRound, Loader2, ShieldCheck, Smartphone, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { changePassword, createUser, fetchScoring, fetchUsers, formatApiError, saveScoring, updateUser } from "@/lib/adminApi";
+import {
+  TOKEN_KEY, changePassword, createUser, deletePasskey, fetchScoring, fetchSignInMethods, fetchUsers, formatApiError, newRecoveryCodes,
+  passkeyRegisterOptions, passkeyRegisterVerify, resetUserTwoStep, saveScoring, totpDisable, totpEnable, totpSetup, updateUser,
+} from "@/lib/adminApi";
+import { createPasskey, passkeyCancelled, passkeysSupported } from "@/lib/passkey";
 import { ROLE_LABELS, inputCls, productName, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { cn } from "@/lib/utils";
@@ -158,6 +162,13 @@ export function UsersCard() {
               {u.id !== me?.id && (
                 <>
                   <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => patch(u, { reset_password: true }, "Password reset")}>Reset password</Button>
+                  {u.totp_enabled && (
+                    <Button size="sm" variant="ghost" className="h-8 text-xs" title="For someone who lost their phone: switches their authenticator app off and signs them out"
+                      onClick={async () => {
+                        if (!window.confirm(`Switch off ${u.email}'s authenticator app? They'll sign in with their password only until they set it up again.`)) return;
+                        try { await resetUserTwoStep(u.id); toast.success("Two-step sign-in reset"); } catch (err) { toast.error(formatApiError(err)); }
+                      }}>Reset 2-step</Button>
+                  )}
                   <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => patch(u, { disabled: !u.disabled }, u.disabled ? "Access restored" : "Access removed")}>{u.disabled ? "Enable" : "Disable"}</Button>
                 </>
               )}
@@ -185,7 +196,9 @@ export function PasswordCard() {
     e.preventDefault();
     setBusy(true);
     try {
-      await changePassword(form);
+      const r = await changePassword(form);
+      // Every other session ended; this one continues on the fresh token the server sent back.
+      if (r?.data?.access_token) localStorage.setItem(TOKEN_KEY, r.data.access_token);
       setForm({ current_password: "", new_password: "" });
       toast.success("Password changed");
     } catch (err) {
@@ -201,6 +214,109 @@ export function PasswordCard() {
         <Input type="password" autoComplete="new-password" value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} placeholder="New password" required className={inputCls} />
         <Button type="submit" size="sm" className="h-10" disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Check />} Change</Button>
       </form>
+    </Card>
+  );
+}
+
+/** Passkeys and the authenticator app (sign_in.py on the server). */
+export function SecurityCard() {
+  const [m, setM] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [setup, setSetup] = useState(null);   // { qr, secret } while setting up the app
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState(null);   // recovery codes, shown once
+  const [off, setOff] = useState(null);       // { password, code } while switching the app off
+  const load = () => fetchSignInMethods().then(setM).catch(() => setM({ error: true }));
+  useEffect(() => { load(); }, []);
+  const act = async (key, fn) => {
+    setBusy(key);
+    try { await fn(); } catch (err) { if (!passkeyCancelled(err)) toast.error(formatApiError(err)); } finally { setBusy(""); }
+  };
+  const addPasskey = () => act("passkey", async () => {
+    const name = window.prompt("Name this passkey (for example: MacBook, iPhone)", "") ?? null;
+    if (name === null) return;
+    const { challenge_id, options } = await passkeyRegisterOptions();
+    await passkeyRegisterVerify(challenge_id, await createPasskey(options), name || "Passkey");
+    toast.success("Passkey added. Next time, choose \"Sign in with a passkey\".");
+    load();
+  });
+  if (!m) return <Card icon={ShieldCheck} title="Sign-in & security" testId="security-card"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></Card>;
+  if (m.error) return <Card icon={ShieldCheck} title="Sign-in & security" testId="security-card"><p className="text-xs text-muted-foreground">Not available on this server yet.</p></Card>;
+  return (
+    <Card icon={ShieldCheck} title="Sign-in & security" sub="Passkeys and an authenticator app protect your account if your password leaks" testId="security-card">
+      <div className="space-y-6">
+        <div>
+          <p className="flex items-center gap-2 text-sm font-medium"><Fingerprint className="h-4 w-4 text-teal" /> Passkeys</p>
+          <p className="mt-1 text-xs text-muted-foreground">Sign in with Face ID, Touch ID, Windows Hello or your phone: no password to type or leak.</p>
+          <ul className="mt-3 space-y-1.5">
+            {m.passkeys.map((p) => (
+              <li key={p.id} className="flex items-center justify-between rounded-lg border border-line/10 px-3 py-2 text-sm">
+                <span>{p.name} <span className="text-xs text-muted-foreground">· added {p.created_at?.slice(0, 10)}{p.last_used_at ? ` · last used ${p.last_used_at.slice(0, 10)}` : ""}</span></span>
+                <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove ${p.name}`} disabled={!!busy}
+                  onClick={() => window.confirm(`Remove the passkey "${p.name}"?`) && act("del", async () => { await deletePasskey(p.id); load(); })}><Trash2 className="h-3.5 w-3.5" /></Button>
+              </li>
+            ))}
+          </ul>
+          {passkeysSupported()
+            ? <Button size="sm" variant="outline" className="mt-3" onClick={addPasskey} disabled={!!busy} data-testid="passkey-add">{busy === "passkey" ? <Loader2 className="animate-spin" /> : <Fingerprint />} Add a passkey</Button>
+            : <p className="mt-3 text-xs text-muted-foreground">This browser can't create passkeys.</p>}
+        </div>
+
+        <div>
+          <p className="flex items-center gap-2 text-sm font-medium"><Smartphone className="h-4 w-4 text-teal" /> Authenticator app {m.totp_enabled && <span className="rounded-full bg-teal/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-teal">On</span>}</p>
+          <p className="mt-1 text-xs text-muted-foreground">After your password, enter a 6-digit code from Google Authenticator, Microsoft Authenticator, 1Password or similar.</p>
+          {codes && (
+            <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" data-testid="recovery-codes">
+              <p className="text-xs font-medium">Save these recovery codes somewhere safe. Each one signs you in once if you lose your phone. They won't be shown again.</p>
+              <pre className="mt-2 grid grid-cols-2 gap-1 font-mono text-sm">{codes.map((c) => <span key={c}>{c}</span>)}</pre>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(codes.join("\n")); toast.success("Copied"); }}><Copy /> Copy</Button>
+                <Button size="sm" onClick={() => setCodes(null)}>I've saved them</Button>
+              </div>
+            </div>
+          )}
+          {!m.totp_enabled && !setup && (
+            <Button size="sm" variant="outline" className="mt-3" disabled={!!busy} data-testid="totp-start" onClick={() => act("setup", async () => { setSetup(await totpSetup()); setCode(""); })}>
+              {busy === "setup" ? <Loader2 className="animate-spin" /> : <Smartphone />} Set up an authenticator app
+            </Button>
+          )}
+          {setup && (
+            <div className="mt-3 space-y-3" data-testid="totp-setup">
+              <p className="text-xs">1. In your authenticator app, add an account and scan this code.</p>
+              <img src={setup.qr} alt="QR code for your authenticator app" className="h-44 w-44 rounded-lg bg-white p-1" />
+              <p className="text-xs text-muted-foreground">Can't scan? Enter this key: <span className="select-all break-all font-mono">{setup.secret}</span></p>
+              <p className="text-xs">2. Enter the 6-digit code it shows.</p>
+              <div className="flex gap-2">
+                <Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" className={cn(inputCls, "w-36 font-mono")} data-testid="totp-code" />
+                <Button size="sm" className="h-10" disabled={!!busy || code.trim().length < 6} data-testid="totp-enable"
+                  onClick={() => act("enable", async () => { const r = await totpEnable(code.trim()); setCodes(r.recovery_codes); setSetup(null); load(); toast.success("Authenticator app is on"); })}>
+                  {busy === "enable" ? <Loader2 className="animate-spin" /> : <Check />} Turn on
+                </Button>
+                <Button size="sm" variant="ghost" className="h-10" onClick={() => setSetup(null)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+          {m.totp_enabled && !off && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">{m.recovery_codes_left} recovery codes left.</span>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => {
+                const c = window.prompt("Enter a current code from your authenticator app to get new recovery codes");
+                if (c) act("codes", async () => { setCodes((await newRecoveryCodes(c)).recovery_codes); load(); });
+              }}>New recovery codes</Button>
+              <Button size="sm" variant="ghost" onClick={() => setOff({ password: "", code: "" })}>Turn off</Button>
+            </div>
+          )}
+          {off && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
+              <Input type="password" autoComplete="current-password" placeholder="Your password" value={off.password} onChange={(e) => setOff({ ...off, password: e.target.value })} className={inputCls} />
+              <Input inputMode="numeric" placeholder="Code from the app" value={off.code} onChange={(e) => setOff({ ...off, code: e.target.value })} className={inputCls} />
+              <Button size="sm" variant="destructive" className="h-10" disabled={!!busy || !off.password || off.code.length < 6}
+                onClick={() => act("off", async () => { await totpDisable(off.password, off.code); setOff(null); load(); toast.success("Authenticator app turned off"); })}>Turn off</Button>
+              <Button size="sm" variant="ghost" className="h-10" onClick={() => setOff(null)}>Cancel</Button>
+            </div>
+          )}
+        </div>
+      </div>
     </Card>
   );
 }

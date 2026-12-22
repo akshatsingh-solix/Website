@@ -53,20 +53,27 @@ export const AdminAuthProvider = ({ children }) => {
     return () => window.removeEventListener("solix:admin-logout", onLogout);
   }, [setUser]);
 
-  const login = useCallback(async (email, password) => {
-    const data = await adminLogin(email, password);
+  // A session from any sign-in route (password, code step, passkey).
+  const start = useCallback((data) => {
     localStorage.setItem(TOKEN_KEY, data.access_token);
     setUser(data.user);
     markBrowserOnce();
     return data.user;
   }, [setUser]);
 
+  // Answers the user, or { mfa_required, mfa_token } when an authenticator code is needed next.
+  const login = useCallback(async (email, password) => {
+    const data = await adminLogin(email, password);
+    if (data.mfa_required) return data;
+    return start(data);
+  }, [start]);
+
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(false);
   }, [setUser]);
 
-  return <AdminContext.Provider value={{ user, login, logout }}>{children}</AdminContext.Provider>;
+  return <AdminContext.Provider value={{ user, login, start, logout }}>{children}</AdminContext.Provider>;
 };
 
 export const useAdmin = () => useContext(AdminContext);

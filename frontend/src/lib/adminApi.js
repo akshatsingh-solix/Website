@@ -85,6 +85,21 @@ export const formatApiError = (err) => {
 
 export const adminLogin = (email, password) => adminApi.post("/auth/login", { email, password }, { secret: true }).then((r) => r.data);
 export const adminMe = () => adminApi.get("/auth/me", { fresh: true }).then((r) => r.data);
+// Sign-in beyond the password (sign_in.py): reset links, the authenticator app, passkeys.
+export const adminLoginSecondStep = (mfa_token, code) => adminApi.post("/auth/login/2fa", { mfa_token, code }, { secret: true }).then((r) => r.data);
+export const requestPasswordReset = (email) => adminApi.post("/auth/forgot-password", { email }).then((r) => r.data);
+export const resetPassword = (token, password) => adminApi.post("/auth/reset-password", { token, password }, { secret: true }).then((r) => r.data);
+export const passkeyLoginOptions = () => adminApi.post("/auth/passkeys/login/options").then((r) => r.data);
+export const passkeyLoginVerify = (challenge_id, credential) => adminApi.post("/auth/passkeys/login/verify", { challenge_id, credential }, { secret: true }).then((r) => r.data);
+export const passkeyRegisterOptions = () => adminApi.post("/auth/passkeys/register/options").then((r) => r.data);
+export const passkeyRegisterVerify = (challenge_id, credential, name) => adminApi.post("/auth/passkeys/register/verify", { challenge_id, credential, name }).then((r) => r.data);
+export const fetchSignInMethods = () => adminApi.get("/auth/passkeys", { fresh: true }).then((r) => r.data);
+export const deletePasskey = (id) => adminApi.delete(`/auth/passkeys/${id}`);
+export const totpSetup = () => adminApi.post("/auth/2fa/totp/setup").then((r) => r.data);
+export const totpEnable = (code) => adminApi.post("/auth/2fa/totp/enable", { code }).then((r) => r.data);
+export const totpDisable = (password, code) => adminApi.post("/auth/2fa/totp/disable", { password, code }, { secret: true }).then((r) => r.data);
+export const newRecoveryCodes = (code) => adminApi.post("/auth/2fa/recovery-codes", { code }).then((r) => r.data);
+export const resetUserTwoStep = (userId) => adminApi.post(`/auth/2fa/reset/${userId}`).then((r) => r.data);
 export const fetchStats = (opts = {}) => adminApi.get("/admin/stats", opts).then((r) => r.data);
 export const fetchLeads = (params, opts = {}) => adminApi.get("/admin/submissions", { params, ...opts }).then((r) => r.data);
 export const deleteLead = (id) => adminApi.delete(`/admin/submissions/${id}`);
