@@ -5,10 +5,11 @@
 // where work happens, and `badge` names a count from GET /admin/pipeline/badges (work waiting on a person).
 //
 // `feature` is the access area (Settings > Access) that decides whether an item shows; Settings always shows,
-// since everyone changes their own password there. `adminOnly` items show only to admins and the owner.
+// since everyone changes their own password there. `adminOnly` items show only to admins and the owner, and
+// `ownerOnly` items only to the owner.
 import {
   Activity, BarChart3, BriefcaseBusiness, Bot, Building2, CalendarDays, Columns3, Contact, Crosshair, DatabaseZap, FileText, Globe2, Inbox, LayoutDashboard, ListChecks,
-  GitCompareArrows, MessagesSquare, MonitorCog, Radar, Route, Send, Settings, SlidersHorizontal, Sparkles, Users,
+  GitCompareArrows, MessagesSquare, ShieldCheck, MonitorCog, Radar, Route, Send, Settings, SlidersHorizontal, Sparkles, Users,
 } from "lucide-react";
 import { canAccess } from "@/components/admin/kit";
 
@@ -112,6 +113,7 @@ export const NAV = [
     items: [
       { to: "/admin/tools", label: "AI tools", icon: Bot, testId: "ai" },
       { to: "/admin/settings", label: "Settings", icon: Settings, testId: "settings" },
+      { to: "/admin/owner", label: "Owner console", icon: ShieldCheck, ownerOnly: true, hint: "Data, storage, connections and admin rights", testId: "owner" },
     ],
   },
 ];
@@ -122,7 +124,7 @@ export const ALL_LINKS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g
 
 /** The nav as this user may see it: items they can't access are dropped, and so are emptied groups. */
 export const visibleNav = (user) =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user))) })).filter((g) => g.items.length);
+  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user)) && (!l.ownerOnly || !!user?.owner)) })).filter((g) => g.items.length);
 export const visibleLinks = (user) => visibleNav(user).flatMap((g) => g.items);
 
 export const isActive = (pathname, l) => (l.end ? pathname === l.to || pathname === `${l.to}/` : pathname === l.to || pathname.startsWith(`${l.to}/`));

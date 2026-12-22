@@ -69,7 +69,7 @@ const LeadWorkflow = ({ lead, team, onSaved }) => {
             <option value="">Unassigned</option>
             {team.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
           </select>
-          {team.length === 0 && <p className="mt-1.5 text-[11px] text-muted-foreground">Add salespeople in <Link to="/admin/settings" className="text-primary-ink hover:underline">Alerts & settings</Link>.</p>}
+          {team.length === 0 && <p className="mt-1.5 text-[11px] text-muted-foreground">Add salespeople in <Link to="/admin/settings?tab=team" className="text-primary-ink hover:underline">Settings, Team</Link>.</p>}
         </div>
       </div>
       <p className="eyebrow mb-2 mt-5">Private notes</p>
@@ -180,7 +180,7 @@ export default function AdminSubmissions() {
       {alertEmail === TEST_INBOX && (
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between" data-testid="alert-inbox-banner">
           <span className="flex items-center gap-3"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" /> Lead alerts are still going to the test inbox <code className="font-mono text-xs">{TEST_INBOX}</code>. Set your real sales email so the team gets notified.</span>
-          <Button asChild size="sm" variant="secondary" data-testid="alert-inbox-banner-link"><Link to="/admin/settings">Set sales inbox</Link></Button>
+          <Button asChild size="sm" variant="secondary" data-testid="alert-inbox-banner-link"><Link to="/admin/settings?tab=workspace">Set sales inbox</Link></Button>
         </div>
       )}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
