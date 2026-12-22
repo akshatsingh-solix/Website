@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  TOKEN_KEY, changePassword, createUser, deletePasskey, fetchScoring, fetchSignInMethods, fetchUsers, formatApiError, newRecoveryCodes,
+  TOKEN_KEY, changePassword, createResetLink, createUser, deletePasskey, dismissRecoveryRequest, fetchRecoveryRequests, fetchScoring, fetchSignInMethods, fetchUsers, formatApiError, newRecoveryCodes,
   passkeyRegisterOptions, passkeyRegisterVerify, resetUserTwoStep, saveScoring, totpDisable, totpEnable, totpSetup, updateUser,
 } from "@/lib/adminApi";
 import { createPasskey, passkeyCancelled, passkeysSupported } from "@/lib/passkey";
@@ -106,9 +106,20 @@ export function UsersCard() {
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState({ name: "", email: "", role: "viewer" });
   const [busy, setBusy] = useState(false);
-  const [secret, setSecret] = useState(null);
+  const [secret, setSecret] = useState(null);   // { email, password } or { email, link }: shown once
+  const [requests, setRequests] = useState([]);
 
-  const load = () => fetchUsers().then(setUsers).catch((e) => toast.error(formatApiError(e)));
+  const load = () => {
+    fetchUsers().then(setUsers).catch((e) => toast.error(formatApiError(e)));
+    fetchRecoveryRequests().then(setRequests).catch(() => setRequests([]));
+  };
+  // Same rule as the server (sign_in.reset_refusal): never yourself, never the owner, another admin only by the owner.
+  const canReset = (u) => u.id !== me?.id && !u.owner && !u.disabled && (u.role !== "admin" || me?.owner);
+  const link = async (u) => {
+    try { const r = await createResetLink(u.id); setSecret({ email: r.email, link: r.link, minutes: r.minutes }); load(); } catch (err) { toast.error(formatApiError(err)); }
+  };
+  const tempPassword = (u) => window.confirm(`Give ${u.email} a new temporary password? Their current password stops working. They'll choose their own when they sign in.`)
+    && patch(u, { reset_password: true }, "Temporary password created");
   useEffect(() => { load(); }, []);
 
   const add = async (e) => {
@@ -139,12 +150,32 @@ export function UsersCard() {
 
   return (
     <Card icon={UsersRound} title="Team logins" sub="Who can open this admin, and what they can do" testId="users-card">
+      {requests.length > 0 && (
+        <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm" data-testid="recovery-requests">
+          <p className="font-medium">Asked to get back in</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">First check it's really them: a call or a video, not just a chat message. Then give them a temporary password or a reset link yourself.</p>
+          <ul className="mt-2 space-y-1.5">
+            {requests.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{q.name} <span className="text-xs text-muted-foreground">{q.email} · {new Date(q.requested_at).toLocaleString()}{q.requests > 1 ? ` · asked ${q.requests} times` : ""}</span></span>
+                <span className="flex gap-1">
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => tempPassword(users.find((u) => u.id === q.user_id) || { id: q.user_id, email: q.email })}>Temporary password</Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => link({ id: q.user_id })}>Reset link</Button>
+                  <Button size="sm" variant="ghost" className="h-8 text-xs" title="Not them, or already sorted" onClick={() => dismissRecoveryRequest(q.id).then(load)}>Dismiss</Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {secret && (
         <div className="mb-4 rounded-xl border border-teal/30 bg-teal/10 p-4 text-sm" data-testid="temp-password">
-          <p>Temporary password for <strong>{secret.email}</strong>. Share it privately; they should change it under “Your password”. It won't be shown again.</p>
+          {secret.password
+            ? <p>Temporary password for <strong>{secret.email}</strong>. Give it to them yourself, privately (not in a group chat). It works once, for 72 hours: when they sign in, they choose their own. It won't be shown again.</p>
+            : <p>Reset link for <strong>{secret.email}</strong>. Give it to them yourself, privately. It works once, for {secret.minutes} minutes. It won't be shown again.</p>}
           <div className="mt-2 flex items-center gap-2">
-            <code className="rounded bg-background px-2 py-1 font-mono text-foreground">{secret.password}</code>
-            <Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(secret.password).then(() => toast.success("Copied"))}><Copy /> Copy</Button>
+            <code className="max-w-full truncate rounded bg-background px-2 py-1 font-mono text-foreground">{secret.password || secret.link}</code>
+            <Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(secret.password || secret.link).then(() => toast.success("Copied"))}><Copy /> Copy</Button>
             <Button size="sm" variant="ghost" onClick={() => setSecret(null)}>Done</Button>
           </div>
         </div>
@@ -153,7 +184,10 @@ export function UsersCard() {
         {users.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm" data-testid="user-row">
             <div className="min-w-0">
-              <p className={cn("truncate", u.disabled && "text-muted-foreground line-through")}>{u.name} <span className="text-xs text-muted-foreground">{u.email}</span></p>
+              <p className={cn("truncate", u.disabled && "text-muted-foreground line-through")}>{u.name} <span className="text-xs text-muted-foreground">{u.email}</span>
+                {u.owner && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] uppercase tracking-wider">Owner</span>}
+                {u.must_change_password && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300" title="They haven't chosen their own password yet">Not signed in yet</span>}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <select value={u.role} onChange={(e) => patch(u, { role: e.target.value }, "Role updated")} disabled={u.id === me?.id} className={cn(selectCls, "h-8 text-xs")} aria-label={`Role for ${u.email}`}>
@@ -161,8 +195,9 @@ export function UsersCard() {
               </select>
               {u.id !== me?.id && (
                 <>
-                  <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => patch(u, { reset_password: true }, "Password reset")}>Reset password</Button>
-                  {u.totp_enabled && (
+                  {canReset(u) && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => tempPassword(u)}>Temporary password</Button>}
+                  {canReset(u) && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => link(u)}>Reset link</Button>}
+                  {canReset(u) && u.totp_enabled && (
                     <Button size="sm" variant="ghost" className="h-8 text-xs" title="For someone who lost their phone: switches their authenticator app off and signs them out"
                       onClick={async () => {
                         if (!window.confirm(`Switch off ${u.email}'s authenticator app? They'll sign in with their password only until they set it up again.`)) return;
@@ -307,7 +342,7 @@ export function SecurityCard() {
             </div>
           )}
           {off && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
+            <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]" data-testid="totp-off">
               <Input type="password" autoComplete="current-password" placeholder="Your password" value={off.password} onChange={(e) => setOff({ ...off, password: e.target.value })} className={inputCls} />
               <Input inputMode="numeric" placeholder="Code from the app" value={off.code} onChange={(e) => setOff({ ...off, code: e.target.value })} className={inputCls} />
               <Button size="sm" variant="destructive" className="h-10" disabled={!!busy || !off.password || off.code.length < 6}
@@ -316,7 +351,26 @@ export function SecurityCard() {
             </div>
           )}
         </div>
+
+        {m.events?.length > 0 && (
+          <div>
+            <p className="text-sm font-medium">Recent sign-in changes</p>
+            <p className="mt-1 text-xs text-muted-foreground">If you don't recognise one, tell your MarkHub admin straight away.</p>
+            <ul className="mt-2 space-y-1 text-xs" data-testid="security-events">
+              {m.events.map((e, i) => (
+                <li key={i} className="flex justify-between gap-3"><span>{EVENT_TEXT[e.event] || e.event}{e.by ? ` · by ${e.by}` : ""}</span><span className="shrink-0 font-mono text-muted-foreground">{new Date(e.at).toLocaleString()}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </Card>
   );
 }
+
+const EVENT_TEXT = {
+  password_changed: "Password changed", password_reset: "Password reset with a link", password_set_from_temporary: "Own password chosen",
+  temporary_password_set: "Temporary password created", reset_link_created: "Reset link created", reset_email_sent: "Reset email sent",
+  recovery_requested: "Asked to get back in", recovery_dismissed: "Request to get back in dismissed", two_step_on: "Authenticator app turned on",
+  two_step_off: "Authenticator app turned off", two_step_reset: "Authenticator app reset", passkey_added: "Passkey added", passkey_removed: "Passkey removed",
+};

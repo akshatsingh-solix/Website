@@ -39,3 +39,17 @@ export async function getPasskey(options) {
 
 // A cancelled or timed-out prompt is not an error worth showing.
 export const passkeyCancelled = (e) => e && (e.name === "NotAllowedError" || e.name === "AbortError");
+
+// The security check before choosing a password (sign_in.py captcha): find the number whose SHA-256 with the
+// server's salt matches. About a second of work, done in this browser; nothing goes to an outside service.
+export async function solveCaptcha(ch) {
+  const enc = new TextEncoder();
+  const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+  for (let start = 0; start <= ch.max; start += 2000) {
+    const batch = [];
+    for (let n = start; n < Math.min(start + 2000, ch.max + 1); n++) batch.push(crypto.subtle.digest("SHA-256", enc.encode(ch.salt + n)).then((d) => [n, hex(d)]));
+    const hit = (await Promise.all(batch)).find(([, h]) => h === ch.challenge);
+    if (hit) return { salt: ch.salt, challenge: ch.challenge, expires: ch.expires, signature: ch.signature, number: hit[0] };
+  }
+  throw new Error("The security check couldn't be solved. Reload the page and try again.");
+}

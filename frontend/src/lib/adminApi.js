@@ -100,6 +100,11 @@ export const totpEnable = (code) => adminApi.post("/auth/2fa/totp/enable", { cod
 export const totpDisable = (password, code) => adminApi.post("/auth/2fa/totp/disable", { password, code }, { secret: true }).then((r) => r.data);
 export const newRecoveryCodes = (code) => adminApi.post("/auth/2fa/recovery-codes", { code }).then((r) => r.data);
 export const resetUserTwoStep = (userId) => adminApi.post(`/auth/2fa/reset/${userId}`).then((r) => r.data);
+export const fetchCaptcha = () => adminApi.get("/auth/captcha", { fresh: true }).then((r) => r.data);
+export const loginNewPassword = (body) => adminApi.post("/auth/login/new-password", body, { secret: true }).then((r) => r.data);
+export const fetchRecoveryRequests = () => adminApi.get("/admin/users/recovery", { fresh: true }).then((r) => r.data);
+export const createResetLink = (userId) => adminApi.post(`/admin/users/${userId}/reset-link`).then((r) => r.data);
+export const dismissRecoveryRequest = (id) => adminApi.delete(`/admin/users/recovery/${id}`);
 export const fetchStats = (opts = {}) => adminApi.get("/admin/stats", opts).then((r) => r.data);
 export const fetchLeads = (params, opts = {}) => adminApi.get("/admin/submissions", { params, ...opts }).then((r) => r.data);
 export const deleteLead = (id) => adminApi.delete(`/admin/submissions/${id}`);

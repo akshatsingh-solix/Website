@@ -64,7 +64,7 @@ export const AdminAuthProvider = ({ children }) => {
   // Answers the user, or { mfa_required, mfa_token } when an authenticator code is needed next.
   const login = useCallback(async (email, password) => {
     const data = await adminLogin(email, password);
-    if (data.mfa_required) return data;
+    if (data.mfa_required || data.password_change_required) return data;
     return start(data);
   }, [start]);
 
