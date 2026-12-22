@@ -113,7 +113,7 @@ export const NAV = [
     items: [
       { to: "/admin/tools", label: "AI tools", icon: Bot, testId: "ai" },
       { to: "/admin/settings", label: "Settings", icon: Settings, testId: "settings" },
-      { to: "/admin/owner", label: "Owner console", icon: ShieldCheck, ownerOnly: true, hint: "Data, storage, connections and admin rights", testId: "owner" },
+      { to: "/admin/owner", label: "Owner console", icon: ShieldCheck, ownerOnly: true, badge: "owner_alerts", hint: "Data, storage, connections, admin rights and the activity log", testId: "owner" },
     ],
   },
 ];

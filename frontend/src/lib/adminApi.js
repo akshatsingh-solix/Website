@@ -607,6 +607,10 @@ export const saveCore = (body) => adminApi.put("/admin/core", body).then((r) => 
 export const setCoreOwner = (userId, owner) => adminApi.put(`/admin/core/owners/${userId}`, { owner }).then((r) => r.data);
 
 // Database storage (owner only): usage against the plan, automatic clean-up, deleting CRM data.
+// The owner's activity log and export alerts (activity.py). Owner only: anyone else gets 404.
+export const fetchActivity = (params) => adminApi.get("/admin/activity", { params, fresh: true }).then((r) => r.data);
+export const fetchActivityAlerts = () => adminApi.get("/admin/activity/alerts", { fresh: true }).then((r) => r.data);
+export const markActivityAlertsSeen = () => adminApi.post("/admin/activity/alerts/seen").then((r) => r.data);
 export const fetchStorage = () => adminApi.get("/admin/storage", { fresh: true }).then((r) => r.data);
 export const saveStorage = (body) => adminApi.put("/admin/storage", body).then((r) => r.data);
 export const cleanStorage = () => adminApi.post("/admin/storage/cleanup", null, { timeout: 300000 }).then((r) => r.data);
