@@ -31,7 +31,7 @@ export const Spinner = () => <div className="grid h-40 place-items-center"><Load
 export const NoData = ({ canImport }) => (
   <Panel title="No CRM data yet" sub="Load the Digiprise exports to see deals, revenue and movement here.">
     {canImport
-      ? <Button asChild><Link to="/admin/settings#crm-data">Import Digiprise data</Link></Button>
+      ? <Button asChild><Link to="/admin/crm/data?queue=imports">Import Digiprise data</Link></Button>
       : <p className="text-sm text-muted-foreground">Ask the MarkHub owner to import the Digiprise data.</p>}
   </Panel>
 );

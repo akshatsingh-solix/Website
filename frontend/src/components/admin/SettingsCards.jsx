@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Fingerprint, Gauge, KeyRound, Loader2, ShieldCheck, Smartphone, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { Check, CircleUser, Copy, Fingerprint, Gauge, KeyRound, Loader2, ShieldCheck, Smartphone, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -220,6 +220,19 @@ export function UsersCard() {
         <Button type="submit" size="sm" className="h-10" disabled={busy} data-testid="user-add">{busy ? <Loader2 className="animate-spin" /> : <UserPlus />} Add</Button>
       </form>
       <p className="mt-3 text-[11px] text-muted-foreground">Admin: everything · Sales: work leads · Content editor: publish content · Leadership: read-only dashboard, leads and exports.</p>
+    </Card>
+  );
+}
+
+/** Who you're signed in as. Read only: an admin changes names and roles in Team. */
+export function ProfileCard() {
+  const { user } = useAdmin();
+  const rows = [["Name", user?.name || "Not set"], ["Email", user?.email], ["Role", user?.owner ? "Owner" : ROLE_LABELS[user?.role] || user?.role]];
+  return (
+    <Card icon={CircleUser} title="Your profile" sub="To change your name or role, ask a MarkHub admin" testId="profile-card">
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">{rows.map(([k, v]) => (
+        <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 break-words font-medium">{v}</dd></div>
+      ))}</dl>
     </Card>
   );
 }

@@ -20,6 +20,7 @@ const pages = {
   Content: () => import("@/pages/admin/AdminContent"),
   ContentEditor: () => import("@/pages/admin/AdminContentEditor"),
   Settings: () => import("@/pages/admin/AdminSettings"),
+  Owner: () => import("@/pages/admin/AdminOwner"),
   Events: () => import("@/pages/admin/AdminEvents"),
   Migrate: () => import("@/pages/admin/AdminMigrate"),
   Website: () => import("@/pages/admin/AdminWebsite"),
@@ -55,6 +56,7 @@ const AdminSubmissions = lazy(pages.Submissions);
 const AdminContent = lazy(pages.Content);
 const AdminContentEditor = lazy(pages.ContentEditor);
 const AdminSettings = lazy(pages.Settings);
+const AdminOwner = lazy(pages.Owner);
 const AdminEvents = lazy(pages.Events);
 const AdminMigrate = lazy(pages.Migrate);
 const AdminWebsite = lazy(pages.Website);
@@ -132,6 +134,7 @@ export default function AdminApp() {
             <Route path="conversations" element={<AdminConversations />} />
             <Route path="tools" element={<AdminTools />} />
             <Route path="settings" element={<AdminSettings />} />
+            <Route path="owner" element={<AdminOwner />} />
             <Route path="*" element={<AdminNotFound />} />
           </Route>
         </Routes>
