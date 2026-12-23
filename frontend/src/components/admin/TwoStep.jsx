@@ -55,9 +55,9 @@ export function ConfirmItsYou() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) finish(null); }}>
-      <DialogContent className="max-w-sm" data-testid="confirm-its-you">
+      <DialogContent className="max-w-sm" onInteractOutside={(e) => e.preventDefault()} data-testid="confirm-its-you">
         <DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-teal" /> Confirm it's you</DialogTitle>
-        <DialogDescription>This changes or deletes something that can't easily be put back. It stays confirmed for 5 minutes.</DialogDescription>
+        <DialogDescription>This is a sensitive action, such as making a key or deleting data. It stays confirmed for 5 minutes.</DialogDescription>
         <div className="mt-2 space-y-4">
           {st.passkeys > 0 && passkeysSupported() && (
             <Button type="button" className="w-full" onClick={withPasskey} disabled={busy} data-testid="confirm-passkey">

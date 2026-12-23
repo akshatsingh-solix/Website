@@ -45,6 +45,8 @@ adminApi.interceptors.response.use((r) => r, async (err) => {
       err.config.headers[CONFIRM_HEADER] = got.confirm_token;
       return adminApi(err.config);
     }
+    // Closed without confirming: say so, rather than repeat the server's "Confirm it's you" as if the button were broken.
+    err.response.data.detail.message = "Not confirmed, so nothing was changed. Press the button again, then use your passkey or code in the box that opens.";
   }
   return Promise.reject(err);
 });
