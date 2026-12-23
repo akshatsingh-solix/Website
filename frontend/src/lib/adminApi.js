@@ -23,6 +23,33 @@ adminApi.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+// "Confirm it's you" (the server's two_step.py): a risky button answers 403 confirm_required. A dialog mounted by
+// the layout (ConfirmItsYou) asks for a passkey or code and hands back a token, kept for its few minutes, and the
+// request runs again with it. Two-step being compulsory and not set up answers 403 two_step_setup.
+const CONFIRM_HEADER = "X-MarkHub-Confirm";
+let confirmAsk = null;
+let confirmSaved = { token: "", until: 0 };
+export const setConfirmAsk = (fn) => { confirmAsk = fn; };
+adminApi.interceptors.request.use((config) => {
+  if (confirmSaved.token && Date.now() < confirmSaved.until) config.headers[CONFIRM_HEADER] = confirmSaved.token;
+  return config;
+});
+adminApi.interceptors.response.use((r) => r, async (err) => {
+  const code = err.response?.status === 403 && err.response?.data?.detail?.code;
+  if (code === "two_step_setup") window.dispatchEvent(new CustomEvent("solix:two-step-setup"));
+  if (code === "confirm_required" && confirmAsk && !err.config?._confirmed) {
+    const got = await confirmAsk();
+    if (got?.confirm_token) {
+      confirmSaved = { token: got.confirm_token, until: Date.now() + (got.minutes || 5) * 60000 - 15000 };
+      err.config._confirmed = true;
+      err.config.headers[CONFIRM_HEADER] = got.confirm_token;
+      return adminApi(err.config);
+    }
+  }
+  return Promise.reject(err);
+});
+window.addEventListener("solix:admin-logout", () => { confirmSaved = { token: "", until: 0 }; });
+
 // Admin writes retry through a restart too: every write carries an Idempotency-Key, so a retry never repeats it.
 makeResilient(adminApi, { retryWrites: true });
 
@@ -93,6 +120,10 @@ export const passkeyLoginOptions = () => adminApi.post("/auth/passkeys/login/opt
 export const passkeyLoginVerify = (challenge_id, credential) => adminApi.post("/auth/passkeys/login/verify", { challenge_id, credential }, { secret: true }).then((r) => r.data);
 export const passkeyRegisterOptions = () => adminApi.post("/auth/passkeys/register/options").then((r) => r.data);
 export const passkeyRegisterVerify = (challenge_id, credential, name) => adminApi.post("/auth/passkeys/register/verify", { challenge_id, credential, name }).then((r) => r.data);
+export const confirmPasskeyOptions = () => adminApi.post("/auth/confirm/passkey/options").then((r) => r.data);
+export const confirmItsYou = (body) => adminApi.post("/auth/confirm", body, { secret: true }).then((r) => r.data);
+export const fetchTwoStepPolicy = () => adminApi.get("/admin/core/two-step", { fresh: true }).then((r) => r.data);
+export const saveTwoStepPolicy = (group, on) => adminApi.put("/admin/core/two-step", { group, on }).then((r) => r.data);
 export const fetchSignInMethods = () => adminApi.get("/auth/passkeys", { fresh: true }).then((r) => r.data);
 export const deletePasskey = (id) => adminApi.delete(`/auth/passkeys/${id}`);
 export const totpSetup = () => adminApi.post("/auth/2fa/totp/setup").then((r) => r.data);

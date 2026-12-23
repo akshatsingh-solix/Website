@@ -11,6 +11,7 @@ import { CoreControlsCard, CrmDataCard } from "@/components/admin/CrmSettings";
 import { DigipriseCard } from "@/components/admin/crm/DigipriseConnection";
 import { StorageCard } from "@/components/admin/StorageCard";
 import { ActivityLog } from "@/components/admin/ActivityLog";
+import { TwoStepOwnerCard } from "@/components/admin/TwoStep";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -92,7 +93,7 @@ export default function AdminOwner() {
             </Panel>
           </div>
         )}
-        {tab === "admins" && <CoreControlsCard />}
+        {tab === "admins" && <div className="space-y-6"><TwoStepOwnerCard /><CoreControlsCard /></div>}
         {tab === "activity" && <ActivityLog />}
       </div>
     </div>
