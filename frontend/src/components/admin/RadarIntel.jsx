@@ -10,6 +10,7 @@ import {
 } from "@/lib/adminApi";
 import { Panel, fmtDate } from "@/components/admin/kit";
 import { OpenerIdeas } from "@/components/admin/ProspectKit";
+import { Ring } from "@/components/admin/motion";
 import { cn } from "@/lib/utils";
 
 const pct = (x, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
@@ -50,8 +51,9 @@ export function QualityCard({ accountId, quality, canConfirm, onChanged }) {
   return (
     <section className="rounded-2xl border border-line/10 bg-card p-4" data-testid="account-quality">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="h-4 w-4 text-teal" /> Data quality {quality.score}%</p>
+        <Ring value={quality.score} size={52} stroke={5} label="Data quality" numClassName="text-sm" />
+        <div className="min-w-[200px] flex-1">
+          <p className="flex items-center gap-2 text-sm font-medium"><ShieldCheck className="h-4 w-4 text-teal" /> Company facts</p>
           <p className="text-xs text-muted-foreground">{quality.verified} of {quality.core} core facts verified. Verified means a person confirmed it, or independent sources agree to {quality.target}% confidence.</p>
         </div>
         {canConfirm && open.length > 0 && (
@@ -62,7 +64,8 @@ export function QualityCard({ accountId, quality, canConfirm, onChanged }) {
       </div>
       <ul className="mt-3 divide-y divide-line/5">
         {Object.values(quality.fields).map((f) => (
-          <li key={f.field} className="grid grid-cols-[110px_1fr_auto] items-start gap-3 py-2 text-sm">
+          <li key={f.field} className="grid grid-cols-[34px_84px_1fr_auto] items-center gap-3 py-2 text-sm">
+            <Ring value={f.value == null ? undefined : f.status === "verified" ? 100 : Math.round((f.p || 0) * 100)} size={30} stroke={3} numClassName="text-[10px]" label={`How sure: ${f.field}`} color={f.status === "verified" || f.p >= 0.8 ? "#199e70" : f.p >= 0.5 ? "#c98a1b" : "#d95926"} />
             <span className="text-xs text-muted-foreground">{({ industry: "Industry", revenue: "Revenue", country: "HQ country", domain: "Website", employees: "Employees" })[f.field]}</span>
             <span className="min-w-0">
               <span className="block truncate">{fmtValue(f.field, f.value)}</span>

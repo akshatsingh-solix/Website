@@ -925,3 +925,57 @@
 :where(html.admin-ui main) :where(p, li, dd, label, h1, h2, h3, h4, code, a) { overflow-wrap: break-word; }
 :where(html.admin-ui main) :where(pre) { max-width: 100%; overflow-x: auto; }
 :where(html.admin-ui main) :where(input, select, textarea) { max-width: 100%; }
+
+/* ---------------------------------------------------------------------------
+ * MarkHub motion: titles underline themselves, rows arrive in turn, notices are
+ * dark pills with Undo, and the page behind a dialog softens. Admin only.
+ * ------------------------------------------------------------------------- */
+html.admin-ui main h1.font-display:not(.flex)::after {
+  content: ""; display: block; width: 56px; height: 3px; margin-top: 10px; border-radius: 9999px;
+  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.15)); transform-origin: left;
+  animation: admin-underline 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+@keyframes admin-underline { from { transform: scaleX(0); } }
+
+html.admin-ui main tbody tr:nth-child(-n + 12) { animation: admin-row 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+html.admin-ui main tbody tr:nth-child(2) { animation-delay: 0.03s; }
+html.admin-ui main tbody tr:nth-child(3) { animation-delay: 0.06s; }
+html.admin-ui main tbody tr:nth-child(4) { animation-delay: 0.09s; }
+html.admin-ui main tbody tr:nth-child(5) { animation-delay: 0.12s; }
+html.admin-ui main tbody tr:nth-child(6) { animation-delay: 0.15s; }
+html.admin-ui main tbody tr:nth-child(n + 7):nth-child(-n + 12) { animation-delay: 0.19s; }
+@keyframes admin-row { from { opacity: 0; transform: translateY(8px); } }
+
+/* The one number that matters most in a row of cards. */
+html.admin-ui .admin-hero.admin-glass { background: linear-gradient(135deg, #1b4f97, #2a6cc4); border-color: rgb(255 255 255 / 0.14); color: #fff; }
+html.admin-ui .admin-hero :is(p, .text-muted-foreground, .text-foreground, svg, span) { color: #fff; }
+html.admin-ui .admin-hero p.text-muted-foreground { color: rgb(255 255 255 / 0.86); }
+html.admin-ui .admin-hero .admin-tile-glow { opacity: 0; }
+
+html.admin-ui .admin-tip { background: #0f1726; color: #fff; box-shadow: 0 16px 40px -14px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.1); }
+
+/* A finished task is struck through from left to right. */
+.admin-strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px; transition: background-size 0.4s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease; }
+.admin-strike.is-done { background-size: 100% 1px; }
+
+/* Deals: the copy under the pointer tilts, and the card glows where it lands. */
+.admin-drag-copy { transform: rotate(-3deg) scale(1.02); background: hsl(var(--card)) !important; border-color: rgb(20 184 166 / 0.6) !important; box-shadow: 0 18px 24px -12px rgb(0 0 0 / 0.45); }
+.admin-landed { animation: admin-land 1.3s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes admin-land { 0% { box-shadow: 0 0 0 0 rgb(20 184 166 / 0.7); transform: scale(1.03); } 40% { box-shadow: 0 0 0 5px rgb(20 184 166 / 0.28); transform: scale(1); } 100% { box-shadow: 0 0 0 12px rgb(20 184 166 / 0); } }
+
+/* Notices: a dark pill in both themes. Errors and warnings keep their own colour. */
+html.admin-ui [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="default"], [data-type="info"]) {
+  background: #0f1726; color: #fff; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 16px; box-shadow: 0 18px 44px -16px rgb(0 0 0 / 0.55);
+}
+html.admin-ui [data-sonner-toast][data-type="success"] [data-icon] { color: #34d399; }
+html.admin-ui [data-sonner-toast]:is([data-type="success"], [data-type="default"], [data-type="info"]) :is([data-title], [data-description]) { color: #fff; }
+html.admin-ui [data-sonner-toast]:is([data-type="success"], [data-type="default"], [data-type="info"]) [data-description] { opacity: 0.75; }
+html.admin-ui [data-sonner-toast] [data-button] { background: #fff; color: #0f1726; border-radius: 9999px; padding: 0 12px; font-weight: 600; }
+
+/* The page behind a dialog or side panel goes soft instead of black. */
+html.admin-ui .fixed.inset-0[data-state][class*="bg-black"] { background: rgb(8 13 24 / 0.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+
+@media (prefers-reduced-motion: reduce) {
+  html.admin-ui main h1.font-display:not(.flex)::after, html.admin-ui main tbody tr:nth-child(n), .admin-landed { animation: none; }
+  .admin-strike { transition: none; }
+}

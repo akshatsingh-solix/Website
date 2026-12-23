@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { crmExport, fetchCrmAnalytics, fetchCrmDeals, fetchCrmForecast, fetchCrmQuotas, fetchTeam, formatApiError, patchCrmDeal, putCrmForecastCall } from "@/lib/adminApi";
 import { Panel, SERIES, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
-import { Segmented } from "@/components/admin/motion";
+import { CountUp, GrowBar, Rise, Segmented } from "@/components/admin/motion";
 import { useChartInk } from "@/components/admin/theme";
 import { Avatar, AvatarStack, EmptyState, KpiCard, PaceBar, undoToast } from "@/components/admin/ui";
 import { DealFlags, downloadBlob, money, num, pct } from "@/components/admin/crmKit";
@@ -77,7 +77,23 @@ const whenOk = (d, when, range) => {
 
 // --- Board ------------------------------------------------------------------------------------------------------------
 
-const Card = ({ d, focused, onOpen, onFocus, onDragStart, onDragEnd }) => {
+/** The card that follows the pointer: a tilted, lifted copy (the browser draws the drag picture from it once). */
+const tiltedCopy = (e) => {
+  const el = e.currentTarget;
+  const box = el.getBoundingClientRect();
+  const wrap = document.createElement("div");
+  wrap.style.cssText = `position:fixed;top:-1000px;left:0;padding:24px;width:${box.width + 48}px;pointer-events:none`;
+  const copy = el.cloneNode(true);
+  copy.removeAttribute("data-testid");
+  copy.removeAttribute("data-deal");
+  copy.classList.add("admin-drag-copy");
+  wrap.appendChild(copy);
+  document.body.appendChild(wrap);
+  e.dataTransfer.setDragImage(wrap, e.clientX - box.left + 24, e.clientY - box.top + 24);
+  setTimeout(() => wrap.remove(), 0);
+};
+
+const Card = ({ d, focused, landed, held, onOpen, onFocus, onDragStart, onDragEnd }) => {
   const reduce = useReducedMotion();
   // Product chips with their values when the row carries them (line_values), else the product names.
   const lines = (d.line_values || []).length ? d.line_values.map((x) => `${x.product} ${money(x.value_usd)}`) : d.line_products || [];
@@ -85,7 +101,7 @@ const Card = ({ d, focused, onOpen, onFocus, onDragStart, onDragEnd }) => {
     <motion.div layout={!reduce ? "position" : false} initial={false} transition={{ type: "spring", stiffness: 500, damping: 40 }}>
     <div
       draggable
-      onDragStart={(e) => { e.dataTransfer.setData("text/plain", d.id); e.dataTransfer.effectAllowed = "move"; onDragStart(d); }}
+      onDragStart={(e) => { e.dataTransfer.setData("text/plain", d.id); e.dataTransfer.effectAllowed = "move"; tiltedCopy(e); onDragStart(d); }}
       onDragEnd={onDragEnd}
       onClick={() => onOpen(d)}
       onFocus={() => onFocus(d.id)}
@@ -96,7 +112,7 @@ const Card = ({ d, focused, onOpen, onFocus, onDragStart, onDragEnd }) => {
       data-deal={d.id}
       data-testid={`crm-card-${d.id}`}
       className={cn("group cursor-grab rounded-xl border bg-background/70 p-3 text-left shadow-sm outline-none transition-colors active:cursor-grabbing",
-        focused ? "border-teal/60 ring-2 ring-teal/30" : "border-line/10 hover:border-line/30")}
+        focused ? "border-teal/60 ring-2 ring-teal/30" : "border-line/10 hover:border-line/30", held && "border-dashed opacity-40", landed && "admin-landed")}
     >
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-sm font-medium leading-snug">{d.name}</p>
@@ -128,6 +144,7 @@ const Board = () => {
   const [dragging, setDragging] = useState(null);
   const [over, setOver] = useState(null);
   const [focus, setFocus] = useState(null);
+  const [landed, setLanded] = useState(null); // the deal that just changed stage glows for a moment
   const [more, setMore] = useState({});
   const boardRef = useRef(null);
   const stages = useMemo(() => stagesOf(pipelines, pipeline === "all" ? "commercial" : pipeline), [pipelines, pipeline]);
@@ -141,7 +158,8 @@ const Board = () => {
       .then((r) => { setDeals(r.deals); setCapped(r.capped); }).catch((e) => { toast.error(formatApiError(e)); setDeals([]); });
   }, [pipelineFilter, f.family, f.region, nonce]);
 
-  const apply = useCallback((id, patch) => setDeals((ds) => (ds || []).map((d) => (d.id === id ? { ...d, ...patch } : d))), []);
+  const apply = useCallback((id, patch) => { if (patch.stage) setLanded(id); setDeals((ds) => (ds || []).map((d) => (d.id === id ? { ...d, ...patch } : d))); }, []);
+  useEffect(() => { if (!landed) return undefined; const t = setTimeout(() => setLanded(null), 1400); return () => clearTimeout(t); }, [landed]);
   const onSaved = useCallback((row) => row && setDeals((ds) => (ds || []).map((d) => (d.id === row.id ? { ...d, ...row } : d))), []);
   const mover = useDealMover({ apply, onSaved, stages, approvalPct });
 
@@ -198,12 +216,13 @@ const Board = () => {
 
   if (!deals) return <Spinner />;
   const totalW = sum(shown, "weighted_amount");
+  const biggest = Math.max(1, ...cols.map((s) => sum(byStage[s.key] || [], "amount")));
   return (
     <div ref={boardRef}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FilterBar f={f} people={people} meta={meta} me={meta?.scope?.me} />
         <p className="text-xs text-muted-foreground">
-          {num(shown.length)} open deals · <span className="font-mono text-foreground">{money(sum(shown, "amount"))}</span> · weighted <span className="font-mono text-foreground">{money(totalW)}</span>
+          {num(shown.length)} open deals · <CountUp value={money(sum(shown, "amount"))} className="font-medium text-foreground" /> · weighted <CountUp value={money(totalW)} className="font-medium text-foreground" />
           <span className="ml-2 hidden items-center gap-1 lg:inline-flex" title="J/K move between cards, ←/→ between columns, Shift+←/→ moves the deal, Enter opens it"><Keyboard className="h-3.5 w-3.5" /> J K ← → Shift</span>
         </p>
       </div>
@@ -212,33 +231,34 @@ const Board = () => {
       {offBoard > 0 && <p className="mt-2 text-xs text-muted-foreground">{offBoard} deal{offBoard > 1 ? "s are" : " is"} at a stage this pipeline doesn't use (see the List view).</p>}
       {!shown.length ? <EmptyState title="No open deals here" body="Change the filters, or add a deal from the + New menu." compact /> : (
         <div className="mt-4 flex gap-3 overflow-x-auto pb-4 [scrollbar-width:thin]" data-testid="crm-board">
-          {cols.map((s) => {
+          {cols.map((s, ci) => {
             const ds = byStage[s.key] || [];
             const limit = more[s.key] ? ds.length : 40;
             return (
-              <section key={s.key} {...zone(s.key)} className={cn("flex w-[272px] shrink-0 flex-col rounded-2xl border p-2 transition-colors",
-                over === s.key ? "border-teal/50 bg-teal/[0.06]" : "border-line/[0.07] bg-line/[0.025]")} data-testid={`crm-col-${s.key}`}>
+              <Rise as="section" index={ci} key={s.key} {...zone(s.key)} className={cn("flex w-[272px] shrink-0 flex-col rounded-2xl border p-2 transition-[background-color,border-color,box-shadow] duration-200",
+                over === s.key ? "border-teal/60 bg-teal/[0.08] shadow-[0_0_0_4px_rgb(20_184_166/0.12)]" : "border-line/[0.07] bg-line/[0.025]")} data-testid={`crm-col-${s.key}`}>
                 <header className="px-1.5 pb-2 pt-1">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="truncate text-sm font-medium">{s.label}</h3>
                     <span className="rounded-full border border-line/15 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground" title="Share of the value counted as weighted at this stage">{pct(s.pct)}</span>
                   </div>
                   <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">{ds.length} · {money(sum(ds, "amount"))} · <span className="text-foreground/80">{money(sum(ds, "weighted_amount"))} w</span></p>
+                  <GrowBar className="mt-2 h-1" value={(100 * sum(ds, "amount")) / biggest} color={C.commit} delay={ci * 0.05} />
                 </header>
                 <div className="flex min-h-[80px] flex-col gap-2">
                   {ds.slice(0, limit).map((d) => (
-                    <Card key={d.id} d={d} focused={focus === d.id} onOpen={(x) => openDeal(x.id)} onFocus={setFocus} onDragStart={setDragging} onDragEnd={() => { setDragging(null); setOver(null); }} />
+                    <Card key={d.id} d={d} focused={focus === d.id} landed={landed === d.id} held={dragging?.id === d.id} onOpen={(x) => openDeal(x.id)} onFocus={setFocus} onDragStart={setDragging} onDragEnd={() => { setDragging(null); setOver(null); }} />
                   ))}
                   {ds.length > limit && <Button size="sm" variant="ghost" onClick={() => setMore({ ...more, [s.key]: true })}>Show {ds.length - limit} more</Button>}
                 </div>
-              </section>
+              </Rise>
             );
           })}
         </div>
       )}
       <AnimatePresence>
         {dragging && canEdit && (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} className="fixed bottom-6 right-6 z-50 flex gap-3" data-testid="crm-drop-zones">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit gap-3" data-testid="crm-drop-zones">
             {won && <div {...zone("__won")} onDrop={drop(won.key)} className={cn("flex h-20 w-40 items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-sm font-medium backdrop-blur",
               over === "__won" ? "border-emerald-400 bg-emerald-400/20 text-emerald-200" : "border-emerald-400/50 bg-background/80 text-emerald-300")}><Trophy className="h-4 w-4" /> Won</div>}
             {lost && <div {...zone("__lost")} onDrop={drop(lost.key)} className={cn("flex h-20 w-40 items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-sm font-medium backdrop-blur",

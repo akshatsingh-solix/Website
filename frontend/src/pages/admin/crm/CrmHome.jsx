@@ -3,7 +3,7 @@
 // overview and quota endpoints (fewer sections: no tasks, stage conversion or customer health).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlarmClock, CalendarClock, CheckCircle2, Circle, Gauge, Mail, Phone, Plus, Sparkles, Target, Timer, TrendingUp, Trophy, Video, X,
@@ -17,7 +17,7 @@ import {
   fetchTeam, formatApiError, patchCrmDeal, patchCrmSignal, patchCrmTask,
 } from "@/lib/adminApi";
 import { Panel, fmtDate, inputCls } from "@/components/admin/kit";
-import { Segmented } from "@/components/admin/motion";
+import { CountUp, DoneCheck, MonthBars, Rise, Segmented, TickGauge } from "@/components/admin/motion";
 import { useChartInk } from "@/components/admin/theme";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Avatar, EmptyState, KpiCard, PaceBar, undoToast } from "@/components/admin/ui";
@@ -160,6 +160,17 @@ const buildHome = async ({ persona, range, pipelineFilter, meta, user }) => {
   return out;
 };
 
+/** The greeting's second line: what matters most right now, from the numbers already on the page. */
+const dayLine = (h, persona) => {
+  if (!h || h.error) return "";
+  const n = (x, one, many) => (x ? `${num(x)} ${x === 1 ? one : many}` : null);
+  const t = h.tasks || {};
+  const bits = persona === "rep"
+    ? [n(t.today?.length, "task due today", "tasks due today"), n(t.overdue?.length, "overdue", "overdue"), n(h.signal_count, "deal needs you", "deals need you"), n(h.closing_this_month?.length, "closing this month", "closing this month")]
+    : [h.pace?.won || h.bookings?.period?.won ? `${money(h.pace?.won || h.bookings.period.won)} won in ${h.period?.label || "the period"}` : null, h.pace?.days_left != null ? `${h.pace.days_left} days left` : null, n(h.signal_count, "deal needs attention", "deals need attention")];
+  return bits.filter(Boolean).join(" · ") || "All clear. Nothing needs you right now.";
+};
+
 // --- Pieces -----------------------------------------------------------------------------------------------------------
 
 const PaceHeader = ({ h, title }) => {
@@ -167,7 +178,10 @@ const PaceHeader = ({ h, title }) => {
   return (
     <Panel title={title} sub={`${h.period?.label || ""} · ${p.days_left ?? "—"} days left${p.needed_per_week ? ` · ${money(p.needed_per_week)} needed per week` : ""}`} testId="crm-home-pace">
       {p.quota ? (
-        <PaceBar target={p.quota} won={p.won || 0} commit={p.commit || 0} best={p.best_case || 0} pace={p.elapsed_pct} format={(x) => money(x)} label="Quota" />
+        <div className="flex flex-col items-center gap-6 sm:flex-row">
+          <TickGauge value={(p.won || 0) / p.quota} marker={p.elapsed_pct} label="of quota won" color={(p.won || 0) / p.quota >= (p.elapsed_pct || 0) ? C.won : C.target} />
+          <PaceBar className="min-w-0 flex-1" target={p.quota} won={p.won || 0} commit={p.commit || 0} best={p.best_case || 0} pace={p.elapsed_pct} format={(x) => money(x)} label="Quota" />
+        </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <p>Won <span className="font-mono">{money(p.won)}</span> · commit <span className="font-mono">{money(p.commit)}</span> · best case <span className="font-mono">{money(p.best_case)}</span></p>
@@ -270,14 +284,18 @@ const Signals = ({ items, onChanged, showOwner }) => {
 const TaskList = ({ tasks, onChanged }) => {
   const { newRecord } = useCrm();
   const [gone, setGone] = useState(new Set());
+  const [ticked, setTicked] = useState(new Set()); // checked, still on screen while the tick draws
   if (!tasks) return <EmptyState compact icon={CalendarClock} title="Tasks are not switched on yet" body="Your calls, emails and meetings will show here." />;
   const groups = [["overdue", "Overdue"], ["today", "Today"], ["week", "This week"]].map(([k, l]) => [k, l, (tasks[k] || []).filter((t) => !gone.has(t.id))]);
+  const untick = (id) => setTicked((s) => { const n = new Set(s); n.delete(id); return n; });
   const check = async (t) => {
-    setGone((g) => new Set([...g, t.id]));
+    if (ticked.has(t.id)) return;
+    setTicked((s) => new Set([...s, t.id]));
+    setTimeout(() => setGone((g) => new Set([...g, t.id])), 650);
     try {
       await patchCrmTask(t.id, { status: "done" });
-      undoToast(`Done: ${t.title}`, { onUndo: async () => { await patchCrmTask(t.id, { status: "open" }); setGone((g) => { const n = new Set(g); n.delete(t.id); return n; }); } });
-    } catch (e) { setGone((g) => { const n = new Set(g); n.delete(t.id); return n; }); toast.error(formatApiError(e)); }
+      undoToast(`Done: ${t.title}`, { onUndo: async () => { await patchCrmTask(t.id, { status: "open" }); untick(t.id); setGone((g) => { const n = new Set(g); n.delete(t.id); return n; }); } });
+    } catch (e) { untick(t.id); setTimeout(() => setGone((g) => { const n = new Set(g); n.delete(t.id); return n; }), 700); toast.error(formatApiError(e)); }
   };
   const total = groups.reduce((n, [, , ts]) => n + ts.length, 0);
   return (
@@ -286,18 +304,19 @@ const TaskList = ({ tasks, onChanged }) => {
       {groups.filter(([, , ts]) => ts.length).map(([k, label, ts]) => (
         <div key={k} className="mb-3">
           <p className={cn("mb-1 text-[11px] font-medium uppercase tracking-wider", k === "overdue" ? "text-red-300" : "text-muted-foreground")}>{label}</p>
-          <ul className="space-y-1">{ts.map((t) => {
+          <ul className="space-y-1"><AnimatePresence initial={false}>{ts.map((t) => {
             const I = TASK_ICON[t.type] || Circle;
+            const on = ticked.has(t.id);
             return (
-              <li key={t.id} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-line/[0.04]">
-                <button type="button" aria-label="Mark done" onClick={() => check(t)} className="text-muted-foreground hover:text-teal"><Circle className="h-4 w-4" /></button>
+              <motion.li key={t.id} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }} className="flex items-center gap-2 overflow-hidden rounded-lg px-1 py-1 text-sm hover:bg-line/[0.04]">
+                <DoneCheck done={on} label={`Mark done: ${t.title}`} onClick={() => check(t)} />
                 <I className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1"><span className="block truncate">{t.title}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate"><span className={cn("admin-strike", on && "is-done text-muted-foreground")}>{t.title}</span></span>
                   {(t.deal_name || t.contact_name) && <Link to={t.deal_id ? dealPath(t.deal_id) : `/admin/crm/contacts/${t.contact_id}`} className="block truncate text-xs text-muted-foreground hover:underline">{t.deal_name || t.contact_name}</Link>}</span>
                 {t.priority === "high" && <span className="rounded-full bg-red-400/10 px-1.5 text-[10px] text-red-300">High</span>}
-              </li>
+              </motion.li>
             );
-          })}</ul>
+          })}</AnimatePresence></ul>
         </div>
       ))}
       <Button size="sm" variant="ghost" onClick={() => newRecord?.("task", { onCreated: onChanged })}><Plus /> Task</Button>
@@ -412,7 +431,7 @@ const KpiRow = ({ h, persona }) => {
   ];
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((c) => <KpiCard key={c.label} {...c} spark={c.spark?.filter((x) => Number.isFinite(x))} testId={`crm-kpi-${c.label.toLowerCase().replace(/[^a-z]+/g, "-")}`} />)}
+      {cards.map((c, i) => <Rise key={c.label} index={i}><KpiCard {...c} hero={i === 0} spark={c.spark?.filter((x) => Number.isFinite(x))} testId={`crm-kpi-${c.label.toLowerCase().replace(/[^a-z]+/g, "-")}`} /></Rise>)}
     </div>
   );
 };
@@ -478,37 +497,25 @@ const ManagerView = ({ h, stages, reload }) => (
 );
 
 const LeaderView = ({ h, stages, pipelines }) => {
-  const ink = useChartInk();
   const b = h.bookings || {};
+  const yearGone = (new Date() - new Date(new Date().getFullYear(), 0, 1)) / (365 * 86400000);
   return (
     <div className="space-y-6">
       {b.year && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title={`Bookings · ${h.period?.label}`} sub={b.period?.last_year != null ? `Same period last year ${money(b.period.last_year)}` : undefined}>
-            <p className="font-display text-3xl tabular-nums">{money(b.period?.won)}</p>
+            <div className="flex items-end justify-between gap-4"><p className="font-display text-4xl tabular-nums"><CountUp value={money(b.period?.won)} /></p>{b.period?.quota > 0 && <TickGauge size={132} value={(b.period.won || 0) / b.period.quota} marker={h.pace?.elapsed_pct} label="of target" />}</div>
             {b.period?.quota ? <PaceBar className="mt-3" target={b.period.quota} won={b.period.won || 0} commit={h.pace?.commit || 0} best={h.pace?.best_case || 0} pace={h.pace?.elapsed_pct} format={(x) => money(x)} label="Target" testId="crm-pace-period" /> : <p className="mt-2 text-xs text-muted-foreground">No target set for this period.</p>}
           </Panel>
           <Panel title="Bookings this year" sub={b.year.last_year != null ? `Last year by now ${money(b.year.last_year)}` : undefined}>
-            <p className="font-display text-3xl tabular-nums">{money(b.year.won)}</p>
-            {b.year.quota ? <PaceBar className="mt-3" target={b.year.quota} won={b.year.won || 0} pace={(new Date() - new Date(new Date().getFullYear(), 0, 1)) / (365 * 86400000)} format={(x) => money(x)} label="Target" testId="crm-pace-year" /> : <p className="mt-2 text-xs text-muted-foreground">No yearly target set.</p>}
+            <div className="flex items-end justify-between gap-4"><p className="font-display text-4xl tabular-nums"><CountUp value={money(b.year.won)} /></p>{b.year.quota > 0 && <TickGauge size={132} value={(b.year.won || 0) / b.year.quota} marker={yearGone} label="of target" />}</div>
+            {b.year.quota ? <PaceBar className="mt-3" target={b.year.quota} won={b.year.won || 0} pace={yearGone} format={(x) => money(x)} label="Target" testId="crm-pace-year" /> : <p className="mt-2 text-xs text-muted-foreground">No yearly target set.</p>}
           </Panel>
         </div>
       )}
       <KpiRow h={h} persona="leader" />
       <Panel title="Revenue won, last 12 months" sub="Against the target for each month">
-        <div className="h-72">
-          <ResponsiveContainer>
-            <ComposedChart data={(h.revenue_12m || []).map((m) => ({ ...m, label: new Date(`${m.month}-15T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" }) }))} margin={{ left: 8, right: 8, top: 8 }}>
-              <CartesianGrid stroke={ink.grid} vertical={false} />
-              <XAxis dataKey="label" tick={{ fill: ink.ink, fontSize: 11 }} tickLine={false} axisLine={false} />
-              <YAxis tickFormatter={(x) => money(x)} tick={{ fill: ink.ink, fontSize: 11 }} tickLine={false} axisLine={false} width={60} />
-              <Tooltip formatter={(x) => money(x, { short: false })} contentStyle={{ background: ink.ring, border: "none", borderRadius: 12 }} cursor={{ fill: ink.grid }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="won" name="Won" fill={C.won} radius={[4, 4, 0, 0]} />
-              <Line dataKey="target" name="Target" stroke={C.target} strokeDasharray="5 4" strokeWidth={2} dot={false} connectNulls />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
+        <MonthBars testId="crm-revenue-months" format={(x) => money(x)} rows={(h.revenue_12m || []).map((m) => ({ key: m.month, label: new Date(`${m.month}-15T12:00:00`).toLocaleDateString(undefined, { month: "short" }), value: m.won, target: m.target }))} />
       </Panel>
       {h.pipeline_by_stage?.length > 0 && (
         <Panel title="Open pipeline by stage" sub="Each pipeline on its own; the darker bar is the weighted value">
@@ -615,7 +622,10 @@ export default function CrmHome() {
   return (
     <div data-testid="crm-home">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{greet()}{first ? `, ${first}` : ""}. {persona === "rep" ? "Here is your day." : persona === "manager" ? "Here is how the team is doing." : "Here is the business at a glance."}</p>
+        <div>
+          <h2 className="font-display text-2xl font-medium tracking-tight">{greet()}{first ? `, ${first}` : ""}</h2>
+          <p className="mt-1 min-h-[20px] text-sm text-muted-foreground" data-testid="crm-day-line">{dayLine(h, persona)}</p>
+        </div>
         {allowed.length > 1 && (
           <Segmented layoutId="crm-persona" value={persona} onChange={(p) => { const n = new URLSearchParams(params); if (p === top) n.delete("persona"); else n.set("persona", p); setParams(n, { replace: true }); }}
             options={allowed} label="View" testIdPrefix="crm-persona" />

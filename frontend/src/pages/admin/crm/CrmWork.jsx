@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { deleteCrmTask, fetchCrmActivities, fetchCrmActivitySummary, fetchCrmTasks, formatApiError, patchCrmTask } from "@/lib/adminApi";
 import { Panel, fmtDate, selectCls } from "@/components/admin/kit";
-import { Segmented } from "@/components/admin/motion";
+import { DoneCheck, Segmented } from "@/components/admin/motion";
 import { Avatar, EmptyState, undoToast } from "@/components/admin/ui";
 import { useChartInk } from "@/components/admin/theme";
 import { ACT_ICON, ACT_TYPES, ActivityList, LogActivityDialog } from "@/components/admin/crm/ActivityTimeline";
@@ -32,14 +32,15 @@ const dayLabel = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefin
 const TaskRow = ({ t, showOwner, onToggle, onDelete }) => {
   const I = ACT_ICON[t.type] || Circle;
   const rec = recordOf(t);
+  const [flip, setFlip] = useState(false); // show the tick being drawn before the row moves
+  const done = (t.status === "done") !== flip;
+  const press = () => { if (flip) return; setFlip(true); setTimeout(() => { setFlip(false); onToggle(t); }, 550); };
   return (
     <li className="group flex items-center gap-3 py-2 text-sm" data-testid="crm-task-row">
-      <button type="button" aria-label={t.status === "done" ? "Reopen" : "Mark done"} onClick={() => onToggle(t)} className="text-muted-foreground hover:text-teal">
-        {t.status === "done" ? <CheckCircle2 className="h-4 w-4 text-teal" /> : <Circle className="h-4 w-4" />}
-      </button>
+      <DoneCheck done={done} label={`${t.status === "done" ? "Reopen" : "Mark done"}: ${t.title}`} onClick={press} />
       <I className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        <span className={cn("block truncate", t.status === "done" && "text-muted-foreground line-through")}>{t.title}</span>
+        <span className="block truncate"><span className={cn("admin-strike", done && "is-done text-muted-foreground")}>{t.title}</span></span>
         {rec && rec[1] && <Link to={rec[0]} className="block truncate text-xs text-muted-foreground hover:underline">{rec[1]}</Link>}
       </span>
       {t.priority === "high" && <span className="rounded-full bg-red-400/10 px-1.5 text-[10px] text-red-300">High</span>}
