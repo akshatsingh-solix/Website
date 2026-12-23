@@ -11,7 +11,11 @@ import {
   Activity, BarChart3, BriefcaseBusiness, Bot, Building2, CalendarDays, Columns3, Contact, Crosshair, DatabaseZap, FileText, Globe2, Inbox, LayoutDashboard, ListChecks,
   GitCompareArrows, MessagesSquare, ShieldCheck, MonitorCog, Radar, Route, Send, Settings, SlidersHorizontal, Sparkles, Users,
 } from "lucide-react";
-import { canAccess, isManagerUser } from "@/components/admin/kit";
+import { allowedTo, canAccess, isManagerUser, outboundOverviewOnly } from "@/components/admin/kit";
+
+// Sub-links that only some people get (the access grid): `show(user)` decides.
+const radarWork = (user) => allowedTo(user, "editRadar");
+const outboundTab = (user) => !outboundOverviewOnly(user);
 
 export const NAV = [
   {
@@ -28,12 +32,12 @@ export const NAV = [
         hint: "Detect, source and qualify accounts",
         children: [
           { tab: null, label: "All accounts" },
-          { tab: "todo", label: "To do" },
-          { tab: "new", label: "New for you" },
+          { tab: "todo", label: "To do", show: radarWork },
+          { tab: "new", label: "New for you", show: radarWork },
           { tab: "ready", label: "Ready for outreach" },
-          { tab: "review", label: "Deep-dive review", badge: "dives" },
-          { tab: "territory", label: "Territories" },
-          { tab: "setup", label: "Setup & sources" },
+          { tab: "review", label: "Deep-dive review", badge: "dives", show: radarWork },
+          { tab: "territory", label: "Territories", show: radarWork },
+          { tab: "setup", label: "Setup & sources", show: (user) => allowedTo(user, "manage") },
         ],
       },
       {
@@ -41,14 +45,14 @@ export const NAV = [
         hint: "Compose, approve, send and handle replies",
         children: [
           { tab: null, label: "Overview" },
-          { tab: "contacts", label: "Contacts", stage: 1 },
-          { tab: "approvals", label: "Approvals", stage: 3, badge: "approvals" },
-          { tab: "sequences", label: "Sequences", stage: 4 },
-          { tab: "deliverability", label: "Deliverability & channels", stage: 4 },
-          { tab: "replies", label: "Replies", stage: 5 },
-          { tab: "review", label: "Reply review", stage: 5, badge: "review" },
-          { tab: "compliance", label: "Compliance" },
-          { tab: "health", label: "Health" },
+          { tab: "contacts", label: "Contacts", stage: 1, show: outboundTab },
+          { tab: "approvals", label: "Approvals", stage: 3, badge: "approvals", show: outboundTab },
+          { tab: "sequences", label: "Sequences", stage: 4, show: outboundTab },
+          { tab: "deliverability", label: "Deliverability & channels", stage: 4, show: outboundTab },
+          { tab: "replies", label: "Replies", stage: 5, show: outboundTab },
+          { tab: "review", label: "Reply review", stage: 5, badge: "review", show: outboundTab },
+          { tab: "compliance", label: "Compliance", show: (user) => !outboundOverviewOnly(user) && canAccess(user, "compliance") },
+          { tab: "health", label: "Health", show: outboundTab },
         ],
       },
       { to: "/admin/leads", label: "Leads", icon: Users, feature: "leads", stage: "5", badge: "needs_tagging", hint: "Hand-off: MQL, SAL, SQL and beyond", testId: "leads" },
@@ -111,7 +115,7 @@ export const NAV = [
     key: "workspace",
     label: "Workspace",
     items: [
-      { to: "/admin/tools", label: "AI tools", icon: Bot, testId: "ai" },
+      { to: "/admin/tools", label: "AI tools", icon: Bot, feature: "ai_tools", testId: "ai" },
       { to: "/admin/settings", label: "Settings", icon: Settings, testId: "settings" },
       { to: "/admin/owner", label: "Owner console", icon: ShieldCheck, ownerOnly: true, badge: "owner_alerts", hint: "Data, storage, connections, admin rights and the activity log", testId: "owner" },
     ],
@@ -124,7 +128,12 @@ export const ALL_LINKS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g
 
 /** The nav as this user may see it: items they can't access are dropped, and so are emptied groups. */
 export const visibleNav = (user) =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user) || (l.managerOk && isManagerUser(user))) && (!l.ownerOnly || !!user?.owner)) })).filter((g) => g.items.length);
+  NAV.map((g) => ({
+    ...g,
+    items: g.items
+      .filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user) || (l.managerOk && isManagerUser(user))) && (!l.ownerOnly || !!user?.owner))
+      .map((l) => (l.children ? { ...l, children: l.children.filter((c) => !c.show || c.show(user)) } : l)),
+  })).filter((g) => g.items.length);
 export const visibleLinks = (user) => visibleNav(user).flatMap((g) => g.items);
 
 export const isActive = (pathname, l) => (l.end ? pathname === l.to || pathname === `${l.to}/` : pathname === l.to || pathname.startsWith(`${l.to}/`));

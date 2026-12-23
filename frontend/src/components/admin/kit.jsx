@@ -175,17 +175,20 @@ const PERMS = {
 export const LEVEL_RANK = { none: 0, view: 1, edit: 2, full: 3 };
 export const levelOf = (user, feature) => (user?.role === "admin" ? "full" : user?.access?.[feature] || (user?.access ? "none" : "view"));
 export const canAccess = (user, feature, level = "view") => !!user && LEVEL_RANK[levelOf(user, feature)] >= LEVEL_RANK[level];
+export const allowedTo = (user, action) => {
+  if (!user) return false;
+  const [roles, feature] = PERMS[action] || [[], null];
+  if (user.role === "admin") return true;
+  if (!user.access) return roles.includes(user.role); // an older server without access levels
+  const level = LEVEL_RANK[levelOf(user, feature)];
+  return level >= LEVEL_RANK.full || (roles.includes(user.role) && level >= LEVEL_RANK.edit);
+};
 export const useCan = () => {
   const { user } = useAdmin();
-  return (action) => {
-    if (!user) return false;
-    const [roles, feature] = PERMS[action] || [[], null];
-    if (user.role === "admin") return true;
-    if (!user.access) return roles.includes(user.role); // an older server without access levels
-    const level = LEVEL_RANK[levelOf(user, feature)];
-    return level >= LEVEL_RANK.full || (roles.includes(user.role) && level >= LEVEL_RANK.edit);
-  };
+  return (action) => allowedTo(user, action);
 };
+// Leadership reads Outbound as an overview only, unless an admin gave them more (the access grid).
+export const outboundOverviewOnly = (user) => user?.role === "viewer" && !canAccess(user, "outbound", "edit");
 
 // A sales user marked Manager or Executive (Settings > Team > Access): the server's permissions.is_manager.
 export const isManagerUser = (user) => user?.role === "sales" && ["manager", "executive"].includes(user?.seniority);

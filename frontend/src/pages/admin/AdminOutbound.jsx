@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { fetchOutboundSettings, formatApiError } from "@/lib/adminApi";
-import { useCan } from "@/components/admin/kit";
+import { canAccess, outboundOverviewOnly, useCan } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 import { ApprovalsPanel, ContactsPanel, OverviewPanel, RepliesPanel, SequencesPanel } from "@/components/admin/OutboundPanels";
 import { CompliancePanel, HealthPanel } from "@/components/admin/OutboundOps";
 import { CountryPolicyPanel, DeliverabilityPanel, RetentionPanel, ReviewPanel } from "@/components/admin/OutboundControls";
@@ -16,9 +17,15 @@ const TABS = [["overview", "Overview"], ["contacts", "Contacts", 1], ["approvals
 
 export default function AdminOutbound() {
   const can = useCan();
+  const { user } = useAdmin();
   const [params, setParams] = useSearchParams();
+  // The access grid: Leadership sees the overview only (unless given more); Compliance shows to people with
+  // compliance access (reps don't, managers read it).
+  const overviewOnly = outboundOverviewOnly(user);
+  const tabs = TABS.filter(([k]) => (overviewOnly ? k === "overview" : k !== "compliance" || canAccess(user, "compliance")));
   const [settings, setSettings] = useState(null);
-  const tab = params.get("tab") || (can("editLeads") || can("manage") ? "overview" : "compliance");
+  const wanted = params.get("tab") || (can("editLeads") || can("manage") || !canAccess(user, "compliance") ? "overview" : "compliance");
+  const tab = tabs.some(([k]) => k === wanted) ? wanted : "overview";
 
   const loadSettings = useCallback(() => fetchOutboundSettings().then(setSettings).catch((e) => toast.error(formatApiError(e))), []);
   useEffect(() => { loadSettings(); }, [loadSettings]);
@@ -43,9 +50,9 @@ export default function AdminOutbound() {
         )}
       </div>
       <nav className="mt-6 flex gap-1 overflow-x-auto pb-1" aria-label="Outbound sections">
-        {TABS.map(([k, l, n], i) => (
+        {tabs.map(([k, l, n], i) => (
           <span key={k} className="flex shrink-0 items-center">
-            {i > 0 && !n !== !TABS[i - 1][2] && <span className="mx-1.5 h-4 w-px bg-line/15" aria-hidden="true" />}
+            {i > 0 && !n !== !tabs[i - 1][2] && <span className="mx-1.5 h-4 w-px bg-line/15" aria-hidden="true" />}
             <button type="button" onClick={() => setParams(k === "overview" ? {} : { tab: k })} aria-current={tab === k ? "page" : undefined}
               className={cn("inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs", tab === k ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")}>
               {n && <span className={cn("font-mono text-[10px]", tab === k ? "text-white/80" : "text-muted-foreground/70")}>{n}</span>}{l}

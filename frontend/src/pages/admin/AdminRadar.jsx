@@ -22,6 +22,8 @@ const TABS = [
   ["jobs", "Competitor jobs"], ["problems", "Problem signals"], ["dns", "DNS"], ["news", "Filings & news"], ["tenders", "Tenders"], ["website", "Website intent"], ["intent", "Researching"],
   ["surge", "Surging"], ["lookalikes", "Lookalikes"], ["excluded", "Excluded"], ["accuracy", "Data accuracy"], ["setup", "Setup"],
 ];
+// Work lists Leadership doesn't need (the access grid gives them Radar to read, as a summary).
+const WORK_TABS = ["new", "todo", "review", "territory", "reps", "accuracy", "excluded"];
 const TAB_HINT = {
   all: "Strongest first. Open an account to see every signal, the deep dive, contacts and history.",
   new: "Accounts you haven't opened yet, plus ones with new signals since you last looked. Opening an account or downloading its brief marks it seen.",
@@ -63,7 +65,10 @@ export default function AdminRadar() {
   const [reps, setReps] = useState(null);
   const [busy, setBusy] = useState(null);
 
-  const tab = params.get("tab") || "all";
+  // Leadership reads Radar as a summary: no work lists (WORK_TABS), unless an admin gave them more.
+  const readOnly = !can("editRadar");
+  const asked = params.get("tab") || "all";
+  const tab = (readOnly && WORK_TABS.includes(asked)) || (asked === "setup" && !can("manage")) ? "all" : asked;
   const openId = params.get("account");
   const filters = useMemo(() => Object.fromEntries(FILTERS.map((k) => [k, params.get(k) || ""]).filter(([, v]) => v)), [params]);
   const setParam = useCallback((patch) => setParams((prev) => {
@@ -282,7 +287,7 @@ export default function AdminRadar() {
       {/* Tabs */}
       {/* Wraps on wider screens so no view (Setup is last) hides off the right edge; scrolls sideways on phones. */}
       <nav id="radar-views" className="mt-4 flex scroll-mt-20 gap-1 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible" aria-label="Radar views">
-        {TABS.filter(([k]) => k !== "setup" || can("manage")).map(([k, label]) => {
+        {TABS.filter(([k]) => (k !== "setup" || can("manage")) && !(readOnly && WORK_TABS.includes(k))).map(([k, label]) => {
           const count = k === "all" || k === "territory" ? summary?.accounts : ["review", "reps", "accuracy"].includes(k) ? undefined : summary?.tabs?.[k];
           return (
             <button key={k} type="button" onClick={() => setParam({ tab: k === "all" ? "" : k })} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs", tab === k ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")}>
