@@ -51,7 +51,7 @@ export const NAV = [
           { tab: "health", label: "Health" },
         ],
       },
-      { to: "/admin/leads", label: "Leads", icon: Users, feature: "leads", stage: "5", hint: "Hand-off: MQL, SAL, SQL and beyond", testId: "leads" },
+      { to: "/admin/leads", label: "Leads", icon: Users, feature: "leads", stage: "5", badge: "needs_tagging", hint: "Hand-off: MQL, SAL, SQL and beyond", testId: "leads" },
     ],
   },
   {
