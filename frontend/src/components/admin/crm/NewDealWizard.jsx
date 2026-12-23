@@ -89,8 +89,6 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
   const stages = useMemo(() => openStages(stagesOf(pipelines, f.pipeline)), [pipelines, f.pipeline]);
   const pl = active.find((p) => p.key === f.pipeline);
   const stage = stages.find((s) => s.key === f.stage) || stages[0];
-  const req = stages.find((s) => s.key === (pl?.require_lines_from || "qualified"));
-  const linesRequired = stage && req ? (stage.order || 0) >= (req.order || 0) : true;
   const total = sum(lines, draftValue);
   const weighted = total * Math.min(pl?.open_cap ?? 0.95, stage?.pct ?? 0);
 
@@ -113,7 +111,7 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
   };
 
   const canNext = [!!account, !!contact, !!((f.name || "").trim() && norm(f.name) !== norm(`${account?.name || ""} –`) && f.pipeline && f.stage),
-    linesRequired ? draftsOk(lines) : lines.every((l) => (l.product_id || l.product) && (draftValue(l) || 0) > 0), true][step];
+    lines.length > 0 && draftsOk(lines), true][step]; // every new deal needs each product with its revenue
 
   const create = async () => {
     setBusy(true);
@@ -198,7 +196,7 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
           )}
           {step === 3 && (
             <div>
-              <p className="mb-2 text-sm">{linesRequired ? `Deals at ${stage?.label} need a value for each product.` : "Add the products if you know them; they are needed from the qualified stage on."}</p>
+              <p className="mb-2 text-sm">Add each product in this deal with its revenue. Every new deal needs them.</p>
               <LinesEditor lines={lines} onChange={setLines} onSuggest={suggest} suggesting={suggesting} approvalPct={approvalPct} testId="crm-wizard-lines" />
               {total > 0 && <p className="mt-3 text-sm text-muted-foreground">Weighted at {stage?.label}: <span className="font-mono text-foreground">{money(weighted, { short: false })}</span> ({pct(Math.min(pl?.open_cap ?? 0.95, stage?.pct ?? 0))} of {money(total)})</p>}
             </div>
