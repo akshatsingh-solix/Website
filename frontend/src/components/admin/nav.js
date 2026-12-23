@@ -11,7 +11,7 @@ import {
   Activity, BarChart3, BriefcaseBusiness, Bot, Building2, CalendarDays, Columns3, Contact, Crosshair, DatabaseZap, FileText, Globe2, Inbox, LayoutDashboard, ListChecks,
   GitCompareArrows, MessagesSquare, ShieldCheck, MonitorCog, Radar, Route, Send, Settings, SlidersHorizontal, Sparkles, Users,
 } from "lucide-react";
-import { canAccess } from "@/components/admin/kit";
+import { canAccess, isManagerUser } from "@/components/admin/kit";
 
 export const NAV = [
   {
@@ -84,7 +84,7 @@ export const NAV = [
       { to: "/admin/crm/compare", label: "Compare", icon: GitCompareArrows, feature: "crm", hint: "Side-by-side panes, any filter and period", testId: "crm-compare" },
       // Sol lives in the dock on every screen (Ctrl+J); its full page is opened from there, so it has no sidebar entry.
       { to: "/admin/crm/copilot", label: "Ask Sol", icon: Sparkles, feature: "crm", hidden: true, testId: "crm-copilot" },
-      { to: "/admin/crm/data", label: "Data & sync", icon: DatabaseZap, feature: "crm", adminOnly: true, hint: "Data quality and Digiprise", testId: "crm-data" },
+      { to: "/admin/crm/data", label: "Data & sync", icon: DatabaseZap, feature: "crm", adminOnly: true, managerOk: true, hint: "Data quality and Digiprise", testId: "crm-data" },
       { to: "/admin/crm/settings", label: "CRM settings", icon: SlidersHorizontal, feature: "crm", hint: "Pipelines, products, quotas and notifications", testId: "crm-settings" },
     ],
   },
@@ -124,7 +124,7 @@ export const ALL_LINKS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g
 
 /** The nav as this user may see it: items they can't access are dropped, and so are emptied groups. */
 export const visibleNav = (user) =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user)) && (!l.ownerOnly || !!user?.owner)) })).filter((g) => g.items.length);
+  NAV.map((g) => ({ ...g, items: g.items.filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user) || (l.managerOk && isManagerUser(user))) && (!l.ownerOnly || !!user?.owner)) })).filter((g) => g.items.length);
 export const visibleLinks = (user) => visibleNav(user).flatMap((g) => g.items);
 
 export const isActive = (pathname, l) => (l.end ? pathname === l.to || pathname === `${l.to}/` : pathname === l.to || pathname.startsWith(`${l.to}/`));

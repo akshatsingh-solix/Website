@@ -35,7 +35,7 @@ const TITLES = {
   compare: ["Compare", "Put periods, reps, product lines or regions side by side."],
   copilot: ["Sol for CRM", "Ask about your deals, accounts, forecast and quota. Answers come from the live data."],
   data: ["Data and sync", "Links to check, product values to add, and the Digiprise copy."],
-  settings: ["CRM settings", "Pipelines, products, weighting, quotas, rules and your notifications."],
+  settings: ["CRM settings", "Pipelines, products, weighting, quotas, your own fields, rules and your notifications."],
 };
 const STORE = "solix_crm_view";
 const readStore = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || "{}"); } catch { return {}; } };

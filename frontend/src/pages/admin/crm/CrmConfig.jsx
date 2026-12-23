@@ -17,10 +17,11 @@ import { Badge, Panel, inputCls, selectCls } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
 import { money } from "@/components/admin/crmKit";
 import { useCrm } from "@/components/admin/crm/crmShared";
+import { FieldsAdmin } from "@/components/admin/crm/CustomFields";
 
 const TABS = [
   { key: "pipelines", label: "Pipelines" }, { key: "products", label: "Products" }, { key: "weighting", label: "Weighting" },
-  { key: "quotas", label: "Quotas" }, { key: "rules", label: "Rules" }, { key: "notifications", label: "Notifications" },
+  { key: "quotas", label: "Quotas" }, { key: "fields", label: "Fields" }, { key: "rules", label: "Rules" }, { key: "notifications", label: "Notifications" },
 ];
 const FORECAST = [["", "From the stage"], ["commit", "Commit"], ["best_case", "Best case"], ["pipeline", "Pipeline"], ["omitted", "Omitted"]];
 const MODES = [["off", "Off"], ["manual", "Set by hand"], ["learned", "Learned from history"]];
@@ -438,6 +439,7 @@ export default function CrmConfig() {
       {tab === "products" && <Products />}
       {tab === "weighting" && <Weighting />}
       {tab === "quotas" && <Quotas />}
+      {tab === "fields" && <FieldsAdmin />}
       {tab === "rules" && <Rules />}
       {tab === "notifications" && <Notifications />}
     </div>
