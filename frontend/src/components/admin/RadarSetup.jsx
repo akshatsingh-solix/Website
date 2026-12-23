@@ -12,6 +12,8 @@ import { RadarDataSources } from "@/components/admin/RadarDataSources";
 
 // Plain-text editors: one row per line, so a whole territory plan can be pasted from a sheet.
 const toLines = (rows, fn) => rows.map(fn).join("\n");
+// A Workday board needs its whole career-site address: the host on its own can't be read.
+const boardLine = (t) => [t.company, t.domain, t.ats, t.ats === "workday" ? t.workday_url || t.board : t.board || t.workday_url].map((x) => x || "").join(", ");
 const parseLines = (text, fn) => text.split("\n").map((l) => l.trim()).filter(Boolean).map(fn).filter(Boolean);
 const split2 = (line, sep) => { const i = line.indexOf(sep); return i < 0 ? null : [line.slice(0, i).trim(), line.slice(i + sep.length).trim()]; };
 
@@ -32,7 +34,7 @@ export function RadarSetup({ meta, onChanged }) {
       setCfg(c);
       setTerr(t);
       setText({
-        targets: toLines(c.targets || [], (t) => [t.company, t.domain, t.ats, t.board || t.workday_url].map((x) => x || "").join(", ")),
+        targets: toLines(c.targets || [], boardLine),
         dns: (c.dns_domains || []).join("\n"),
         named: toLines(t.named_accounts || [], (n) => `${n.match} -> ${n.rep}`),
         states: toLines(Object.entries(t.us_states || {}), ([s, r]) => `${s} -> ${r}`),
@@ -76,12 +78,20 @@ export function RadarSetup({ meta, onChanged }) {
   const saveSources = async () => {
     setBusy("sources");
     try {
+      // A line nobody edited keeps everything saved with it. Lists nobody edited aren't sent, so boards a run adds meanwhile stay.
+      const saved = new Map((cfg.targets || []).map((t) => [boardLine(t).trim(), t]));
       const targets = parseLines(text.targets || "", (l) => {
+        if (saved.has(l)) return saved.get(l);
         const [company, domain, ats, board] = l.split(",").map((x) => x.trim());
         return company ? { company, domain: domain || null, ats: (ats || "").toLowerCase() || null, ...(ats?.toLowerCase() === "workday" ? { workday_url: board } : { board: board || null }) } : null;
       });
-      const c = await saveRadarConfig({ ...cfg, targets, dns_domains: parseLines(text.dns || "", (l) => l) });
+      const c = await saveRadarConfig({
+        ...cfg,
+        targets: (text.targets || "") === toLines(cfg.targets || [], boardLine) ? undefined : targets,
+        dns_domains: (text.dns || "") === (cfg.dns_domains || []).join("\n") ? undefined : parseLines(text.dns || "", (l) => l),
+      });
       setCfg(c);
+      setText((t) => ({ ...t, targets: toLines(c.targets || [], boardLine), dns: (c.dns_domains || []).join("\n") }));
       toast.success(`Sources saved: ${c.targets.length} job boards, ${c.dns_domains.length} domains`);
     } catch (e) {
       toast.error(formatApiError(e));
