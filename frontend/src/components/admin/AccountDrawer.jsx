@@ -16,6 +16,7 @@ import {
 import { buildBrief, saveBrief } from "@/lib/radarBrief";
 import { CHANNEL_LABELS, StageBadge, canAccess, fmtDate, fmtDateTime, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { GradeBadge, OpenerIdeas, WhyNowCard } from "@/components/admin/ProspectKit";
 import { CommitteeCard, FirstTouchButton, JourneyCard, PitchPlan, QualityCard } from "@/components/admin/RadarIntel";
 import { AccountStatus, BASIS_LABELS, DiveBadge, Highlight, RepRule, SCORE_PART_LABELS, SEGMENT_LABELS, SegmentBadge, SIGNAL_LABELS, SIZE_SOURCE_LABELS, SIZE_STATUS_LABELS, STATUS_LABELS, StrengthBadge, useHighlighter } from "@/components/admin/radarKit";
 import { cn } from "@/lib/utils";
@@ -104,7 +105,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
         ) : (
           <>
             <SheetHeader className="text-left">
-              <div className="flex flex-wrap items-center gap-2"><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><AccountStatus status={a.status} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><GradeBadge prospect={a.prospect} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><AccountStatus status={a.status} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}</div>
               <SheetTitle className="font-display text-2xl font-medium">{a.name}</SheetTitle>
               <SheetDescription>
                 {a.territory} · {a.owner_name || "Unassigned"}{a.route_basis ? ` (${BASIS_LABELS[a.route_basis] || a.route_basis})` : ""}{a.domains?.length ? ` · ${a.domains.join(", ")}` : ""}
@@ -143,6 +144,8 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
                     <p className="text-sm text-muted-foreground">{a.next_action.why}</p>
                   </div>
                 )}
+                <WhyNowCard prospect={a.prospect} stageLabels={meta?.stage_labels} />
+                <OpenerIdeas key={a.id} ideas={data.openers?.ideas} forRole={data.openers?.for} company={a.name} hypothesis={a.prospect?.keys?.[0]} />
                 <ScoreBreakdown account={a} />
                 <JourneyCard account={a} />
                 <CommitteeCard committee={a.committee} />
@@ -202,7 +205,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
               </TabsContent>
 
               <TabsContent value="signals" className="mt-4 space-y-5">
-                {[["Competitor job postings", ["competitor_job"]], ["Problem signals (no competitor named)", ["problem_job"]], ["Researching competitors (intent data)", ["intent"]], ["Website visits by this organisation", ["visit"]], ["DNS and certificates", ["dns", "cert"]], ["Filings, tenders, public spend and news", ["filing", "tender", "spend", "news"]], ["LinkedIn", ["linkedin"]]].map(([title, types]) => {
+                {[["Competitor job postings", ["competitor_job"]], ["Problem signals (no competitor named)", ["problem_job"]], ["Hiring for a project", ["project_job"]], ["Researching competitors (intent data)", ["intent"]], ["Website visits by this organisation", ["visit"]], ["DNS and certificates", ["dns", "cert"]], ["Filings, tenders, public spend and news", ["filing", "tender", "spend", "news"]], ["LinkedIn", ["linkedin"]]].map(([title, types]) => {
                   const rows = signalsBy(types);
                   if (!rows.length) return null;
                   return (
@@ -328,7 +331,7 @@ function AddSignal({ meta, onAdd, busy }) {
     <details className="rounded-xl border border-line/10 bg-card p-3 text-sm">
       <summary className="cursor-pointer text-xs uppercase tracking-[0.12em] text-muted-foreground">Log a signal by hand (e.g. a LinkedIn engager)</summary>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <select className={selectCls} value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}>{["linkedin", "news", "filing", "tender", "competitor_job", "problem_job"].map((t) => <option key={t} value={t}>{SIGNAL_LABELS[t]}</option>)}</select>
+        <select className={selectCls} value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}>{["linkedin", "news", "filing", "tender", "competitor_job", "problem_job", "project_job"].map((t) => <option key={t} value={t}>{SIGNAL_LABELS[t]}</option>)}</select>
         <select className={selectCls} value={v.competitor_key} onChange={(e) => setV({ ...v, competitor_key: e.target.value })}><option value="">No competitor</option>{meta?.competitors?.map((c) => <option key={c.key} value={c.key}>{c.product}</option>)}</select>
         <Input className={cn(inputCls, "sm:col-span-2")} placeholder="What happened (e.g. 'Liked an OpenText post about InfoArchive')" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
         {v.type === "linkedin" && <><Input className={inputCls} placeholder="Person" value={v.person} onChange={(e) => setV({ ...v, person: e.target.value })} /><Input className={inputCls} placeholder="Their title" value={v.person_title} onChange={(e) => setV({ ...v, person_title: e.target.value })} /></>}
@@ -530,7 +533,7 @@ function ScoreBreakdown({ account: a }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11px] text-muted-foreground">Signals lose half their weight every 30 days. An approved deep dive of 6 or more adds enough to clear the outreach floor of 30.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">Most signals lose half their weight every 30 days; projects fade more slowly. An approved deep dive of 6 or more adds enough to clear the outreach floor of 30.</p>
     </section>
   );
 }

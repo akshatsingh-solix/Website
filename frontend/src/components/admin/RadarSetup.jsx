@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchRadarConfig, fetchTerritories, formatApiError, importRadar, importRadarIntent, previewRouting, recheckRadarSizes, runRadar, saveRadarConfig, saveTerritories } from "@/lib/adminApi";
+import { OpenerStylePanel } from "@/components/admin/ProspectKit";
 import { Panel, canAccess, hasCore, inputCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { RadarDataSources } from "@/components/admin/RadarDataSources";
@@ -169,7 +170,7 @@ export function RadarSetup({ meta, onChanged }) {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Object.entries(cfg.collectors).map(([k, on]) => (
-            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => setCfg({ ...cfg, collectors: { ...cfg.collectors, [k]: e.target.checked } })} /> {({ ats: "Job boards", crustdata: "Crustdata (paid)", dns: "DNS + certificates", news: "News", filings: "SEC filings", tenders: "EU tenders", jobs_api: "Job market (free job APIs)", ats_xray: "ATS X-ray (find new boards)", subdomains: "Subdomains + passive DNS", public_sector: "US/UK tenders + public spend", visitors: "Website visitor companies" })[k] || k}</label>
+            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => setCfg({ ...cfg, collectors: { ...cfg.collectors, [k]: e.target.checked } })} /> {({ open_jobs: "Open jobs at every employer (finds new companies)", filing_events: "SEC filings: company events (finds new companies)", news_events: "News: company events (finds new companies)", ats: "Job boards", crustdata: "Crustdata (paid)", dns: "DNS + certificates", news: "News", filings: "SEC filings", tenders: "EU tenders", jobs_api: "Job market (free job APIs)", ats_xray: "ATS X-ray (find new boards)", subdomains: "Subdomains + passive DNS", public_sector: "US/UK tenders + public spend", visitors: "Website visitor companies" })[k] || k}</label>
           ))}
           <label className="text-xs text-muted-foreground">Crustdata credit cap per run<Input type="number" className={inputCls} value={cfg.credit_cap} onChange={(e) => setCfg({ ...cfg, credit_cap: Number(e.target.value) })} /></label>
           <label className="text-xs text-muted-foreground">Deep dives per run<Input type="number" className={inputCls} value={cfg.research_per_run} onChange={(e) => setCfg({ ...cfg, research_per_run: Number(e.target.value) })} /></label>
@@ -190,6 +191,8 @@ export function RadarSetup({ meta, onChanged }) {
         </div>
         <div className="mt-4 flex justify-end"><Button size="sm" onClick={saveSources} disabled={busy === "sources"}>{busy === "sources" ? <Loader2 className="animate-spin" /> : <Check />} Save sources</Button></div>
       </Panel>
+
+      <OpenerStylePanel />
 
       <Panel title="Territories" sub="Named account first, then US state (California splits by ZIP), then country, then the region owner." className="lg:col-span-2">
         <div className="grid gap-4 lg:grid-cols-3">

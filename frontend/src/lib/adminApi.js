@@ -353,6 +353,11 @@ export const verifyContact = (id) => adminApi.post(`/admin/outbound/contacts/${i
 export const findContactEmail = (id) => adminApi.post(`/admin/outbound/contacts/${id}/find-email`, null, { timeout: 180000 }).then((r) => r.data);
 export const importContacts = (csv) => adminApi.post("/admin/outbound/contacts/import", { csv }, { timeout: 180000 }).then((r) => r.data);
 export const fetchGate = (contactId) => adminApi.get(`/admin/compliance/gate/${contactId}`, { fresh: true }).then((r) => r.data);
+// How the team's first messages should sound (guidance plus examples without names).
+export const fetchOpenerStyle = () => adminApi.get("/admin/outbound/style").then((r) => r.data);
+export const saveOpenerStyle = (guidance) => adminApi.put("/admin/outbound/style", { guidance }).then((r) => r.data);
+export const addOpenerExample = (body) => adminApi.post("/admin/outbound/style/examples", body).then((r) => r.data);
+export const deleteOpenerExample = (id) => adminApi.delete(`/admin/outbound/style/examples/${id}`);
 export const fetchSequences = () => adminApi.get("/admin/outbound/sequences").then((r) => r.data);
 export const createSequence = (body) => adminApi.post("/admin/outbound/sequences", body).then((r) => r.data);
 export const updateSequence = (id, body) => adminApi.put(`/admin/outbound/sequences/${id}`, body).then((r) => r.data);
