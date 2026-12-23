@@ -312,6 +312,7 @@ export const fetchRadarReps = (days = 30) => adminApi.get("/admin/radar/reps", {
 // Live web research and Hunter: takes a few seconds, so a longer timeout.
 export const findRadarPeople = (id) => adminApi.post(`/admin/radar/accounts/${id}/people`, null, { timeout: 120000 }).then((r) => r.data);
 export const fetchRadarAccount = (id, opts = {}) => adminApi.get(`/admin/radar/accounts/${id}`, opts).then((r) => r.data);
+export const decideRadarCrmMatch = (id, crm_company_id, same) => adminApi.post(`/admin/radar/accounts/${id}/crm-match`, { crm_company_id, same }).then((r) => r.data);
 export const patchRadarAccount = (id, body) => adminApi.patch(`/admin/radar/accounts/${id}`, body).then((r) => r.data);
 export const createRadarAccount = (body) => adminApi.post("/admin/radar/accounts", body).then((r) => r.data);
 export const addRadarSignal = (id, body) => adminApi.post(`/admin/radar/accounts/${id}/signals`, body).then((r) => r.data);
@@ -432,6 +433,7 @@ export const saveLearningSettings = (body) => adminApi.put("/admin/outbound/lear
 export const confirmAccountFields = (id, fields, audit = false) => adminApi.post(`/admin/radar/accounts/${id}/confirm`, { fields, audit }).then((r) => r.data);
 export const fetchRadarLookalikes = () => adminApi.get("/admin/radar/lookalikes").then((r) => r.data);
 export const fetchRadarHealth = () => adminApi.get("/admin/radar/health", { fresh: true }).then((r) => r.data);
+export const fetchRadarOrigins = () => adminApi.get("/admin/radar/origins", { fresh: true }).then((r) => r.data);
 export const fetchAccuracy = (days = 90) => adminApi.get("/admin/radar/accuracy", { params: { days }, fresh: true }).then((r) => r.data);
 export const fetchAccuracyAudit = (n = 15) => adminApi.get("/admin/radar/accuracy/audit", { params: { n }, fresh: true }).then((r) => r.data);
 export const fetchContactBrief = (id) => adminApi.get(`/admin/outbound/contacts/${id}/brief`, { fresh: true, timeout: 60000 }).then((r) => r.data);
