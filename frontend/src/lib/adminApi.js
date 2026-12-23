@@ -45,6 +45,8 @@ adminApi.interceptors.response.use((r) => r, async (err) => {
       err.config.headers[CONFIRM_HEADER] = got.confirm_token;
       return adminApi(err.config);
     }
+    // Closed without confirming: say so, rather than repeat the server's "Confirm it's you" as if the button were broken.
+    err.response.data.detail.message = "Not confirmed, so nothing was changed. Press the button again, then use your passkey or code in the box that opens.";
   }
   return Promise.reject(err);
 });
@@ -353,6 +355,11 @@ export const verifyContact = (id) => adminApi.post(`/admin/outbound/contacts/${i
 export const findContactEmail = (id) => adminApi.post(`/admin/outbound/contacts/${id}/find-email`, null, { timeout: 180000 }).then((r) => r.data);
 export const importContacts = (csv) => adminApi.post("/admin/outbound/contacts/import", { csv }, { timeout: 180000 }).then((r) => r.data);
 export const fetchGate = (contactId) => adminApi.get(`/admin/compliance/gate/${contactId}`, { fresh: true }).then((r) => r.data);
+// How the team's first messages should sound (guidance plus examples without names).
+export const fetchOpenerStyle = () => adminApi.get("/admin/outbound/style").then((r) => r.data);
+export const saveOpenerStyle = (guidance) => adminApi.put("/admin/outbound/style", { guidance }).then((r) => r.data);
+export const addOpenerExample = (body) => adminApi.post("/admin/outbound/style/examples", body).then((r) => r.data);
+export const deleteOpenerExample = (id) => adminApi.delete(`/admin/outbound/style/examples/${id}`);
 export const fetchSequences = () => adminApi.get("/admin/outbound/sequences").then((r) => r.data);
 export const createSequence = (body) => adminApi.post("/admin/outbound/sequences", body).then((r) => r.data);
 export const updateSequence = (id, body) => adminApi.put(`/admin/outbound/sequences/${id}`, body).then((r) => r.data);
@@ -423,6 +430,8 @@ export const saveLearningSettings = (body) => adminApi.put("/admin/outbound/lear
 
 // Data accuracy (Radar), product fit, persona first touch and the weekly intelligence review.
 export const confirmAccountFields = (id, fields, audit = false) => adminApi.post(`/admin/radar/accounts/${id}/confirm`, { fields, audit }).then((r) => r.data);
+export const fetchRadarLookalikes = () => adminApi.get("/admin/radar/lookalikes").then((r) => r.data);
+export const fetchRadarHealth = () => adminApi.get("/admin/radar/health", { fresh: true }).then((r) => r.data);
 export const fetchAccuracy = (days = 90) => adminApi.get("/admin/radar/accuracy", { params: { days }, fresh: true }).then((r) => r.data);
 export const fetchAccuracyAudit = (n = 15) => adminApi.get("/admin/radar/accuracy/audit", { params: { n }, fresh: true }).then((r) => r.data);
 export const fetchContactBrief = (id) => adminApi.get(`/admin/outbound/contacts/${id}/brief`, { fresh: true, timeout: 60000 }).then((r) => r.data);

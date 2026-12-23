@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchRadarConfig, fetchTerritories, formatApiError, importRadar, importRadarIntent, previewRouting, recheckRadarSizes, runRadar, saveRadarConfig, saveTerritories } from "@/lib/adminApi";
+import { OpenerStylePanel } from "@/components/admin/ProspectKit";
 import { Panel, canAccess, hasCore, inputCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { RadarDataSources } from "@/components/admin/RadarDataSources";
@@ -169,7 +170,7 @@ export function RadarSetup({ meta, onChanged }) {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Object.entries(cfg.collectors).map(([k, on]) => (
-            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => setCfg({ ...cfg, collectors: { ...cfg.collectors, [k]: e.target.checked } })} /> {({ ats: "Job boards", crustdata: "Crustdata (paid)", dns: "DNS + certificates", news: "News", filings: "SEC filings", tenders: "EU tenders", jobs_api: "Job market (free job APIs)", ats_xray: "ATS X-ray (find new boards)", subdomains: "Subdomains + passive DNS", public_sector: "US/UK tenders + public spend", visitors: "Website visitor companies" })[k] || k}</label>
+            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => setCfg({ ...cfg, collectors: { ...cfg.collectors, [k]: e.target.checked } })} /> {({ open_jobs: "Open jobs at every employer (finds new companies)", filing_events: "SEC filings: company events (finds new companies)", news_events: "News: company events (finds new companies)", ats: "Job boards", crustdata: "Crustdata (paid)", dns: "DNS + certificates", news: "News", filings: "SEC filings", tenders: "EU tenders", jobs_api: "Job market (free job APIs)", ats_xray: "ATS X-ray (find new boards)", subdomains: "Subdomains + passive DNS", public_sector: "US/UK tenders + public spend", visitors: "Website visitor companies" })[k] || k}</label>
           ))}
           <label className="text-xs text-muted-foreground">Crustdata credit cap per run<Input type="number" className={inputCls} value={cfg.credit_cap} onChange={(e) => setCfg({ ...cfg, credit_cap: Number(e.target.value) })} /></label>
           <label className="text-xs text-muted-foreground">Deep dives per run<Input type="number" className={inputCls} value={cfg.research_per_run} onChange={(e) => setCfg({ ...cfg, research_per_run: Number(e.target.value) })} /></label>
@@ -178,6 +179,7 @@ export function RadarSetup({ meta, onChanged }) {
           <label className="text-xs text-muted-foreground">Mid-market from (employees)<Input type="number" className={inputCls} value={cfg.segments?.mid_market_min ?? 200} onChange={(e) => setCfg({ ...cfg, segments: { ...cfg.segments, mid_market_min: Number(e.target.value) } })} /></label>
           <label className="text-xs text-muted-foreground">Enterprise from (employees)<Input type="number" className={inputCls} value={cfg.segments?.enterprise_min ?? 1000} onChange={(e) => setCfg({ ...cfg, segments: { ...cfg.segments, enterprise_min: Number(e.target.value) } })} /></label>
           <label className="text-xs text-muted-foreground">Accounts sized per run<Input type="number" className={inputCls} value={cfg.enrich_per_run ?? 40} onChange={(e) => setCfg({ ...cfg, enrich_per_run: Number(e.target.value) })} /></label>
+          <label className="text-xs text-muted-foreground" title="Company facts found by web search are saved on their own only from this confidence. Anything lower is kept as a suggestion to check.">Save web facts from (% sure)<Input type="number" min={60} max={99} className={inputCls} value={Math.round((cfg.enrich_confidence ?? 0.8) * 100)} onChange={(e) => setCfg({ ...cfg, enrich_confidence: Number(e.target.value) / 100 })} /></label>
           <label className="text-xs text-muted-foreground">ATS X-ray phrases per run<Input type="number" className={inputCls} value={cfg.xray_terms_per_run ?? 5} onChange={(e) => setCfg({ ...cfg, xray_terms_per_run: Number(e.target.value) })} /></label>
           <div className="flex flex-wrap items-center gap-3 text-sm sm:col-span-2">
             <span className="text-xs text-muted-foreground">Deep dives first for</span>
@@ -190,6 +192,8 @@ export function RadarSetup({ meta, onChanged }) {
         </div>
         <div className="mt-4 flex justify-end"><Button size="sm" onClick={saveSources} disabled={busy === "sources"}>{busy === "sources" ? <Loader2 className="animate-spin" /> : <Check />} Save sources</Button></div>
       </Panel>
+
+      <OpenerStylePanel />
 
       <Panel title="Territories" sub="Named account first, then US state (California splits by ZIP), then country, then the region owner." className="lg:col-span-2">
         <div className="grid gap-4 lg:grid-cols-3">

@@ -28,7 +28,7 @@ const STATUS_TONE = {
   excluded: "border-red-400/30 bg-red-400/5 text-red-300",
 };
 export const SIGNAL_LABELS = {
-  competitor_job: "Competitor job", problem_job: "Problem signal", dns: "DNS record", cert: "Certificate", linkedin: "LinkedIn", news: "News",
+  competitor_job: "Competitor job", project_job: "Project hiring", problem_job: "Problem signal", dns: "DNS record", cert: "Certificate", linkedin: "LinkedIn", news: "News",
   filing: "SEC filing", tender: "Public tender", website: "Website intent", visit: "Website visits", spend: "Public spend", intent: "Researching",
 };
 // Company size from headcount (or revenue): both mid-market and enterprise are targets.
@@ -95,7 +95,7 @@ export const RepRule = ({ className }) => (
 
 // What the score is made of (radar_model.rollup score_parts).
 export const SCORE_PART_LABELS = {
-  competitor_job: "Competitor job postings", problem_job: "Problem signals", dns: "DNS records", cert: "Certificates", linkedin: "LinkedIn",
+  competitor_job: "Competitor job postings", project_job: "Hiring for a project", problem_job: "Problem signals", dns: "DNS records", cert: "Certificates", linkedin: "LinkedIn",
   news: "News", filing: "Filings", tender: "Tenders", website: "Website leads", visit: "Website visits (by organisation)", spend: "Public spend", intent: "Researching (intent data)", deep_dive: "Deep dive",
   other: "Other signals",
 };

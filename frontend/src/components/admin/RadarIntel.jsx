@@ -9,6 +9,7 @@ import {
   saveIntelligenceSettings,
 } from "@/lib/adminApi";
 import { Panel, fmtDate } from "@/components/admin/kit";
+import { OpenerIdeas } from "@/components/admin/ProspectKit";
 import { cn } from "@/lib/utils";
 
 const pct = (x, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
@@ -168,6 +169,7 @@ export function FirstTouchPreview({ contact, open, onOpenChange }) {
               <span className="text-muted-foreground">Written by {data.provider === "rules" ? "the persona rules" : data.provider === "deep_dive" ? "the approved deep dive" : data.provider}</span>
               {data.quality.issues.length > 0 && <span className="text-amber-200">{data.quality.issues.join("; ")}</span>}
             </div>
+            <OpenerIdeas ideas={data.variants} company={b.company} person={contact?.name} hypothesis={b.hypothesis} persona={b.persona} />
             <ol className="space-y-3">
               {data.steps.map((s, i) => (
                 <li key={i} className="rounded-xl border border-line/10 p-3">

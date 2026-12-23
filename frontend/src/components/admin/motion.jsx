@@ -133,3 +133,40 @@ export const LiveDot = ({ className, color = "bg-emerald-400" }) => (
     <span className={cn("relative inline-flex h-2 w-2 rounded-full", color)} />
   </span>
 );
+
+/** A bar that grows to its share. `value` is 0-100. */
+export const GrowBar = ({ value = 0, color = "hsl(var(--primary))", delay = 0, className }) => {
+  const reduce = useReducedMotion();
+  const pct = Math.max(0, Math.min(100, value));
+  return (
+    <span className={cn("block h-2 overflow-hidden rounded-full bg-line/10", className)} aria-hidden="true">
+      <motion.span className="block h-full origin-left rounded-full" style={{ background: color, width: `${pct}%` }} initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, ease: EASE, delay }} />
+    </span>
+  );
+};
+
+/** A 0-100 score as a ring that draws itself round, with the number counting up inside. */
+export const Ring = ({ value, size = 64, stroke = 6, color = "#199e70", label, className }) => {
+  const reduce = useReducedMotion();
+  const known = typeof value === "number";
+  return (
+    <span className={cn("relative inline-grid shrink-0 place-items-center", className)} style={{ width: size, height: size }} role="img" aria-label={`${label || "Score"}: ${known ? `${value} of 100` : "not known yet"}`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={(size - stroke) / 2} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-line/10" />
+        {known && value > 0 && <motion.circle cx={size / 2} cy={size / 2} r={(size - stroke) / 2} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: Math.min(100, value) / 100 }} transition={{ duration: 1.1, ease: EASE }} />}
+      </svg>
+      <CountUp value={known ? value : "?"} className="absolute font-display text-base font-medium" />
+    </span>
+  );
+};
+
+/** One item of a list that arrives one after another. Only the first dozen are staggered, so long lists never lag. */
+export const Rise = ({ index = 0, as = "div", className, children, ...rest }) => {
+  const reduce = useReducedMotion();
+  const Tag = motion[as] || motion.div;
+  return (
+    <Tag className={className} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay: Math.min(index, 11) * 0.045 }} {...rest}>
+      {children}
+    </Tag>
+  );
+};

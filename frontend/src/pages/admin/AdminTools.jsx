@@ -51,7 +51,7 @@ export default function AdminTools() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <RouterPanel />
         <ConsolePanel tools={allowed} />
-        <McpPanel isAdmin={isAdmin} role={user?.role} canWrite={user?.role !== "viewer" && hasCore(user, "ai_tools")} />
+        <McpPanel isAdmin={isAdmin} role={user?.role} canWrite={!!user?.owner} />
         {isAdmin && <PolicyPanel policy={data.policy} tools={data.tools} onSaved={load} />}
         <RegistryPanel tools={data.tools} sol={data.sol_tools} />
         <AuditPanel isAdmin={isAdmin} />
@@ -168,7 +168,7 @@ function McpPanel({ canWrite }) {
         <Input className={inputCls} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} aria-label="Label" />
       </div>
       <Button className="mt-3" onClick={async () => { const r = await call(() => createMcpToken(form), "Token created: copy it now, it's shown once"); if (r) { setFresh(r); load(); } }}><KeyRound /> Create token</Button>
-      {!canWrite && <p className="mt-2 text-xs text-muted-foreground" data-testid="mcp-write-note">Write tokens can be made only by the MarkHub owner, or an admin the owner shared AI tools with.</p>}
+      {!canWrite && <p className="mt-2 text-xs text-muted-foreground" data-testid="mcp-write-note">Read-and-write tokens can be made only by the MarkHub owner.</p>}
       {fresh && (
         <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-3 text-xs">
           <p className="font-medium text-emerald-200">Add this to your assistant's MCP settings (shown once):</p>
