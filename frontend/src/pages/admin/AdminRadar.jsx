@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Download, Eye, FileSpreadsheet, Loader2, Play, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,7 @@ import { RadarScope } from "@/components/admin/RadarScope";
 import { AccountDrawer } from "@/components/admin/AccountDrawer";
 import { RadarSetup } from "@/components/admin/RadarSetup";
 import { TerritoryAtlas } from "@/components/admin/TerritoryAtlas";
-import { DiscoveryPanel, GradeBadge, MaybeInCrm, ScopeSwitch, WhyNowLine } from "@/components/admin/ProspectKit";
+import { DiscoveryPanel, GradeBadge, MaybeInCrm, SCOPE_HINT, ScopeSwitch, WhyNowLine } from "@/components/admin/ProspectKit";
 import { LookalikePanel, LooksLikeBadge, RadarHealthPanel } from "@/components/admin/LookalikeKit";
 import { CountUp, GrowBar, Rise } from "@/components/admin/motion";
 import { AccuracyPanel, StageChip } from "@/components/admin/RadarIntel";
@@ -203,7 +203,13 @@ export default function AdminRadar() {
         </div>
       )}
 
-      <div className="mt-6"><ScopeSwitch scope={scope} onChange={(k) => setParam({ scope: k })} discovery={summary?.discovery} /></div>
+      <div className="mt-6"><ScopeSwitch scope={scope} onChange={(k) => setParam({ scope: k })} discovery={summary?.discovery} />
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="radar-scope-hint">
+          {SCOPE_HINT[scope] || "Every CRM account Radar follows"}.
+          {summary?.discovery?.not_tracked > 0 && scope !== "prospects" && scope !== "aside" && <> Another {summary.discovery.not_tracked.toLocaleString()} CRM accounts aren't followed by Radar.
+            {" "}<Link to="/admin/crm/accounts" className="text-teal hover:underline">See the CRM's accounts</Link>{can("manage") && <> or <Link to="/admin/crm/data?queue=imports" className="text-teal hover:underline">choose which ones Radar follows</Link></>}.</>}
+        </p>
+      </div>
       {scope === "prospects" && <div className="mt-4"><DiscoveryPanel discovery={summary?.discovery} filters={filters} setParam={setParam} /></div>}
 
       {/* Rep bar */}
@@ -283,7 +289,7 @@ export default function AdminRadar() {
         {sel("strength", "All strengths", STRENGTHS.map((s) => <option key={s} value={s}>{s}</option>))}
         {sel("segment", "All sizes", [["target", "Mid-market and enterprise"], ...Object.entries(SEGMENT_LABELS), ["unknown", "Size unknown or unverified"]].map(([k, v]) => <option key={k} value={k}>{v}{summary?.by_segment?.[k] != null ? ` (${summary.by_segment[k]})` : ""}</option>))}
         {sel("industry", "All industries", meta?.industries?.map((i) => <option key={i.key} value={i.key}>{i.label}</option>))}
-        {sel("grade", "All grades", [["AB", "Grades A and B"], ["A", "Grade A"], ["B", "Grade B"], ["C", "Grade C"], ["D", "Grade D"]].map(([k, v]) => <option key={k} value={k}>{v}</option>))}
+        {sel("grade", "All grades", [["AB", "Grades A and B"], ["A", "Grade A"], ["B", "Grade B"], ["C", "Grade C"], ["D", "Grade D"], ["-", "No recent event"], ["D-", "Weak or no recent event"]].map(([k, v]) => <option key={k} value={k}>{v}</option>))}
         {sel("hypothesis", "Any reason", meta?.playbook?.map((p) => <option key={p.key} value={p.key}>{p.label}</option>))}
         <Button size="sm" variant="outline" className="h-9" aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)} data-testid="radar-more-filters"><SlidersHorizontal /> {moreFilters ? "Fewer filters" : "More filters"}{hiddenOn > 0 && !moreFilters && ` (${hiddenOn} on)`}</Button>
         {filters.found_by && <Button size="sm" variant="outline" onClick={() => setParam({ found_by: "" })}>{meta?.found_by?.[filters.found_by] || filters.found_by} ×</Button>}
@@ -370,7 +376,7 @@ export default function AdminRadar() {
                         <Rise as="li" key={a.id} index={i}>
                           <button type="button" onClick={() => openAccount(a.id)} className={cn("grid w-full gap-2 rounded-2xl border bg-card p-4 text-left transition-[border-color,transform] duration-200 hover:border-line/30 motion-safe:hover:-translate-y-0.5 sm:grid-cols-[1fr_auto]", a.fresh !== "seen" ? "border-sky-400/25" : "border-line/10")}>
                             <div className="min-w-0">
-                              <p className="flex flex-wrap items-center gap-2"><span className="font-medium text-foreground">{a.name}</span><GradeBadge prospect={a.prospect} /><LooksLikeBadge twins={a.twins} /><MaybeInCrm match={a.maybe_in_crm} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><FreshTag fresh={a.fresh} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}<NextStep action={a.next_action} /><StageChip journey={a.journey} /><CrmTag crm={a.crm} />{tab === "lookalikes" && a.lookalike && <span className="text-[11px] text-violet-200">{a.lookalike.score}% lookalike</span>}</p>
+                              <p className="flex flex-wrap items-center gap-2"><span className="font-medium text-foreground">{a.name}</span><GradeBadge prospect={a.prospect} /><LooksLikeBadge twins={a.twins} /><MaybeInCrm match={a.maybe_in_crm} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><FreshTag fresh={a.fresh} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}<NextStep action={a.next_action} /><StageChip journey={a.journey} /><CrmTag crm={a.crm} />{a.crm?.match?.level === "check" && <span className="text-[11px] text-amber-200" title={`${a.crm.match.why}. An admin can settle it under Health.`}>Check the CRM match</span>}{tab === "lookalikes" && a.lookalike && <span className="text-[11px] text-violet-200">{a.lookalike.score}% lookalike</span>}</p>
                               <WhyNowLine prospect={a.prospect} />
                               <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                 {(a.signal_types || []).map((t) => <span key={t}>{SIGNAL_LABELS[t] || t}</span>)}

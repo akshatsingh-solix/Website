@@ -35,13 +35,18 @@ export function WhyNowLine({ prospect }) {
   );
 }
 
-const SCOPES = [["prospects", "New prospects", "Companies Radar found that aren't in the CRM"], ["known", "In the CRM", "Accounts sales already has, with their signals"], ["all", "Everything", "Both together"]];
+// Every account is in exactly one group, so the numbers add up to Everything.
+const SCOPES = [["prospects", "New prospects", "Radar has them, the CRM doesn't"], ["both", "In both", "In the CRM, and Radar found them too or has signals on them"], ["crm_only", "CRM only", "In the CRM. Radar hasn't found anything on them yet"],
+  ["aside", "Set aside", "Not in the CRM, but a competitor, excluded, not a fit or already closed"], ["all", "Everything", "All the groups together"]];
+export const SCOPE_HINT = Object.fromEntries(SCOPES.map(([k, , tip]) => [k, tip]));
 export function ScopeSwitch({ scope, onChange, discovery }) {
   const reduce = useReducedMotion();
-  const counts = { prospects: discovery?.prospects, known: discovery?.known, all: discovery?.all };
+  const counts = discovery || {};
+  // "known" is the older name for every CRM account; links that use it still work.
+  const shown = [...SCOPES.filter(([k]) => k !== "aside" || counts.aside > 0 || scope === "aside"), ...(scope === "known" ? [["known", "In the CRM", "In both, and CRM only"]] : [])];
   return (
     <div className="inline-flex flex-wrap rounded-2xl border border-line/15 bg-card p-1" role="group" aria-label="Which accounts" data-testid="radar-scope">
-      {SCOPES.map(([k, label, tip]) => (
+      {shown.map(([k, label, tip]) => (
         <button key={k} type="button" title={tip} aria-pressed={scope === k} onClick={() => onChange(k)} className={cn("relative rounded-xl px-4 py-2 text-sm transition-colors", scope === k ? "text-white" : "text-muted-foreground hover:text-foreground")}>
           {scope === k && <motion.span layoutId={reduce ? undefined : "radar-scope-pill"} className="absolute inset-0 rounded-xl bg-primary" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
           <span className="relative">{label}{counts[k] != null && <CountUp value={counts[k]} className="ml-2 font-mono text-xs opacity-80" />}</span>
@@ -59,14 +64,14 @@ export function DiscoveryPanel({ discovery, filters, setParam }) {
   const max = Math.max(1, ...discovery.hypotheses.map((h) => h.count));
   return (
     <div className="grid gap-6 lg:grid-cols-12" data-testid="radar-discovery">
-      <div className="grid content-start gap-3 sm:grid-cols-3 lg:col-span-5 lg:grid-cols-1">
-        {[["A", "Contact now", "Good fit, fresh reason"], ["B", "Worth a deep dive", "One strong side, check the other"], ["C", "Watch", "Early or thin evidence"]].map(([g, label, sub]) => (
+      <div className="grid content-start gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
+        {[["A", "Contact now", "Good fit, fresh reason"], ["B", "Worth a deep dive", "One strong side, check the other"], ["C", "Watch", "Early or thin evidence"], ["D-", "Weak or no recent event", "Found by Radar, nothing fresh to call about"]].map(([g, label, sub]) => (
           <button key={g} type="button" onClick={() => toggle("grade", g)} className={cn(tile, "flex items-center justify-between gap-3", filters.grade === g ? "border-primary" : "border-line/10 hover:border-line/30")}>
-            <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">Grade {g} · {sub}</span></span>
-            <CountUp value={discovery.grades[g]} className="font-display text-3xl" />
+            <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">{g.length === 1 ? `Grade ${g} · ` : ""}{sub}</span></span>
+            <CountUp value={[...g].reduce((n, x) => n + (discovery.grades[x] || 0), 0)} className="font-display text-3xl" />
           </button>
         ))}
-        <p className="text-xs text-muted-foreground sm:col-span-3 lg:col-span-1">
+        <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-1">
           {discovery.new_7d} found in the last 7 days. Size known for {discovery.size_known} of {discovery.prospects}: {discovery.segments.enterprise} enterprise, {discovery.segments.mid_market} mid-market, {discovery.segments.smb} small. The daily run looks up the rest.
         </p>
       </div>
@@ -81,7 +86,7 @@ export function DiscoveryPanel({ discovery, filters, setParam }) {
               </button>
             </li>
           ))}
-          {!discovery.hypotheses.length && <li className="text-sm text-muted-foreground">Nothing found yet. New companies arrive with the daily run; an admin can also press Run now.</li>}
+          {!discovery.hypotheses.length && <li className="text-sm text-muted-foreground">{discovery.prospects ? "None of these companies has a recent event yet. They are listed below, and the daily run keeps checking them." : "Nothing found yet. New companies arrive with the daily run; an admin can also press Run now."}</li>}
         </ul>
         {discovery.sources.length > 0 && (
           <p className="mt-4 flex flex-wrap gap-2 border-t border-line/10 pt-3 text-xs text-muted-foreground">Found through

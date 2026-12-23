@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, HeartPulse, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { fetchRadarHealth, fetchRadarLookalikes, formatApiError } from "@/lib/adminApi";
+import { decideRadarCrmMatch, fetchRadarHealth, fetchRadarLookalikes, fetchRadarOrigins, formatApiError } from "@/lib/adminApi";
 import { Badge, Panel, ago } from "@/components/admin/kit";
 import { CountUp, GrowBar, Ring, Rise } from "@/components/admin/motion";
 import { cn } from "@/lib/utils";
@@ -114,6 +114,63 @@ export function LookalikePanel({ looksLike, setParam, onOpen }) {
   );
 }
 
+/** Where every account came from, counted from the records, and the CRM matches a person should settle. */
+function OriginsPanel() {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [all, setAll] = useState(false);
+  const load = () => fetchRadarOrigins().then((x) => { setD(x); setError(""); }).catch((e) => setError(formatApiError(e)));
+  useEffect(() => { load(); }, []);
+  if (error) return <Panel title="Where accounts come from"><p className="text-sm text-muted-foreground">{error}</p></Panel>;
+  if (!d) return <Spinner />;
+  const decide = async (r, same) => {
+    setBusy(r.id);
+    try {
+      await decideRadarCrmMatch(r.id, r.crm.id, same);
+      toast.success(same ? `${r.name} stays tied to the CRM` : `${r.name} is now its own account`);
+      await load();
+    } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
+  };
+  const cols = [["prospects", "New prospects"], ["both", "In both"], ["crm_only", "CRM only"], ["aside", "Set aside"], ["total", "Total"]];
+  const rows = [["Found by Radar", d.found_by_radar], ["Added by the CRM sync", { crm_only: d.groups.crm_only - d.found_by_radar.crm_only, both: d.groups.both - d.found_by_radar.both, prospects: 0, aside: 0, total: d.added_by_crm_sync.total }], ["Everything", { ...d.groups, total: d.accounts }]];
+  const f = d.first_radar_import;
+  const review = all ? d.review : d.review.slice(0, 8);
+  return (
+    <Panel title="Where accounts come from" sub="Counted from the records themselves: Radar's signals, the import history and the CRM.">
+      <div className="overflow-x-auto" data-testid="radar-origins">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-2 font-normal" />{cols.map(([k, l]) => <th key={k} className="py-2 text-right font-normal">{l}</th>)}</tr></thead>
+          <tbody>{rows.map(([label, r]) => <tr key={label} className="border-t border-line/10"><td className="py-2 font-medium">{label}</td>{cols.map(([k]) => <td key={k} className="py-2 text-right font-mono tabular-nums">{(r[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+      <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
+        {f.total > 0 && <li>Radar's first import held {f.total.toLocaleString()} accounts. {f.still_here.toLocaleString()} are still here: {f.prospects} new prospects, {f.both} also in the CRM, {f.aside} set aside.</li>}
+        <li>Of the accounts Radar found that are tied to the CRM, {d.matches.sure} are certain and {d.matches.check + d.matches.no} need a look.</li>
+        <li>{d.crm.tied_to_radar.toLocaleString()} of {d.crm.accounts.toLocaleString()} CRM accounts are followed by Radar. {d.crm.with_deals_missing_from_radar > 0 ? `${d.crm.with_deals_missing_from_radar} with deals are still missing.` : "None with a deal is missing."}</li>
+        {d.doubles > 0 && <li>{d.doubles} CRM accounts have two Radar accounts: {d.double_names.slice(0, 3).map((n) => n.join(" and ")).join("; ")}.</li>}
+        {d.prospects_like_a_crm_name > 0 && <li>{d.prospects_like_a_crm_name} new prospects have nearly the same name as a CRM account. They carry a "Check CRM" tag.</li>}
+        {d.signals_without_an_account > 0 && <li>Radar holds signals for {d.signals_without_an_account} accounts that no longer exist.</li>}
+      </ul>
+      {d.review.length > 0 && (
+        <div className="mt-5 border-t border-line/10 pt-4">
+          <p className="text-sm font-medium">Are these the same company?</p>
+          <p className="text-xs text-muted-foreground">Radar found the first one; the CRM has the second. Your answer is kept.</p>
+          <ul className="mt-3 space-y-2">
+            {review.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line/10 p-3 text-sm">
+                <span className="min-w-0"><b className="font-medium">{r.name}</b>{r.website && <span className="text-muted-foreground"> ({r.website})</span>} and <b className="font-medium">{r.crm.name}</b>{r.crm.website && <span className="text-muted-foreground"> ({r.crm.website})</span>}<span className="block text-xs text-muted-foreground">{r.why}</span></span>
+                <span className="flex gap-2"><Button size="sm" variant="outline" disabled={!!busy} onClick={() => decide(r, true)}>Same company</Button><Button size="sm" variant="ghost" disabled={!!busy} onClick={() => decide(r, false)}>Different</Button></span>
+              </li>
+            ))}
+          </ul>
+          {d.review.length > review.length && <Button size="sm" variant="ghost" className="mt-2" onClick={() => setAll(true)}>Show all {d.review.length}</Button>}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 /** Radar's health: counts and percentages only, so it can be copied out to get help. */
 export function RadarHealthPanel() {
   const [d, setD] = useState(null);
@@ -131,6 +188,7 @@ export function RadarHealthPanel() {
           : <p className="text-sm text-muted-foreground">Nothing needs fixing right now.</p>}
         <p className="mt-3 text-xs text-muted-foreground">Last run {d.last_run.at ? `${ago(d.last_run.at)} (${d.last_run.status})` : "not recorded"}. Average confidence in the facts shown: {d.facts.average_confidence ?? "not known yet"}{d.facts.average_confidence != null && "%"}.</p>
       </Panel>
+      <OriginsPanel />
       <div className="grid gap-6 lg:grid-cols-3">
         {Object.entries(d.groups).map(([name, g]) => (
           <Panel key={name} title={name} sub={`${g.accounts.toLocaleString()} accounts`}>
