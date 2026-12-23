@@ -64,7 +64,7 @@ export const AdminAuthProvider = ({ children }) => {
   // Answers the user, or { mfa_required, mfa_token } when an authenticator code is needed next.
   const login = useCallback(async (email, password) => {
     const data = await adminLogin(email, password);
-    if (data.mfa_required || data.password_change_required) return data;
+    if (data.mfa_required || data.password_change_required || data.passkey_required) return data;
     return start(data);
   }, [start]);
 
@@ -73,7 +73,16 @@ export const AdminAuthProvider = ({ children }) => {
     setUser(false);
   }, [setUser]);
 
-  return <AdminContext.Provider value={{ user, login, start, logout }}>{children}</AdminContext.Provider>;
+  // Read the profile again (after adding a passkey or an authenticator app, or when the server says two-step is due).
+  const refresh = useCallback(() => adminMe().then(setUser).catch(() => {}), [setUser]);
+  useEffect(() => {
+    let last = 0;  // background reads refused all at once: read the profile once, not once each
+    const onDue = () => { if (Date.now() - last > 10000) { last = Date.now(); refresh(); } };
+    window.addEventListener("solix:two-step-setup", onDue);
+    return () => window.removeEventListener("solix:two-step-setup", onDue);
+  }, [refresh]);
+
+  return <AdminContext.Provider value={{ user, login, start, logout, refresh }}>{children}</AdminContext.Provider>;
 };
 
 export const useAdmin = () => useContext(AdminContext);

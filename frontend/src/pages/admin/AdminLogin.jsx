@@ -47,6 +47,7 @@ export default function AdminLogin() {
       const r = await login(email.trim(), password);
       if (r?.password_change_required) { setChangeToken(r.change_token); setPw({ one: "", two: "" }); setCaptcha(null); setPassword(""); setMode("newpw"); return; }
       if (r?.mfa_required) { setMfaToken(r.mfa_token); setCode(""); setPassword(""); setMode("code"); return; }
+      if (r?.passkey_required) { setPassword(""); setError("Your account signs in with a passkey. Choose \"Sign in with a passkey\" below."); return; }
       go();
     });
   };

@@ -20,6 +20,7 @@ import { SidebarContents } from "@/components/admin/Sidebar";
 import { JourneyBar } from "@/components/admin/JourneyBar";
 import { NotificationBell } from "@/components/admin/NotificationBell";
 import { SolDock } from "@/components/admin/crm/SolDock";
+import { ConfirmItsYou, TwoStepNotice, TwoStepWall } from "@/components/admin/TwoStep";
 
 export { visibleLinks } from "@/components/admin/nav";
 
@@ -212,20 +213,21 @@ export default function AdminLayout() {
               <RouteErrorBoundary>
                 {/* Keyed on the internal-traffic view: the page remounts and reloads its numbers, whose reads carry the view. */}
                 <Suspense key={internalView} fallback={<div className="min-h-[50vh]" aria-busy="true" />}>
-                  {blocked ? (
+                  {user?.two_step?.required && !user.two_step.has ? <TwoStepWall /> : blocked ? (
                     <div className="mx-auto max-w-md py-24 text-center" data-testid="admin-no-access">
                       <p className="font-display text-lg">You don't have access to {blocked.label}</p>
                       <p className="mt-2 text-sm text-muted-foreground">An admin can give you access in Settings, under Access.</p>
                       <Link to={links[0]?.to || "/admin/settings"} className="mt-4 inline-block text-sm text-primary-ink underline">Go to {links[0]?.label || "Settings"}</Link>
                     </div>
                   ) : (
-                    <Outlet />
+                    <><TwoStepNotice /><Outlet /></>
                   )}
                 </Suspense>
               </RouteErrorBoundary>
             </motion.div>
           </SafePresence>
         </main>
+        <ConfirmItsYou />
       </div>
 
       <SolDock pageTitle={here?.label} />
