@@ -125,7 +125,7 @@ export default function AdminRadar() {
   const runNow = async () => {
     setBusy("run");
     try {
-      await runRadar(["collect", "score", "research"]);
+      await runRadar(["collect", "enrich", "score", "research"]);
       toast.success("Radar run started. New signals appear here as they land (a few minutes).");
     } catch (e) {
       toast.error(formatApiError(e));
