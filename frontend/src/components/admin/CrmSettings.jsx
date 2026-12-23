@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   cancelCrmImport, fetchCore, fetchCrmImports, fetchCrmSettings, formatApiError, importCrmUpload, previewCrmUpload, relinkCrm,
-  resumeCrmImport, saveCore, saveCrmSettings, setCoreOwner, uploadCrmFile,
+  approveCrmImport, rejectCrmImport, resumeCrmImport, saveCore, saveCrmSettings, setCoreOwner, uploadCrmFile,
 } from "@/lib/adminApi";
-import { Badge, ago, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
+import { Badge, ago, fmtDateTime, hasCore, inputCls, isManagerUser, selectCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 
 export { hasCore } from "@/components/admin/kit";
@@ -29,8 +29,8 @@ const Card = ({ id, icon: Icon, title, sub, children, testId }) => (
 const OBJ_LABEL = { deal: "Deals", company: "Companies", contact: "Contacts", links: "Links" };
 // What an import file can hold. "Links" is only a job label (a relink run), never a file type.
 const IMPORT_OBJECTS = ["deal", "company", "contact"];
-const STATUS_TONE = { done: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", failed: "border-red-400/40 bg-red-400/10 text-red-200", running: "border-sky-400/40 bg-sky-400/10 text-sky-200", linking: "border-sky-400/40 bg-sky-400/10 text-sky-200", queued: "border-line/15 bg-line/5 text-muted-foreground", cancelled: "border-line/15 bg-line/5 text-muted-foreground", stalled: "border-amber-400/40 bg-amber-400/10 text-amber-200" };
-const STATUS_LABEL = { done: "Done", failed: "Failed", running: "Importing", linking: "Linking", queued: "Waiting", cancelled: "Stopped", stalled: "Stopped: server restarted" };
+const STATUS_TONE = { awaiting_approval: "border-amber-400/40 bg-amber-400/10 text-amber-200", rejected: "border-line/15 bg-line/5 text-muted-foreground", done: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", failed: "border-red-400/40 bg-red-400/10 text-red-200", running: "border-sky-400/40 bg-sky-400/10 text-sky-200", linking: "border-sky-400/40 bg-sky-400/10 text-sky-200", queued: "border-line/15 bg-line/5 text-muted-foreground", cancelled: "border-line/15 bg-line/5 text-muted-foreground", stalled: "border-amber-400/40 bg-amber-400/10 text-amber-200" };
+const STATUS_LABEL = { awaiting_approval: "Waiting for an admin", rejected: "Declined", done: "Done", failed: "Failed", running: "Importing", linking: "Linking", queued: "Waiting", cancelled: "Stopped", stalled: "Stopped: server restarted" };
 const ACTIVE = ["queued", "running", "linking"];
 
 // --- Import ----------------------------------------------------------------------------------------------------------
@@ -147,7 +147,9 @@ const Importer = ({ onDone }) => {
 const n = (v) => (v || 0).toLocaleString();
 
 const ImportRow = ({ j, onChange }) => {
+  const { user } = useAdmin();
   const [busy, setBusy] = useState("");
+  const canApprove = hasCore(user, "crm_data") && user?.role === "admin";
   const status = j.stalled ? "stalled" : j.status;
   const c = j.counts || {};
   const total = j.total_rows || 0;
@@ -156,7 +158,13 @@ const ImportRow = ({ j, onChange }) => {
   const act = async (kind) => {
     setBusy(kind);
     try {
-      if (kind === "resume") { await resumeCrmImport(j.id); toast.success("Continuing from where it stopped"); } else { await cancelCrmImport(j.id); toast.success("Stopped"); }
+      if (kind === "resume") { await resumeCrmImport(j.id); toast.success("Continuing from where it stopped"); }
+      else if (kind === "approve") { await approveCrmImport(j.id); toast.success("Approved: it runs now"); }
+      else if (kind === "reject") {
+        const note = window.prompt("Why decline it? (optional, the uploader sees this)");
+        if (note === null) return;
+        await rejectCrmImport(j.id, note || undefined); toast.success("Declined: nothing from the file was applied");
+      } else { await cancelCrmImport(j.id); toast.success("Stopped"); }
       onChange();
     } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
   };
@@ -167,8 +175,12 @@ const ImportRow = ({ j, onChange }) => {
         <span className="flex items-center gap-2">
           {c.rows ? <span className="font-mono text-xs text-muted-foreground">{n(c.rows)} rows · {n(c.added)} new · {n(c.updated)} changed</span> : null}
           <Badge className={STATUS_TONE[status] || STATUS_TONE.queued} title={j.error || j.warning}>{STATUS_LABEL[status] || status}</Badge>
-          {j.can_resume && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act("resume")} data-testid="crm-import-resume">{busy === "resume" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Resume</Button>}
-          {["queued", "running"].includes(j.status) && !j.stalled && <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => act("cancel")}>Stop</Button>}
+          {j.can_resume && canApprove && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act("resume")} data-testid="crm-import-resume">{busy === "resume" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Resume</Button>}
+          {["queued", "running"].includes(j.status) && !j.stalled && canApprove && <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => act("cancel")}>Stop</Button>}
+          {j.status === "awaiting_approval" && canApprove && <>
+            <Button size="sm" disabled={!!busy} onClick={() => act("approve")} data-testid="crm-import-approve">{busy === "approve" ? <Loader2 className="animate-spin" /> : null} Approve</Button>
+            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => act("reject")} data-testid="crm-import-reject">Decline</Button>
+          </>}
         </span>
       </div>
       {j.status === "running" && pct !== null && (
@@ -179,6 +191,8 @@ const ImportRow = ({ j, onChange }) => {
       )}
       {j.status === "linking" && !j.stalled && <p className="mt-1 text-xs text-muted-foreground">Rows are in. Connecting companies, contacts, deals, Radar and leads: this can take a few minutes.</p>}
       {j.stalled && <p className="mt-1 text-xs text-amber-200">The server restarted during this import. It continues on its own within a few minutes, or press Resume. Rows already in are kept.</p>}
+      {j.status === "awaiting_approval" && <p className="mt-1 text-xs text-muted-foreground">Uploaded by {j.by}. Nothing from it is applied until an admin approves it.</p>}
+      {j.status === "rejected" && j.review_note && <p className="mt-1 text-xs text-muted-foreground">Declined by {j.approved_by}: {j.review_note}</p>}
       {j.status === "failed" && j.error && <p className="mt-1 text-xs text-red-200">{j.error}</p>}
       {j.warning && <p className="mt-1 text-xs text-amber-200">{j.warning}</p>}
       {j.resumed_from ? <p className="mt-1 text-xs text-muted-foreground">Continued from row {n(j.resumed_from)}.</p> : null}
@@ -195,8 +209,10 @@ export const CrmDataCard = () => {
   const [imports, setImports] = useState([]);
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState("");
-  const canEdit = hasCore(user, "crm_data");
-  const load = () => Promise.all([fetchCrmImports(), fetchCrmSettings()]).then(([i, s]) => { setImports(Array.isArray(i) ? i : i.items || []); setCfg(s); }).catch(() => {});
+  const admin = hasCore(user, "crm_data") && user?.role === "admin";
+  const manager = isManagerUser(user);  // uploads files; each import waits for an admin
+  const canEdit = admin || manager;
+  const load = () => Promise.all([fetchCrmImports(), admin ? fetchCrmSettings() : Promise.resolve(null)]).then(([i, s]) => { setImports(Array.isArray(i) ? i : i.items || []); setCfg(s); }).catch(() => {});
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!imports.some((j) => ACTIVE.includes(j.status))) return undefined;
@@ -214,7 +230,8 @@ export const CrmDataCard = () => {
   };
   const relink = async () => { setBusy("relink"); try { await relinkCrm(); toast.success("Rebuilding links: progress shows in the list above"); load(); } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); } };
   return (
-    <Card id="crm-data" icon={Database} title="CRM data" sub="Digiprise exports, and the rules Radar and EchoLocate follow" testId="crm-data-card">
+    <Card id="crm-data" icon={Database} title="CRM data" sub={admin ? "Digiprise exports, and the rules Radar and EchoLocate follow" : "Digiprise exports"} testId="crm-data-card">
+      {manager && <p className="mb-3 text-sm text-muted-foreground">Your imports run once an admin approves them. You'll get a note in your CRM inbox either way.</p>}
       <Importer onDone={load} />
       {imports.length > 0 && <div className="mt-4"><ImportHistory items={imports} onChange={load} /></div>}
       {cfg && (

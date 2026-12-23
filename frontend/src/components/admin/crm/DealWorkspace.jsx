@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { CustomFieldsBox } from "@/components/admin/crm/CustomFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -448,6 +449,7 @@ export const DealWorkspace = ({ dealId, compact, onClose }) => {
             <p className="text-sm">{d.next_step || <span className="text-muted-foreground">No next step set.</span>}{canEdit && <Button size="sm" variant="ghost" className="ml-2" onClick={() => setEditOpen(true)}><Pencil className="h-3.5 w-3.5" /></Button>}</p>
             <div className="mt-3"><Tasks dealId={d.id} tasks={tasks === undefined ? [] : tasks} onChanged={loadWork} onAdd={canEdit ? () => crm.newRecord?.("task", { deal_id: d.id, label: d.name, onCreated: loadWork }) : null} /></div>
           </Panel>
+          <CustomFieldsBox obj="deal" record={d} canEdit={canEdit} />
           <Panel title="Timeline" sub="Stage moves, amount and line changes, notes, calls and emails.">
             <Timeline events={events} canEdit={canEdit} onNote={(note) => patch({ note })} />
           </Panel>

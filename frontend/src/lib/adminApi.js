@@ -435,6 +435,8 @@ export const fetchCrmSettings = () => adminApi.get("/admin/crm/settings", { fres
 export const saveCrmSettings = (body) => adminApi.put("/admin/crm/settings", body).then((r) => r.data);
 export const fetchCrmImports = () => adminApi.get("/admin/crm/imports", { fresh: true }).then((r) => r.data);
 export const relinkCrm = () => adminApi.post("/admin/crm/relink").then((r) => r.data);
+export const approveCrmImport = (id, note) => adminApi.post(`/admin/crm/imports/${id}/approve`, { note }).then((r) => r.data);
+export const rejectCrmImport = (id, note) => adminApi.post(`/admin/crm/imports/${id}/reject`, { note }).then((r) => r.data);
 export const resumeCrmImport = (id) => adminApi.post(`/admin/crm/imports/${id}/resume`).then((r) => r.data);
 export const cancelCrmImport = (id) => adminApi.post(`/admin/crm/imports/${id}/cancel`).then((r) => r.data);
 export const fetchCrmStatus = () => adminApi.get("/admin/crm/status", { fresh: true }).then((r) => r.data);
@@ -638,3 +640,12 @@ export const fetchInboxPrefs = () => adminApi.get("/admin/inbox/prefs", { fresh:
 export const saveInboxPrefs = (prefs, digest) => adminApi.put("/admin/inbox/prefs", {
   kinds: Object.fromEntries(Object.entries(prefs || {}).map(([k, v]) => [k, v !== "off" && v !== false])), ...(digest !== undefined ? { digest } : {}),
 }).then((r) => inboxPrefsOut(r.data));
+
+// Custom CRM fields (admins add and remove them; a removed field is kept 30 days and can be restored).
+export const fetchCrmFields = () => adminApi.get("/admin/crm/fields", { fresh: true }).then((r) => r.data);
+export const addCrmField = (body) => adminApi.post("/admin/crm/fields", body).then((r) => r.data);
+export const changeCrmField = (obj, key, body) => adminApi.patch(`/admin/crm/fields/${obj}/${key}`, body).then((r) => r.data);
+export const removeCrmField = (obj, key) => adminApi.delete(`/admin/crm/fields/${obj}/${key}`).then((r) => r.data);
+export const fetchCrmFieldBackups = () => adminApi.get("/admin/crm/fields/backups", { fresh: true }).then((r) => r.data);
+export const restoreCrmField = (id) => adminApi.post(`/admin/crm/fields/backups/${id}/restore`).then((r) => r.data);
+export const saveCustomValues = (obj, id, values) => adminApi.put(`/admin/crm/custom/${obj}/${id}`, { values }).then((r) => r.data);

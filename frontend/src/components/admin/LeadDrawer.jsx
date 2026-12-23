@@ -34,6 +34,7 @@ const Row = ({ label, children }) => (children ? (
   </div>
 ) : null);
 
+const SALES_STAGES = ["mql", "sal", "sql", "opportunity", "won"];
 const KIND_ICON = { chat: Bot, form: FileText, stage: Sparkles, email: Mail, outbound: Send, activity: History, attended: CalendarCheck };
 
 const TimelineItem = ({ t }) => {
@@ -73,7 +74,7 @@ const TimelineItem = ({ t }) => {
 export function LeadDrawer({ id, meta, onClose, onChanged }) {
   const can = useCan();
   const [data, setData] = useState(null);
-  const [form, setForm] = useState({ stage: "lead", owner: "", notes: "", tags: "", reason: "" });
+  const [form, setForm] = useState({ stage: "lead", owner: "", product: "", notes: "", tags: "", reason: "" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -82,19 +83,19 @@ export function LeadDrawer({ id, meta, onClose, onChanged }) {
     fetchLead(id)
       .then((d) => {
         setData(d);
-        setForm({ stage: d.lead.stage || "lead", owner: d.lead.owner || "", notes: d.lead.notes || "", tags: (d.lead.tags || []).join(", "), reason: "" });
+        setForm({ stage: d.lead.stage || "lead", owner: d.lead.owner || "", product: d.lead.product || "", notes: d.lead.notes || "", tags: (d.lead.tags || []).join(", "), reason: "" });
       })
       .catch((e) => toast.error(formatApiError(e)));
   }, [id]);
 
   const lead = data?.lead;
   const threshold = meta?.settings?.mql_threshold ?? 45;
-  const dirty = lead && (form.stage !== (lead.stage || "lead") || form.owner !== (lead.owner || "") || form.notes !== (lead.notes || "") || form.tags !== (lead.tags || []).join(", "));
+  const dirty = lead && (form.stage !== (lead.stage || "lead") || form.owner !== (lead.owner || "") || form.product !== (lead.product || "") || form.notes !== (lead.notes || "") || form.tags !== (lead.tags || []).join(", "));
 
   const save = async () => {
     setSaving(true);
     try {
-      await patchLead(lead.id, { stage: form.stage, owner: form.owner, notes: form.notes, tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean), reason: form.reason || undefined });
+      await patchLead(lead.id, { stage: form.stage, owner: form.owner, product: form.product, notes: form.notes, tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean), reason: form.reason || undefined });
       toast.success("Lead updated");
       const d = await fetchLead(lead.id);
       setData(d);
@@ -194,7 +195,20 @@ export function LeadDrawer({ id, meta, onClose, onChanged }) {
                       {form.owner && !meta?.owners?.some((o) => o.email === form.owner) && <option value={form.owner}>{form.owner}</option>}
                     </select>
                   </label>
+                  <label className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground sm:col-span-2">Product
+                    <select value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })} className={cn(selectCls, "mt-1 w-full")} data-testid="lead-product-select">
+                      <option value="">Not tagged{lead.primary_product ? ` (suggested: ${productName(lead.primary_product)})` : ""}</option>
+                      {meta?.lines?.map((l) => (
+                        <optgroup key={l.key} label={l.label}>{l.products.map((p) => <option key={p} value={p}>{productName(p)}</option>)}</optgroup>
+                      ))}
+                    </select>
+                  </label>
                 </div>
+                {SALES_STAGES.includes(form.stage) && (!form.product || !form.owner) && (
+                  <p className="mt-1.5 text-[11px] text-amber-300" data-testid="lead-needs-tagging">
+                    A lead reaches sales only with a product and an owner. Pick {[!form.product && "a product", !form.owner && "an owner"].filter(Boolean).join(" and ")}.
+                  </p>
+                )}
                 <p className="mt-1.5 text-[11px] text-muted-foreground">{STAGE_HELP[form.stage]}</p>
                 {lead.bdr && (
                   <p className="mt-1 text-[11px] text-muted-foreground" data-testid="lead-bdr">

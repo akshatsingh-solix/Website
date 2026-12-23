@@ -187,6 +187,9 @@ export const useCan = () => {
   };
 };
 
+// A sales user marked Manager or Executive (Settings > Team > Access): the server's permissions.is_manager.
+export const isManagerUser = (user) => user?.role === "sales" && ["manager", "executive"].includes(user?.seniority);
+
 export const ROLE_LABELS = { admin: "Admin", sales: "Sales", editor: "Content editor", viewer: "Leadership", compliance: "Compliance" };
 
 // Re-runs `refresh` every `ms` while this admin tab is visible, and as soon as

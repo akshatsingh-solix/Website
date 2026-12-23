@@ -12,7 +12,7 @@ import { LeadDrawer } from "@/components/admin/LeadDrawer";
 import { InternalBadge, InternalViewNote } from "@/components/admin/InternalTraffic";
 
 const PAGE_SIZE = 25;
-const FILTER_KEYS = ["q", "line", "product", "stage", "owner", "channel", "country", "industry", "min_score", "date_field", "date_from", "date_to", "active_days", "linked"];
+const FILTER_KEYS = ["q", "line", "product", "stage", "owner", "channel", "country", "industry", "min_score", "date_field", "date_from", "date_to", "active_days", "linked", "tagging"];
 const SORTS = [
   { key: "score", label: "Highest score" },
   { key: "recent", label: "Most recent activity" },
@@ -26,6 +26,8 @@ const presets = (threshold) => [
   { id: "mql", name: "MQLs to work", filters: { stage: "mql" }, sort: "mql" },
   { id: "hot", name: "Hot this week", filters: { active_days: "7", min_score: String(threshold) }, sort: "recent" },
   { id: "unassigned", name: "Unassigned MQLs", filters: { stage: "mql", owner: "unassigned" } },
+  // MQL or later with no product or no owner chosen by a person: they can't move on in sales until tagged.
+  { id: "tagging", name: "Needs tagging", filters: { tagging: "needed" }, sort: "mql" },
   { id: "pipeline", name: "SQL & pipeline", filters: { stage: "sql_plus" }, sort: "recent" },
 ];
 

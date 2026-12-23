@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { CustomFieldsBox } from "@/components/admin/crm/CustomFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -258,7 +259,7 @@ const Account = ({ data, reload }) => {
               )
             )}
             {tab === "activity" && <RecordTimeline query={{ company_id: c.id }} canEdit={canEdit} title={c.name} />}
-            {tab === "details" && <Details details={data.details} />}
+            {tab === "details" && <div className="space-y-4"><Details details={data.details} /><CustomFieldsBox obj="company" record={c} canEdit={canEdit} /></div>}
             {tab === "links" && <LinksPanel obj="company" id={c.id} links={data.links} canEdit={canEdit} onChanged={reload} />}
           </Panel>
         </div>
@@ -588,7 +589,7 @@ const Contact = ({ data, reload }) => {
             ]} />
             {tab === "deals" && <Deals deals={data.deals} roles={roles} canEdit={canEdit} onRole={setRole} onPrimary={setPrimary} />}
             {tab === "timeline" && <RecordTimeline query={{ contact_id: c.id }} canEdit={canEdit} title={c.name} reloadKey={tlKey} />}
-            {tab === "details" && <Details details={data.details} />}
+            {tab === "details" && <div className="space-y-4"><Details details={data.details} /><CustomFieldsBox obj="contact" record={c} canEdit={canEdit} /></div>}
             {tab === "links" && <LinksPanel obj="contact" id={c.id} links={data.links} canEdit={canEdit} onChanged={reload} />}
           </Panel>
         </div>
