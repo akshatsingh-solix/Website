@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Badge, ago, fmtDateTime, inputCls, useCan, useLiveRefresh } from "@/components/admin/kit";
+import { Badge, ago, fmtDateTime, hasCore, inputCls, useCan, useLiveRefresh } from "@/components/admin/kit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 import { InternalBadge, InternalToggle, InternalViewNote } from "@/components/admin/InternalTraffic";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SolControlTab, SolKnowledgeTab, SolQualityTab } from "@/components/admin/SolControl";
@@ -165,10 +166,13 @@ const ConversationsTab = () => {
 };
 
 export default function AdminConversations() {
+  const { user } = useAdmin();
+  // Sol's AI models are the owner's (or an admin's the owner shared AI tools with): others don't see Control.
+  const control = user?.role === "admin" && hasCore(user, "ai_tools");
   // ?tab=control opens a tab directly (the "Sol for CRM is not ready" card links here).
   const [tab, setTab] = useState(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    return ["conversations", "control", "knowledge", "quality"].includes(t) ? t : "conversations";
+    return ["conversations", "knowledge", "quality", ...(control ? ["control"] : [])].includes(t) ? t : "conversations";
   });
   return (
     <div data-testid="admin-conversations-page">
@@ -177,12 +181,12 @@ export default function AdminConversations() {
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList className="flex-wrap">
           <TabsTrigger value="conversations">Conversations</TabsTrigger>
-          <TabsTrigger value="control" data-testid="sol-tab-control">Control</TabsTrigger>
+          {control && <TabsTrigger value="control" data-testid="sol-tab-control">Control</TabsTrigger>}
           <TabsTrigger value="knowledge" data-testid="sol-tab-knowledge">Knowledge</TabsTrigger>
           <TabsTrigger value="quality" data-testid="sol-tab-quality">Quality</TabsTrigger>
         </TabsList>
         <TabsContent value="conversations"><ConversationsTab /></TabsContent>
-        <TabsContent value="control" className="mt-4">{tab === "control" && <SolControlTab />}</TabsContent>
+        <TabsContent value="control" className="mt-4">{tab === "control" && control && <SolControlTab />}</TabsContent>
         <TabsContent value="knowledge" className="mt-4">{tab === "knowledge" && <SolKnowledgeTab />}</TabsContent>
         <TabsContent value="quality" className="mt-4">{tab === "quality" && <SolQualityTab />}</TabsContent>
       </Tabs>
