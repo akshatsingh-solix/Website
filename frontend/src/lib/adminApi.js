@@ -430,6 +430,8 @@ export const saveLearningSettings = (body) => adminApi.put("/admin/outbound/lear
 
 // Data accuracy (Radar), product fit, persona first touch and the weekly intelligence review.
 export const confirmAccountFields = (id, fields, audit = false) => adminApi.post(`/admin/radar/accounts/${id}/confirm`, { fields, audit }).then((r) => r.data);
+export const fetchRadarLookalikes = () => adminApi.get("/admin/radar/lookalikes").then((r) => r.data);
+export const fetchRadarHealth = () => adminApi.get("/admin/radar/health", { fresh: true }).then((r) => r.data);
 export const fetchAccuracy = (days = 90) => adminApi.get("/admin/radar/accuracy", { params: { days }, fresh: true }).then((r) => r.data);
 export const fetchAccuracyAudit = (n = 15) => adminApi.get("/admin/radar/accuracy/audit", { params: { n }, fresh: true }).then((r) => r.data);
 export const fetchContactBrief = (id) => adminApi.get(`/admin/outbound/contacts/${id}/brief`, { fresh: true, timeout: 60000 }).then((r) => r.data);

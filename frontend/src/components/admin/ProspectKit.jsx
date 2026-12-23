@@ -1,5 +1,6 @@
 // Prospect finding: the companies Radar found that the CRM doesn't have, why now, which product, and how to open.
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Copy, ExternalLink, Lightbulb, Loader2, Target, ThumbsUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { addOpenerExample, deleteOpenerExample, fetchOpenerStyle, formatApiError, saveOpenerStyle } from "@/lib/adminApi";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Badge, Panel, canAccess, fmtDate } from "@/components/admin/kit";
+import { CountUp, GrowBar } from "@/components/admin/motion";
 import { cn } from "@/lib/utils";
 
 const GRADE_TONE = {
@@ -35,12 +37,14 @@ export function WhyNowLine({ prospect }) {
 
 const SCOPES = [["prospects", "New prospects", "Companies Radar found that aren't in the CRM"], ["known", "In the CRM", "Accounts sales already has, with their signals"], ["all", "Everything", "Both together"]];
 export function ScopeSwitch({ scope, onChange, discovery }) {
+  const reduce = useReducedMotion();
   const counts = { prospects: discovery?.prospects, known: discovery?.known, all: discovery?.all };
   return (
     <div className="inline-flex flex-wrap rounded-2xl border border-line/15 bg-card p-1" role="group" aria-label="Which accounts" data-testid="radar-scope">
       {SCOPES.map(([k, label, tip]) => (
-        <button key={k} type="button" title={tip} aria-pressed={scope === k} onClick={() => onChange(k)} className={cn("rounded-xl px-4 py-2 text-sm", scope === k ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground")}>
-          {label}{counts[k] != null && <span className="ml-2 font-mono text-xs tabular-nums opacity-80">{counts[k]}</span>}
+        <button key={k} type="button" title={tip} aria-pressed={scope === k} onClick={() => onChange(k)} className={cn("relative rounded-xl px-4 py-2 text-sm transition-colors", scope === k ? "text-white" : "text-muted-foreground hover:text-foreground")}>
+          {scope === k && <motion.span layoutId={reduce ? undefined : "radar-scope-pill"} className="absolute inset-0 rounded-xl bg-primary" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
+          <span className="relative">{label}{counts[k] != null && <CountUp value={counts[k]} className="ml-2 font-mono text-xs opacity-80" />}</span>
         </button>
       ))}
     </div>
@@ -59,7 +63,7 @@ export function DiscoveryPanel({ discovery, filters, setParam }) {
         {[["A", "Contact now", "Good fit, fresh reason"], ["B", "Worth a deep dive", "One strong side, check the other"], ["C", "Watch", "Early or thin evidence"]].map(([g, label, sub]) => (
           <button key={g} type="button" onClick={() => toggle("grade", g)} className={cn(tile, "flex items-center justify-between gap-3", filters.grade === g ? "border-primary" : "border-line/10 hover:border-line/30")}>
             <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">Grade {g} · {sub}</span></span>
-            <span className="font-display text-3xl tabular-nums">{discovery.grades[g]}</span>
+            <CountUp value={discovery.grades[g]} className="font-display text-3xl" />
           </button>
         ))}
         <p className="text-xs text-muted-foreground sm:col-span-3 lg:col-span-1">
@@ -72,7 +76,7 @@ export function DiscoveryPanel({ discovery, filters, setParam }) {
             <li key={h.key}>
               <button type="button" onClick={() => toggle("hypothesis", h.key)} aria-pressed={filters.hypothesis === h.key} className={cn("grid w-full grid-cols-[minmax(130px,240px)_1fr_auto] items-center gap-3 text-left text-sm", filters.hypothesis === h.key && "text-teal")}>
                 <span className="truncate" title={h.label}>{h.label}</span>
-                <span className="h-2 overflow-hidden rounded-full bg-line/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${(h.count / max) * 100}%` }} /></span>
+                <GrowBar value={(h.count / max) * 100} />
                 <span className="font-mono text-xs tabular-nums">{h.count}</span>
               </button>
             </li>

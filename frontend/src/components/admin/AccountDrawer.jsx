@@ -17,6 +17,7 @@ import { buildBrief, saveBrief } from "@/lib/radarBrief";
 import { CHANNEL_LABELS, StageBadge, canAccess, fmtDate, fmtDateTime, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { GradeBadge, OpenerIdeas, WhyNowCard } from "@/components/admin/ProspectKit";
+import { TwinsCard } from "@/components/admin/LookalikeKit";
 import { CommitteeCard, FirstTouchButton, JourneyCard, PitchPlan, QualityCard } from "@/components/admin/RadarIntel";
 import { AccountStatus, BASIS_LABELS, DiveBadge, Highlight, RepRule, SCORE_PART_LABELS, SEGMENT_LABELS, SegmentBadge, SIGNAL_LABELS, SIZE_SOURCE_LABELS, SIZE_STATUS_LABELS, STATUS_LABELS, StrengthBadge, useHighlighter } from "@/components/admin/radarKit";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ const Row = ({ label, children }) => (children || children === 0 ? (
 
 const EMAIL_TONE = { valid: "text-emerald-300", mx_only: "text-amber-300", catch_all: "text-amber-300", risky: "text-amber-300", invalid: "text-red-300", unknown: "text-muted-foreground", unchecked: "text-muted-foreground", missing: "text-muted-foreground" };
 
-export function AccountDrawer({ id, meta, onClose, onChanged }) {
+export function AccountDrawer({ id, meta, onClose, onChanged, onOpen }) {
   const can = useCan();
   const { user } = useAdmin();
   const hl = useHighlighter(meta?.highlight);
@@ -145,6 +146,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged }) {
                   </div>
                 )}
                 <WhyNowCard prospect={a.prospect} stageLabels={meta?.stage_labels} />
+                <TwinsCard twins={a.twins} onOpen={onOpen} />
                 <OpenerIdeas key={a.id} ideas={data.openers?.ideas} forRole={data.openers?.for} company={a.name} hypothesis={a.prospect?.keys?.[0]} />
                 <ScoreBreakdown account={a} />
                 <JourneyCard account={a} />
@@ -295,7 +297,7 @@ function SizeDetail({ a }) {
       {[a.segment ? SEGMENT_LABELS[a.segment] : "Size unverified", a.employees && `${Number(a.employees).toLocaleString()} employees`, a.revenue_band].filter(Boolean).join(" · ")}
       {a.employees && src.via && <span className="block text-[11px] text-muted-foreground">{src.match === "manual"
         ? `Entered by ${src.by || "a person"}${src.at ? ` on ${fmtDate(src.at)}` : ""}: no lookup replaces it`
-        : `From ${SIZE_SOURCE_LABELS[src.via] || src.via}${how ? `, ${how}` : ""}${a.size_status ? ` · ${SIZE_STATUS_LABELS[a.size_status] || a.size_status}` : ""}`}</span>}
+        : `From ${SIZE_SOURCE_LABELS[src.via] || (src.via === "web:own" ? "the company's website" : String(src.via || "").replace(/^web:/, ""))}${how ? `, ${how}` : ""}${a.size_status ? ` · ${SIZE_STATUS_LABELS[a.size_status] || a.size_status}` : ""}`}</span>}
       {(a.size_flags || []).map((f) => <span key={f} className="block text-[11px] text-amber-200">{f}: not used for the segment until confirmed.</span>)}
       {a.size_status === "unverified" && !(a.size_flags || []).length && <span className="block text-[11px] text-amber-200">Only one unconfirmed source: not used for the segment until confirmed.</span>}
     </span>
