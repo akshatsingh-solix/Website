@@ -122,9 +122,10 @@ export const StageStepper = ({ stages = [], current, onSelect, disabled, classNa
 /**
  * KPI card: a counting value, its change against the comparison period and an optional sparkline.
  * `delta` is a percent change (e.g. 12.5 or -4); `invert` when a fall is good (cycle time, slipped deals).
+ * `hero` fills the card with colour: one per row, for the number that matters most.
  * `deltaLabel` says what the change is against ("vs last quarter").
  */
-export const KpiCard = ({ label, value, sub, delta, deltaLabel, invert, spark, accent = SERIES.leads, icon: Icon, onClick, to, testId, className }) => {
+export const KpiCard = ({ label, value, sub, delta, deltaLabel, invert, spark, accent = SERIES.leads, icon: Icon, onClick, to, testId, className, hero }) => {
   const good = delta == null ? null : invert ? delta < 0 : delta > 0;
   const body = (
     <>
@@ -151,10 +152,10 @@ export const KpiCard = ({ label, value, sub, delta, deltaLabel, invert, spark, a
         )}
       </div>
       {(sub || deltaLabel) && <p className="relative mt-1 text-xs text-muted-foreground">{sub}{sub && deltaLabel ? " · " : ""}{deltaLabel}</p>}
-      {spark && spark.length > 1 && <Sparkline data={spark} color={accent} height={30} className="relative mt-3" />}
+      {spark && spark.length > 1 && <Sparkline data={spark} color={hero ? "#ffffff" : accent} height={30} className="relative mt-3" />}
     </>
   );
-  const cls = cn("spot admin-glass admin-lift relative block h-full overflow-hidden rounded-2xl p-5 text-left", className);
+  const cls = cn(hero && "admin-hero", "spot admin-glass admin-lift relative block h-full overflow-hidden rounded-2xl p-5 text-left", className);
   if (to) return <Link to={to} className={cls} data-testid={testId}>{body}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(cls, "w-full")} data-testid={testId}>{body}</button>;
   return <div className={cls} data-testid={testId}>{body}</div>;
