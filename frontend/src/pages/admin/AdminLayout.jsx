@@ -217,7 +217,7 @@ export default function AdminLayout() {
                 <Search className="h-4 w-4" strokeWidth={1.5} />
               </button>
               <NotificationBell user={user} />
-              <button type="button" onClick={toggle} className={cn(iconBtn, "max-[400px]:hidden")} aria-label={theme === "dark" ? "Switch to day theme" : "Switch to night theme"} data-testid="admin-theme-toggle">
+              <button type="button" onClick={toggle} className={iconBtn} aria-label={theme === "dark" ? "Switch to day theme" : "Switch to night theme"} data-testid="admin-theme-toggle">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span key={theme} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}>
                     {theme === "dark" ? <Moon className="h-4 w-4" strokeWidth={1.5} /> : <Sun className="h-4 w-4" strokeWidth={1.5} />}

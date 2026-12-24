@@ -106,7 +106,7 @@ const Card = ({ d, focused, landed, held, onOpen, onFocus, onDragStart, onDragEn
       onDragEnd={onDragEnd}
       onClick={() => onOpen(d)}
       onFocus={() => onFocus(d.id)}
-      onKeyDown={(e) => { if (e.key === "Enter") onOpen(d); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(d); } }} // or the same press closes the drawer it opened
       tabIndex={0}
       role="button"
       aria-label={`${d.name}, ${money(d.amount)}`}

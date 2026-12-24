@@ -145,10 +145,15 @@ const FileStorage = ({ onChange }) => {
 };
 
 // The server's disk and the last backup: the two things that matter on a self-hosted database.
-const ServerHealth = ({ u, backup }) => {
+const ServerHealth = ({ u, backup, brief }) => {
   const diskPct = u.disk_total_mb ? Math.round((u.disk_used_mb * 100) / u.disk_total_mb) : null;
   const ageH = backup?.at ? (Date.now() - new Date(backup.at).getTime()) / 3600000 : null;
   const stale = ageH === null || ageH > 36;
+  // The picture above already shows both numbers: only a late or missing backup still needs saying.
+  if (brief) return !stale ? null : (
+    <p className="flex items-start gap-2 rounded-lg bg-[var(--t-amber)]/10 p-3 text-sm" data-testid="server-health"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--t-amber)]" />
+      {backup?.at ? "The last backup is older than a day: check the server (sudo solix backup)." : "No backup recorded yet. The server makes one every night at 17:30 UTC."}</p>
+  );
   return (
     <div className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="server-health">
       {diskPct !== null && (
@@ -201,13 +206,13 @@ export const StorageCard = ({ onStage = false }) => {
           the server needs a bigger disk.</p>
       )}
       {data.files_rescue?.error && <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">File move stopped: {data.files_rescue.error}</p>}
-      <ServerHealth u={u} backup={data.backup} />
+      <ServerHealth u={u} backup={data.backup} brief={onStage} />
       {u.pct > u.ceiling_pct && <p className="mt-3 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">Above the ceiling. Imports are paused until there is room.</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-medium text-foreground">Largest</h3>
-          <ul className="divide-y divide-line/5 text-sm">{data.collections.slice(0, 10).map((c) => (
+          <ul className="divide-y divide-line/5 text-sm">{data.collections.slice(0, onStage ? 14 : 10).map((c) => (
             <li key={c.name} className="flex justify-between gap-2 py-1.5">
               <span className="truncate">{LABELS[c.name] || c.name}</span>
               <span className="text-sm tabular-nums text-muted-foreground">{c.mb} MB · {(c.count || 0).toLocaleString()}</span>

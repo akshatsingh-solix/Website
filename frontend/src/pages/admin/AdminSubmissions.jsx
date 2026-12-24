@@ -226,22 +226,22 @@ export default function AdminSubmissions() {
 
       <InternalViewNote hidden={stats?.internal?.submissions} noun="form fills" className="mb-4" />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="admin-type-filters">
           <Segmented layoutId="inbox-type" label="Type" value={type} onChange={setType} testIdPrefix="admin-filter"
             options={TYPES.map((t) => ({ key: t.key, label: <>{t.label}{stats?.by_type && t.key !== "all" && <span className="ml-1.5 tabular-nums opacity-70">{stats.by_type[t.key] ?? 0}</span>}</> }))} />
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status" data-testid="admin-status-filter" className="h-9 rounded-full border border-line/15 bg-background px-3 text-sm text-muted-foreground outline-none focus:border-primary/60">
+          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status" data-testid="admin-status-filter" className="h-9 rounded-lg border border-line/15 bg-background px-3 text-sm text-muted-foreground outline-none focus:border-primary/60">
             {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
-          <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Filter by owner" data-testid="admin-owner-filter" className="h-9 rounded-full border border-line/15 bg-background px-3 text-sm text-muted-foreground outline-none focus:border-primary/60">
+          <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Filter by owner" data-testid="admin-owner-filter" className="h-9 rounded-lg border border-line/15 bg-background px-3 text-sm text-muted-foreground outline-none focus:border-primary/60">
             <option value="all">Any owner</option>
             <option value="unassigned">Unassigned{stats?.by_owner ? ` (${stats.by_owner.unassigned ?? 0})` : ""}</option>
             {team.map((m) => <option key={m.email} value={m.email}>{m.name}{stats?.by_owner ? ` (${stats.by_owner[m.email] ?? 0})` : ""}</option>)}
           </select>
         </div>
-        <div className="relative lg:w-80">
+        <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, company, message" className="h-10 rounded-full border-line/15 bg-background pl-11 focus-visible:ring-primary" data-testid="admin-search-input" aria-label="Search leads" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, company, message" className="h-10 rounded-lg border-line/15 bg-background pl-11 focus-visible:ring-primary" data-testid="admin-search-input" aria-label="Search leads" />
         </div>
       </div>
 
@@ -266,7 +266,7 @@ export default function AdminSubmissions() {
               <TableRow><TableCell colSpan={8} className="py-16 text-center text-muted-foreground" data-testid="admin-leads-empty">No submissions match.</TableCell></TableRow>
             ) : (
               data.items.map((s) => (
-                <TableRow key={s.id} onClick={() => setSelected(s)} data-testid={`admin-lead-row-${s.id}`} className="cursor-pointer border-line/5 transition-colors hover:bg-line/[0.04]" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setSelected(s)}>
+                <TableRow key={s.id} onClick={() => setSelected(s)} data-testid={`admin-lead-row-${s.id}`} className="cursor-pointer border-line/5 transition-colors hover:bg-line/[0.04]" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setSelected(s); } }}>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{fmt(s.created_at)}</TableCell>
                   <TableCell><TypeBadge type={s.type} /></TableCell>
                   <TableCell><StatusBadge status={s.status} /></TableCell>

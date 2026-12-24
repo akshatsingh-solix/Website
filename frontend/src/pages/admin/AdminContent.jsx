@@ -226,7 +226,7 @@ export default function AdminContent() {
         <select value={origin} onChange={(e) => filter(setOrigin)(e.target.value)} className={selectCls} aria-label="Source" data-testid="content-origin">
           {ORIGINS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
         </select>
-        <div className="relative ml-auto min-w-[220px]">
+        <div className="relative min-w-[220px] max-sm:w-full sm:ml-auto">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles…" className="h-9 border-line/15 bg-background pl-9 text-sm" />
         </div>

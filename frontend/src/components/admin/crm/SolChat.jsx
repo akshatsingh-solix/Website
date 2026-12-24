@@ -132,13 +132,13 @@ const SolChartView = ({ chart }) => {
               <FunnelChart>
                 <Tooltip formatter={(v) => f(v)} contentStyle={tip} />
                 <Funnel dataKey="value" data={data} isAnimationActive={false}>
-                  <LabelList position="right" dataKey="name" fill={ink.ink} stroke="none" fontSize={10} />
+                  <LabelList position="right" dataKey="name" fill={ink.ink} stroke="none" fontSize={12} />
                 </Funnel>
               </FunnelChart>
             ) : (
               <PieChart>
                 <Tooltip formatter={(v) => f(v)} contentStyle={tip} />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Pie data={data} dataKey="value" nameKey="name" innerRadius="45%" outerRadius="80%" isAnimationActive={false}>
                   {data.map((d) => <Cell key={d.name} fill={d.fill} />)}
                 </Pie>
@@ -158,8 +158,8 @@ const SolChartView = ({ chart }) => {
           <ResponsiveContainer>
             <BarChart data={data} margin={{ left: 4, right: 8, bottom: 4 }}>
               <CartesianGrid vertical={false} stroke={ink.grid} />
-              <XAxis dataKey="label" tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(s) => (String(s).length > 10 ? `${String(s).slice(0, 9)}…` : s)} />
-              <YAxis tickFormatter={f} tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} width={56} />
+              <XAxis dataKey="label" tick={{ fill: ink.ink, fontSize: 12 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(s) => (String(s).length > 10 ? `${String(s).slice(0, 9)}…` : s)} />
+              <YAxis tickFormatter={f} tick={{ fill: ink.ink, fontSize: 12 }} axisLine={false} tickLine={false} width={56} />
               <Tooltip formatter={(v, name, item) => (name === "base" ? null : f(item?.payload?.value ?? v))} contentStyle={tip} cursor={{ fill: ink.grid }} />
               <Bar dataKey="base" stackId="w" fill="transparent" />
               <Bar dataKey="up" name={series[0]?.label || "Up"} stackId="w">{data.map((d) => <Cell key={d.label} fill={d.total ? PALETTE[0] : PALETTE[2]} />)}</Bar>
@@ -178,10 +178,10 @@ const SolChartView = ({ chart }) => {
         <ResponsiveContainer>
           <Plot data={chart.data} margin={{ left: 4, right: 8, bottom: 4 }}>
             <CartesianGrid vertical={false} stroke={ink.grid} />
-            <XAxis dataKey={chart.x || "label"} tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(s) => (String(s).length > 14 ? `${String(s).slice(0, 13)}…` : s)} />
-            <YAxis tickFormatter={f} tick={{ fill: ink.ink, fontSize: 10 }} axisLine={false} tickLine={false} width={56} />
+            <XAxis dataKey={chart.x || "label"} tick={{ fill: ink.ink, fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={(s) => (String(s).length > 14 ? `${String(s).slice(0, 13)}…` : s)} />
+            <YAxis tickFormatter={f} tick={{ fill: ink.ink, fontSize: 12 }} axisLine={false} tickLine={false} width={56} />
             <Tooltip formatter={(v, name, item) => fmtFor(series.find((s) => s.key === item?.dataKey))(v)} contentStyle={tip} cursor={{ fill: ink.grid }} />
-            {series.length > 1 && <Legend wrapperStyle={{ fontSize: 10 }} />}
+            {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
             {series.map((s, i) => (chart.type === "line"
               ? <Line key={s.key} dataKey={s.key} name={s.label} stroke={PALETTE[i % PALETTE.length]} strokeWidth={2} dot={false} type="monotone" />
               : <Bar key={s.key} dataKey={s.key} name={s.label} fill={PALETTE[i % PALETTE.length]} stackId={chart.type === "stacked" ? "a" : undefined} radius={chart.type === "stacked" ? 0 : [3, 3, 0, 0]} />))}

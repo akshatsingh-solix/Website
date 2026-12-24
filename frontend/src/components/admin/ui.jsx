@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -267,7 +267,7 @@ export const Avatar = ({ name, email, size = 28, selected, className, title }) =
   return (
     <span
       className={cn("relative inline-grid shrink-0 place-items-center rounded-full border-2 border-card font-medium", selected && "ring-2 ring-[var(--s1)] ring-offset-1 ring-offset-background", className)}
-      style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.36)), background, color }}
+      style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.38)), background, color }}
       title={title ?? (name && email ? `${name} (${email})` : name || email)}
       aria-label={name || email}
     >

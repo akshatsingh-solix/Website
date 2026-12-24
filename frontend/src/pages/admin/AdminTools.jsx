@@ -9,8 +9,8 @@ import {
   createMcpToken, dryRunTool, executeTool, fetchMcpTokens, fetchToolAudit, fetchTools, formatApiError, revokeMcpToken, routeTools, runRouterEval, saveToolPolicy,
 } from "@/lib/adminApi";
 import { useAdmin } from "@/components/admin/AdminAuth";
-import { Badge, OWNER_ONLY_NOTE, Panel, StatTile, ago, hasCore, inputCls, selectCls } from "@/components/admin/kit";
-import { StageHead } from "@/components/admin/Stage";
+import { Badge, OWNER_ONLY_NOTE, Panel, Figures, ago, hasCore, inputCls, selectCls } from "@/components/admin/kit";
+import { Stage, StageHead } from "@/components/admin/Stage";
 
 const ACCESS_TONE = { read: "border-sky-400/40 text-sky-200", write: "border-amber-400/40 text-amber-200", delete: "border-red-400/40 text-red-200" };
 const API_BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
@@ -38,12 +38,14 @@ export default function AdminTools() {
   return (
     <div data-testid="admin-tools-page">
       <StageHead title="AI tools & MCP" sub="What an AI can do in MarkHub, and nothing more. Every tool is scoped to your access level, sessions start read-only, and any change needs a dry run you can see before it happens." />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Tools you can read with" value={data.tools.filter((t) => t.allowed_read_only).length} sub={`of ${data.tools.length} staff tools`} />
-        <StatTile label="Tools you can change with" value={data.tools.filter((t) => t.allowed && t.access !== "read").length} sub="each needs a dry run and confirmation" />
-        <StatTile label="AI writes" value={data.policy.writes_enabled ? "On" : "Off"} sub={data.policy.writes_enabled ? "admins can switch every write off" : "switched off by an admin"} />
-        <StatTile label="MCP access" value={data.policy.mcp_enabled ? "On" : "Off"} sub="/api/mcp" />
-      </div>
+      <Stage>
+        <Figures items={[
+          { label: "Tools you can read with", value: data.tools.filter((t) => t.allowed_read_only).length, sub: `of ${data.tools.length} staff tools` },
+          { label: "Tools you can change with", value: data.tools.filter((t) => t.allowed && t.access !== "read").length, sub: "each needs a dry run and confirmation" },
+          { label: "AI writes", value: data.policy.writes_enabled ? "On" : "Off", sub: data.policy.writes_enabled ? "admins can switch every write off" : "switched off by an admin" },
+          { label: "MCP access", value: data.policy.mcp_enabled ? "On" : "Off", sub: "/api/mcp" },
+        ]} />
+      </Stage>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <RouterPanel />
         <ConsolePanel tools={allowed} />

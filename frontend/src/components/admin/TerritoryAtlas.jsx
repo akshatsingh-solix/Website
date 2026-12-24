@@ -13,7 +13,7 @@ const ink = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.183 ? "#0d192d" : "#fff";
 };
-const COLORS = ["#2F6DB5", "#C2410C", "#0F8A6A", "#7C3AED", "#B7791F", "#DB2777", "#0E7490", "#4D7C0F", "#8A6D3B", "#475569"];
+const COLORS = ["#2F6DB5", "#C2410C", "#0d7d60", "#7C3AED", "#B7791F", "#DB2777", "#0E7490", "#4D7C0F", "#8A6D3B", "#475569"];
 const OPEN = "#8A94A3";
 
 // 12 x 8 tile grid: [state, row, col]
@@ -90,7 +90,7 @@ function Person({ p, onPickOwner }) {
         <span className="flex flex-wrap items-center gap-2">
           <b className="text-sm font-medium">{p.name}</b>
           <span className="rounded-full border border-line/15 px-1.5 py-px text-[10.5px] uppercase tracking-wide text-muted-foreground">{p.title || ROLE[p.role] || p.role}</span>
-          {p.product && <span className="rounded-full bg-teal/15 px-1.5 py-px text-[10.5px] text-teal">{p.product} only</span>}
+          {p.product && <span className="rounded-full bg-teal/15 px-1.5 py-px text-[13px] text-foreground">{p.product} only</span>}
         </span>
         {p.role !== "bdr" && p.role !== "overlay" && (
           p.email

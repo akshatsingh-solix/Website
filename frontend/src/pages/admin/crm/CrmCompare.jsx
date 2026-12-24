@@ -2,7 +2,7 @@
 // quick set-ups for period vs previous, vs last year, rep vs rep, product line vs product line and region vs region.
 // One query (POST /crm/query) gives a chart and a sortable table with the change between panes. Click a row for the
 // deals behind it. Save as a report, download CSV or XLSX, or copy a link: the whole state lives in the URL.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Bar, BarChart, CartesianGrid, Cell, Funnel, FunnelChart, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,

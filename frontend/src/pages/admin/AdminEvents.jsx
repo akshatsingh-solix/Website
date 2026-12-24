@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarDays, Check, Download, ExternalLink, FileSpreadsheet, Loader2, Plus, Save, Search, Trash2, UserCheck } from "lucide-react";
+import { Check, Download, ExternalLink, FileSpreadsheet, Loader2, Plus, Save, Search, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,11 @@ import { Switch } from "@/components/ui/switch";
 import {
   exportRegistrations, fetchEvents, fetchEventSettings, fetchRegistrations, formatApiError, patchRegistration, saveEventSettings,
 } from "@/lib/adminApi";
-import { Badge, Panel, StatTile, ago, inputCls, selectCls, useCan } from "@/components/admin/kit";
+import { Badge, Panel, Figures, ago, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { EMPOWER_URL } from "@/lib/empower";
 import { InternalBadge, InternalViewNote } from "@/components/admin/InternalTraffic";
-import { StageHead } from "@/components/admin/Stage";
-import { Tabs } from "@/components/admin/motion";
+import { Stage, StageHead } from "@/components/admin/Stage";
+import { Segmented } from "@/components/admin/motion";
 
 const STATUS_LABELS = {
   confirmed: "Confirmed", paid: "Paid", payment_reported: "Payment reported", pending_payment: "Awaiting payment",
@@ -99,14 +99,16 @@ function Registrations({ slug, event }) {
   return (
     <div className="space-y-6">
       <InternalViewNote hidden={s?.internal?.registrations} noun="registrations (staff, speakers, tests; they still take seats)" />
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatTile label="Registered" value={s?.registered} sub={event?.capacity ? `of ${event.capacity} seats` : "no cap set"} testId="events-stat-registered" />
-        <StatTile label="Checked in" value={s?.checked_in} sub={s?.registered ? `${Math.round((s.checked_in / s.registered) * 100)}% of registered` : null} />
-        <StatTile label="Seats left" value={s?.seats_left ?? "∞"} />
-        <StatTile label="Awaiting payment" value={s ? (s.by_status.pending_payment || 0) + (s.by_status.invoice_requested || 0) : null} sub={s?.by_status.payment_reported ? `${s.by_status.payment_reported} reported paid` : null} />
-        <StatTile label="Waitlist" value={s?.by_status.waitlisted} />
-        <StatTile label="Revenue" value={s ? money(s.revenue) : null} sub="confirmed + paid" />
-      </div>
+      <Stage>
+        <Figures items={[
+          { label: "Registered", value: s?.registered, sub: event?.capacity ? `of ${event.capacity} seats` : "no cap set", testId: "events-stat-registered" },
+          { label: "Checked in", value: s?.checked_in, sub: s?.registered ? `${Math.round((s.checked_in / s.registered) * 100)}% of registered` : null },
+          { label: "Seats left", value: s?.seats_left ?? "∞" },
+          { label: "Awaiting payment", value: s ? (s.by_status.pending_payment || 0) + (s.by_status.invoice_requested || 0) : null, sub: s?.by_status.payment_reported ? `${s.by_status.payment_reported} reported paid` : null },
+          { label: "Waitlist", value: s?.by_status.waitlisted },
+          { label: "Revenue", value: s ? money(s.revenue) : null, sub: "confirmed + paid" },
+        ]} />
+      </Stage>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel title="What attendees want" sub="Interests chosen at registration (scored into their lead)"><Bars data={s?.by_interest} labels={interests} total={s?.registered} /></Panel>
@@ -349,9 +351,10 @@ export default function AdminEvents() {
             </select>
           )}
           <Button asChild variant="outline" size="sm"><a href={EMPOWER_URL} target="_blank" rel="noreferrer"><ExternalLink /> Open Empower site</a></Button>
-        </>} />
-      <Tabs layoutId="events-tab" label="Event sections" value={tab === "settings" ? "settings" : "registrations"} onChange={setTab} testIdPrefix="events-tab"
-        tabs={[{ key: "registrations", label: "Registrations" }, { key: "settings", label: "Passes & settings" }]} />
+        </>}>
+        <div className="mt-5"><Segmented layoutId="events-tab" label="Event sections" value={tab === "settings" ? "settings" : "registrations"} onChange={setTab} testIdPrefix="events-tab"
+          options={[{ key: "registrations", label: "Registrations" }, { key: "settings", label: "Passes & settings" }]} /></div>
+      </StageHead>
       {!slug || !event ? (
         <div className="grid min-h-[30vh] place-items-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
       ) : tab === "settings" ? (

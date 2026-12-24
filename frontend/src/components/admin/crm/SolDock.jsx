@@ -141,7 +141,7 @@ export const SolDock = ({ pageTitle }) => {
         {greet && !open && (
           <motion.div
             initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={SPRING}
-            className="pointer-events-auto absolute bottom-7 right-[92px] flex items-center gap-1 rounded-xl bg-[#0d192d] py-1 pl-4 pr-1 text-white shadow-[0_12px_32px_-10px_rgb(5_10_20/0.5)] max-sm:max-w-[calc(100vw-116px)]"
+            className="pointer-events-auto absolute bottom-7 right-[92px] flex items-center gap-1 rounded-xl bg-[#0d192d] py-1 pl-4 pr-1 text-white ring-1 ring-white/15 shadow-[0_12px_32px_-10px_rgb(5_10_20/0.5)] max-sm:max-w-[calc(100vw-116px)]"
             style={{ transformOrigin: "right center" }} data-testid="sol-greeting"
           >
             <button type="button" onClick={() => show()} className="min-h-[40px] min-w-0 truncate text-left text-sm">Hi{first ? ` ${first}` : ""}, I'm Sol. Ask me anything.</button>
@@ -168,7 +168,7 @@ export const SolDock = ({ pageTitle }) => {
             </motion.span>
           ) : (
             <motion.span key="orb" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.2 }}
-              className="grid place-items-center rounded-full shadow-[0_8px_24px_-6px_rgb(5_10_20/0.45)]">
+              className="grid place-items-center rounded-full ring-1 ring-white/20 shadow-[0_8px_24px_-6px_rgb(5_10_20/0.45)]">
               <Orb size={56} busy={busy} />
             </motion.span>
           )}

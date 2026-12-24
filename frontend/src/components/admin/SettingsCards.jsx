@@ -8,14 +8,15 @@ import {
   passkeyRegisterOptions, passkeyRegisterVerify, resetUserTwoStep, saveScoring, totpDisable, totpEnable, totpSetup, updateUser,
 } from "@/lib/adminApi";
 import { createPasskey, passkeyCancelled, passkeysSupported } from "@/lib/passkey";
-import { ROLE_LABELS, inputCls, productName, selectCls, useCan } from "@/components/admin/kit";
+import { Badge, ROLE_LABELS, inputCls, productName, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { Avatar } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 
 const Card = ({ icon: Icon, title, sub, children, testId }) => (
   <section className="rounded-2xl border border-line/10 bg-card p-6" data-testid={testId}>
     <div className="flex items-center gap-3">
-      <span className="grid h-10 w-10 place-items-center rounded-xl border border-line/10 bg-accent/50 text-teal"><Icon className="h-5 w-5" strokeWidth={1.5} /></span>
+      <span className="grid h-10 w-10 place-items-center rounded-xl border border-line/10 bg-line/[0.04] text-muted-foreground"><Icon className="h-5 w-5" strokeWidth={1.5} /></span>
       <div>
         <p className="font-display text-lg font-medium">{title}</p>
         {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
@@ -183,13 +184,18 @@ export function UsersCard() {
       <ul className="divide-y divide-line/5">
         {users.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm" data-testid="user-row">
-            <div className="min-w-0">
-              <p className={cn("truncate", u.disabled && "text-muted-foreground line-through")}>{u.name} <span className="text-xs text-muted-foreground">{u.email}</span>
-                {u.owner && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] uppercase tracking-wider">Owner</span>}
-                {u.must_change_password && <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300" title="They haven't chosen their own password yet">Not signed in yet</span>}
-              </p>
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar name={u.name} email={u.email} size={36} className={cn(u.disabled && "opacity-50")} />
+              <div className="min-w-0">
+                <p className={cn("flex flex-wrap items-center gap-x-2 font-medium", u.disabled && "text-muted-foreground")}>{u.name}
+                  {u.owner && <Badge className="text-[var(--s1)]">Owner</Badge>}
+                  {u.disabled && <Badge>No access</Badge>}
+                  {u.must_change_password && <span title="They haven't chosen their own password yet"><Badge className="text-[var(--t-amber)]">Not signed in yet</Badge></span>}
+                </p>
+                <p className="truncate text-muted-foreground">{u.email}</p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select value={u.role} onChange={(e) => patch(u, { role: e.target.value }, "Role updated")} disabled={u.id === me?.id} className={cn(selectCls, "h-8 text-xs")} aria-label={`Role for ${u.email}`}>
                 {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>

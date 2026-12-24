@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Badge, ago, fmtDateTime, hasCore, inputCls, useCan, useLiveRefresh, readsChats } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { InternalBadge, InternalToggle, InternalViewNote } from "@/components/admin/InternalTraffic";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Segmented } from "@/components/admin/motion";
 import { SolControlTab, SolKnowledgeTab, SolQualityTab } from "@/components/admin/SolControl";
 import { fetchChat, fetchChats, fetchSolConfig, fetchSolProfile, formatApiError, setChatInternal } from "@/lib/adminApi";
 import { StageHead } from "@/components/admin/Stage";
@@ -179,19 +179,14 @@ export default function AdminConversations() {
   });
   return (
     <div data-testid="admin-conversations-page">
-      <StageHead title="Sol chats" sub="What visitors ask Sol, and how it answers." />
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex-wrap">
-          {chats && <TabsTrigger value="conversations">Conversations</TabsTrigger>}
-          {control && <TabsTrigger value="control" data-testid="sol-tab-control">Control</TabsTrigger>}
-          <TabsTrigger value="knowledge" data-testid="sol-tab-knowledge">Knowledge</TabsTrigger>
-          <TabsTrigger value="quality" data-testid="sol-tab-quality">Quality</TabsTrigger>
-        </TabsList>
-        {chats && <TabsContent value="conversations"><ConversationsTab /></TabsContent>}
-        <TabsContent value="control" className="mt-4">{tab === "control" && control && <SolControlTab />}</TabsContent>
-        <TabsContent value="knowledge" className="mt-4">{tab === "knowledge" && <SolKnowledgeTab />}</TabsContent>
-        <TabsContent value="quality" className="mt-4">{tab === "quality" && <SolQualityTab />}</TabsContent>
-      </Tabs>
+      <StageHead title="Sol chats" sub="What visitors ask Sol, and how it answers.">
+        <div className="mt-5"><Segmented layoutId="sol-tab" label="Sol sections" value={tab} onChange={setTab} testIdPrefix="sol-tab"
+          options={[chats && { key: "conversations", label: "Conversations" }, control && { key: "control", label: "Control" }, { key: "knowledge", label: "Knowledge" }, { key: "quality", label: "Quality" }].filter(Boolean)} /></div>
+      </StageHead>
+      {tab === "conversations" && chats && <ConversationsTab />}
+      {tab === "control" && control && <SolControlTab />}
+      {tab === "knowledge" && <SolKnowledgeTab />}
+      {tab === "quality" && <SolQualityTab />}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export default function AdminOutbound() {
   return (
     <div data-testid="admin-outbound-page">
       <StageHead title={tab === "overview" ? "Outbound" : TABS.find(([k]) => k === tab)[1]} sub={SUB[tab]} actions={state && (
-        <div className="text-right text-sm" data-testid="outbound-state">
+        <div className="text-sm sm:text-right" data-testid="outbound-state">
           <p className="inline-flex items-center gap-2 text-[15px]"><i className={cn("h-2 w-2 rounded-full", state.dot)} />{state.label}</p>
           <p className="max-w-[320px] text-muted-foreground">{state.detail}</p>
         </div>
