@@ -3,7 +3,7 @@ import { Route, Routes } from "react-router-dom";
 import { AdminAuthProvider, RequireAdmin } from "@/components/admin/AdminAuth";
 import { ServerWakeNotice } from "@/components/admin/ServerWakeNotice";
 import { AdminThemeProvider } from "@/components/admin/theme";
-import { AdminBackdrop } from "@/components/admin/Backdrop";
+import "@/components/admin/markhub.css";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { EmptyState } from "@/components/admin/ui";
 
@@ -94,7 +94,6 @@ export default function AdminApp() {
   return (
     <AdminThemeProvider>
     <AdminAuthProvider>
-      <AdminBackdrop />
       <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
         <Routes>
           <Route path="login" element={<AdminLogin />} />

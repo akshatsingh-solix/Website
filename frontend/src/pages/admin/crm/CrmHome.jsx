@@ -6,7 +6,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlarmClock, CalendarClock, CheckCircle2, Circle, Gauge, Mail, Phone, Plus, Sparkles, Target, Timer, TrendingUp, Trophy, Video, X,
+  AlarmClock, CalendarClock, CheckCircle2, Circle, Mail, Phone, Plus, Sparkles, Video, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -16,24 +16,24 @@ import {
   createCrmActivity, createCrmTask, fetchCrmDeal, fetchCrmDeals, fetchCrmHome, fetchCrmMovement, fetchCrmOverview, fetchCrmQuotas, fetchCrmSignals,
   fetchTeam, formatApiError, patchCrmDeal, patchCrmSignal, patchCrmTask,
 } from "@/lib/adminApi";
-import { Panel, fmtDate, inputCls } from "@/components/admin/kit";
-import { CountUp, DoneCheck, MonthBars, Rise, Segmented, TickGauge } from "@/components/admin/motion";
+import { BarList, Delta, Figures, Panel, fmtDate, inputCls } from "@/components/admin/kit";
+import { CountUp, DoneCheck, EASE, MonthBars, Segmented } from "@/components/admin/motion";
 import { useChartInk } from "@/components/admin/theme";
 import { useAdmin } from "@/components/admin/AdminAuth";
-import { Avatar, EmptyState, KpiCard, PaceBar, undoToast } from "@/components/admin/ui";
+import { Avatar, EmptyState, PaceBar, undoToast } from "@/components/admin/ui";
 import { money, num, pct } from "@/components/admin/crmKit";
 import {
   LinesDialog, RiskIcons, addDays, dealPath, emailFor, fetchAllDeals, inRange, openStages, quotaTarget, stagesOf, sum, todayIso, useCrm,
 } from "@/components/admin/crm/crmShared";
 import { QualityNote } from "@/components/admin/crm/QualityNote";
+import { Stage } from "@/components/admin/Stage";
 
 const PERSONAS = [{ key: "leader", label: "Overview" }, { key: "manager", label: "Team" }, { key: "rep", label: "My day" }];
-const C = { won: "#199e70", lost: "#d0453a", open: "#3987e5", weighted: "#d95926", target: "#e0a43a", best: "#8b7cf6" };
+const C = { won: "var(--s3)", lost: "var(--t-red)", open: "var(--s1)", target: "var(--s2)" };
 const LEGACY_TABS = { overview: "/admin/crm/reports", movement: "/admin/crm/reports?tab=movement", compare: "/admin/crm/reports?tab=compare",
   reports: "/admin/crm/reports?tab=saved", deals: "/admin/crm/pipeline?view=list", companies: "/admin/crm/accounts", contacts: "/admin/crm/contacts", quality: "/admin/crm/data" };
 const TASK_ICON = { call: Phone, email: Mail, meeting: Video, todo: Circle };
 const ago = (iso) => { const d = Math.round((Date.now() - new Date(iso)) / 86400000); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
-const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const v = (k) => (k && typeof k === "object" ? k.value : k);
 const deltaPct = (k) => (k?.delta_pct != null ? k.delta_pct * 100 : null);
 
@@ -173,22 +173,25 @@ const dayLine = (h, persona) => {
 
 // --- Pieces -----------------------------------------------------------------------------------------------------------
 
-const PaceHeader = ({ h, title }) => {
+/** The period on the stage: how much of the quota is won, and where it stands against the time gone. */
+const PaceHeader = ({ h, title, persona }) => {
   const p = h.pace || {};
+  const share = p.quota ? (p.won || 0) / p.quota : null;
   return (
-    <Panel title={title} sub={`${h.period?.label || ""} · ${p.days_left ?? "—"} days left${p.needed_per_week ? ` · ${money(p.needed_per_week)} needed per week` : ""}`} testId="crm-home-pace">
-      {p.quota ? (
-        <div className="flex flex-col items-center gap-6 sm:flex-row">
-          <TickGauge value={(p.won || 0) / p.quota} marker={p.elapsed_pct} label="of quota won" color={(p.won || 0) / p.quota >= (p.elapsed_pct || 0) ? C.won : C.target} />
-          <PaceBar className="min-w-0 flex-1" target={p.quota} won={p.won || 0} commit={p.commit || 0} best={p.best_case || 0} pace={p.elapsed_pct} format={(x) => money(x)} label="Quota" />
+    <Stage testId="crm-home-pace">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+        <div>
+          <p className="text-[15px] text-muted-foreground">{title}</p>
+          <p className="font-display text-[64px] leading-[68px] tracking-[-0.03em]"><CountUp value={share != null ? `${Math.round(share * 100)}%` : money(p.won)} /></p>
+          <p className="text-[15px] text-muted-foreground">
+            {share != null ? "of quota won" : "won in the period"}{p.days_left != null ? `, ${p.days_left} days left` : ""}{p.needed_per_week ? `, ${money(p.needed_per_week)} needed per week` : ""}
+          </p>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <p>Won <span className="font-mono">{money(p.won)}</span> · commit <span className="font-mono">{money(p.commit)}</span> · best case <span className="font-mono">{money(p.best_case)}</span></p>
-          <p className="text-xs text-muted-foreground">No quota set for this period. An admin sets quotas in Settings › CRM.</p>
-        </div>
-      )}
-    </Panel>
+        <KpiRow h={h} persona={persona} />
+      </div>
+      {p.quota ? <PaceBar big className="mt-6" target={p.quota} won={p.won || 0} commit={p.commit || 0} best={p.best_case || 0} pace={p.elapsed_pct} format={(x) => money(x)} label="Quota" />
+        : <p className="mt-5 text-sm text-muted-foreground">Commit {money(p.commit)}, best case {money(p.best_case)}. No quota set for this period. An admin sets quotas in Settings › CRM.</p>}
+    </Stage>
   );
 };
 
@@ -243,31 +246,32 @@ const Signals = ({ items, onChanged, showOwner }) => {
   if (!shown.length) return <EmptyState compact icon={CheckCircle2} title="Nothing needs you right now" body="Deals with a passed close date, missing product values or no recent touch show here." />;
   return (
     <>
-      <ul className="space-y-2" data-testid="crm-home-signals">
+      <ul className="divide-y divide-line/10" data-testid="crm-home-signals">
         <AnimatePresence initial={false}>
           {shown.map((s) => (
-            <motion.li key={s.key || s.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 30 }} className="rounded-xl border border-line/10 p-3">
+            <motion.li key={s.key || s.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 24 }} transition={{ duration: 0.3, ease: EASE }} className="grid gap-x-4 gap-y-3 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-amber-300">{s.title}{s.kind === "opportunity" && <span className="text-emerald-300"> · opportunity</span>}</p>
-                  {s.deal_id ? <Link to={dealPath(s.deal_id)} className="block truncate text-sm font-medium hover:underline">{s.deal_name}</Link> : <p className="truncate text-sm font-medium">{s.company_name}</p>}
-                  <p className="truncate text-xs text-muted-foreground">{[s.reason, s.stage, showOwner && s.owner, s.value != null && money(s.value)].filter(Boolean).join(" · ")}</p>
+                  {s.deal_id ? <Link to={dealPath(s.deal_id)} className="block truncate font-medium transition-colors hover:text-primary-ink">{s.deal_name}</Link> : <p className="truncate font-medium">{s.company_name}</p>}
+                  <p className="flex min-w-0 items-center gap-2 text-sm"><i className={cn("h-2 w-2 shrink-0 rounded-full", s.kind === "opportunity" ? "bg-[var(--t-green)]" : "bg-[var(--s2)]")} aria-hidden="true" /><span className="truncate">{s.title}{s.kind === "opportunity" && " · opportunity"}</span></p>
+                  <p className="truncate text-sm text-muted-foreground">{[s.reason, s.stage, showOwner && s.owner].filter(Boolean).join(", ")}</p>
                 </div>
-                <button type="button" aria-label="Dismiss" title="Dismiss" onClick={() => dismiss(s)} className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-line/10"><X className="h-3.5 w-3.5" /></button>
+                {s.value != null && <span className="ml-auto shrink-0 tabular-nums">{money(s.value)}</span>}
+                <button type="button" aria-label="Dismiss" title="Dismiss" onClick={() => dismiss(s)} className="order-last grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-line/10 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"><X className="h-4 w-4" strokeWidth={1.5} /></button>
               </div>
               {dateFor === (s.key || s.id) ? (
-                <div className="mt-2 flex items-center gap-2">
-                  <Input type="date" className={cn(inputCls, "h-8 w-[160px]")} value={date} onChange={(e) => setDate(e.target.value)} autoFocus />
+                <div className="flex items-center gap-2">
+                  <Input type="date" className={cn(inputCls, "w-[160px]")} value={date} onChange={(e) => setDate(e.target.value)} autoFocus />
                   <Button size="sm" onClick={() => saveDate(s)} disabled={!date}>Save</Button>
                   <Button size="sm" variant="ghost" onClick={() => setDateFor(null)}>Cancel</Button>
                 </div>
               ) : s.action && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" className="h-7 text-xs" data-testid="crm-signal-action" onClick={() => {
+                <div className="flex flex-wrap gap-2 md:justify-end">
+                  <Button size="sm" variant="outline" data-testid="crm-signal-action" onClick={() => {
                     if (s.action.type === "edit_field" && s.action.field === "close_date") { setDate(s.action.body?.close_date || addDays(todayIso(), 30)); setDateFor(s.key || s.id); return; }
                     runAction(s, { navigate, openLines, onDone: done });
                   }}>{s.action.label}</Button>
-                  {s.action.alt && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => runAction({ ...s, action: s.action.alt }, { navigate, openLines, onDone: done })}>{s.action.alt.label}</Button>}
+                  {s.action.alt && <Button size="sm" variant="ghost" onClick={() => runAction({ ...s, action: s.action.alt }, { navigate, openLines, onDone: done })}>{s.action.alt.label}</Button>}
                 </div>
               )}
             </motion.li>
@@ -303,12 +307,12 @@ const TaskList = ({ tasks, onChanged }) => {
       {!total && <p className="py-4 text-sm text-muted-foreground">Nothing due this week.</p>}
       {groups.filter(([, , ts]) => ts.length).map(([k, label, ts]) => (
         <div key={k} className="mb-3">
-          <p className={cn("mb-1 text-[11px] font-medium uppercase tracking-wider", k === "overdue" ? "text-red-300" : "text-muted-foreground")}>{label}</p>
-          <ul className="space-y-1"><AnimatePresence initial={false}>{ts.map((t) => {
+          <p className={cn("mb-1 text-sm", k === "overdue" ? "text-red-300" : "text-muted-foreground")}>{label}</p>
+          <ul className="divide-y divide-line/10"><AnimatePresence initial={false}>{ts.map((t) => {
             const I = TASK_ICON[t.type] || Circle;
             const on = ticked.has(t.id);
             return (
-              <motion.li key={t.id} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }} className="flex items-center gap-2 overflow-hidden rounded-lg px-1 py-1 text-sm hover:bg-line/[0.04]">
+              <motion.li key={t.id} layout exit={{ opacity: 0, x: 24 }} transition={{ duration: 0.3, ease: EASE }} className="flex min-h-[52px] items-center gap-3 py-1.5">
                 <DoneCheck done={on} label={`Mark done: ${t.title}`} onClick={() => check(t)} />
                 <I className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1"><span className="block truncate"><span className={cn("admin-strike", on && "is-done text-muted-foreground")}>{t.title}</span></span>
@@ -329,13 +333,13 @@ const DealRows = ({ deals, stages, empty = "Nothing here." }) => {
   const opens = openStages(stages || []);
   if (!deals?.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <ul className="space-y-1">{deals.map((d) => {
+    <ul>{deals.map((d) => {
       const i = opens.findIndex((s) => s.key === d.stage);
       return (
-        <li key={d.id}><button type="button" onClick={() => openDeal(d.id)} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-line/5">
+        <li key={d.id}><button type="button" onClick={() => openDeal(d.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-2 text-left transition-colors hover:bg-line/5">
           <span className="flex items-center justify-between gap-2"><span className="truncate">{d.name}</span><span className="shrink-0 font-mono text-xs">{money(d.amount)}</span></span>
-          <span className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
-            {opens.length > 0 && i >= 0 && <span className="flex gap-0.5" title={`${d.stage_label}: stage ${i + 1} of ${opens.length}`}>{opens.map((s, j) => <span key={s.key} className={cn("h-1 w-3 rounded-full", j <= i ? "bg-teal" : "bg-line/15")} />)}</span>}
+          <span className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            {opens.length > 0 && i >= 0 && <span className="flex gap-0.5" title={`${d.stage_label}: stage ${i + 1} of ${opens.length}`}>{opens.map((s, j) => <span key={s.key} className={cn("h-1 w-3 rounded-sm", j <= i ? "bg-[var(--s1)]" : "bg-line/15")} />)}</span>}
             <span className="truncate">{d.stage_label}{d.close_date ? ` · ${fmtDate(d.close_date)}` : ""}</span>
             <RiskIcons deal={d} />
           </span>
@@ -379,101 +383,88 @@ const Waterfall = ({ data }) => {
   let run = 0;
   const steps = data.steps.some((s) => s.key === "start") ? data.steps : [{ key: "start", label: "Start", amount: data.start }, ...data.steps, { key: "end", label: "End", amount: data.end }];
   const bars = steps.map((s) => {
-    if (s.key === "start" || s.key === "end") { run = s.amount; return { ...s, base: 0, value: s.amount, fill: C.open }; }
+    if (s.key === "start" || s.key === "end") { run = s.amount; return { ...s, base: 0, value: s.amount, tone: C.open }; }
     const base = s.amount >= 0 ? run : run + s.amount;
     run += s.amount;
-    return { ...s, base, value: Math.abs(s.amount), fill: s.amount >= 0 ? C.won : C.lost };
+    return { ...s, base, value: Math.abs(s.amount), tone: s.amount >= 0 ? C.won : C.lost };
   });
   return (
     <div className="h-64">
       <ResponsiveContainer>
         <BarChart data={bars} margin={{ left: 8, right: 8, top: 8 }}>
           <CartesianGrid stroke={ink.grid} vertical={false} />
-          <XAxis dataKey="label" tick={{ fill: ink.ink, fontSize: 10 }} tickLine={false} axisLine={false} interval={0} />
-          <YAxis tickFormatter={(x) => money(x)} tick={{ fill: ink.ink, fontSize: 11 }} tickLine={false} axisLine={false} width={56} />
+          <XAxis dataKey="label" tick={{ fill: ink.ink, fontSize: 12 }} tickLine={false} axisLine={false} interval={0} />
+          <YAxis tickFormatter={(x) => money(x)} tick={{ fill: ink.ink, fontSize: 13 }} tickLine={false} axisLine={false} width={56} />
           <Tooltip formatter={(x, n, p) => (n === "base" ? null : [`${money(p.payload.amount, { short: false })}${p.payload.count != null ? ` · ${p.payload.count} deals` : ""}`, p.payload.label])} contentStyle={{ background: ink.ring, border: "none", borderRadius: 12 }} cursor={{ fill: ink.grid }} />
-          <Bar dataKey="base" stackId="w" fill="transparent" />
-          <Bar dataKey="value" stackId="w" radius={[4, 4, 0, 0]}>{bars.map((b) => <Cell key={b.key} fill={b.fill} />)}</Bar>
+          <Bar dataKey="base" stackId="w" fill="transparent" isAnimationActive={false} />
+          <Bar dataKey="value" stackId="w" radius={[4, 4, 0, 0]}>{bars.map((b) => <Cell key={b.key} fill={b.tone} />)}</Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 };
 
-const Bars = ({ rows, labelKey, valueKey = "won", color = C.won }) => {
-  const max = Math.max(1, ...(rows || []).map((r) => r[valueKey] || 0));
-  if (!rows?.length) return <p className="text-sm text-muted-foreground">Nothing won yet this year.</p>;
-  return (
-    <ul className="space-y-2">{rows.slice(0, 8).map((r) => (
-      <li key={r[labelKey]} className="text-sm">
-        <div className="flex justify-between gap-2"><span className="truncate">{r[labelKey]}</span><span className="font-mono text-xs tabular-nums">{money(r[valueKey])}</span></div>
-        <div className="mt-1 h-1.5 rounded-full bg-line/10"><motion.div className="h-full rounded-full" style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${((r[valueKey] || 0) / max) * 100}%` }} transition={{ duration: 0.8 }} /></div>
-      </li>
-    ))}</ul>
-  );
-};
+const Bars = ({ rows, labelKey, valueKey = "won", color }) => (rows?.length
+  ? <BarList rows={rows.slice(0, 8)} labelKey={labelKey} valueKey={valueKey} color={color || "var(--s1)"} format={(x) => money(x)} />
+  : <p className="text-sm text-muted-foreground">Nothing won yet this year.</p>);
 
 // --- Persona views ----------------------------------------------------------------------------------------------------
 
+const Trend = ({ k, invert }) => {
+  const d = deltaPct(k);
+  return d == null || !Number.isFinite(d) || Math.round(d) === 0 ? null : <Delta value={Math.round(d)} good={invert ? d < 0 : d > 0} title="Against the previous period" />;
+};
 const KpiRow = ({ h, persona }) => {
   const k = h.kpis || {};
   const won = k.won || {};
   const cards = persona === "leader" ? [
-    { label: "Coverage", value: v(k.coverage) != null ? `${Number(v(k.coverage)).toFixed(1)}×` : "—", sub: "Open in period over what is left to win", icon: Gauge, accent: C.open },
-    { label: "Weighted forecast", value: money(v(k.weighted)), sub: `Commit ${money(v(k.commit))} · best case ${money(v(k.best_case))}`, icon: TrendingUp, accent: C.weighted, spark: k.weighted?.spark },
-    { label: "Win rate (12 months)", value: v(k.win_rate) != null ? pct(v(k.win_rate)) : "—", delta: deltaPct(k.win_rate), sub: "By number of deals closed", icon: Target, accent: C.won },
-    { label: "Average deal", value: money(v(k.avg_deal)), delta: deltaPct(k.avg_deal), sub: `Cycle ${v(k.cycle_days) != null ? `${Math.round(v(k.cycle_days))} days` : "—"}`, icon: Trophy, accent: C.best },
+    { label: "Coverage", value: v(k.coverage) != null ? `${Number(v(k.coverage)).toFixed(1)}×` : "—", sub: "open in period over what is left to win" },
+    { label: "Weighted forecast", value: money(v(k.weighted)), sub: `commit ${money(v(k.commit))}, best case ${money(v(k.best_case))}` },
+    { label: "Win rate (12 months)", value: v(k.win_rate) != null ? pct(v(k.win_rate)) : "—", k: k.win_rate, sub: "by number of deals closed" },
+    { label: "Average deal", value: money(v(k.avg_deal)), k: k.avg_deal, sub: `cycle ${v(k.cycle_days) != null ? `${Math.round(v(k.cycle_days))} days` : "—"}` },
   ] : [
-    { label: persona === "rep" ? "My open pipeline" : "Open pipeline", value: money(v(k.open)), sub: `${num(k.open?.count)} deals · ${money(k.open?.weighted)} weighted`, icon: TrendingUp, accent: C.open, spark: k.open?.spark },
-    { label: `Won · ${h.period?.label || "period"}`, value: money(won.value), delta: deltaPct(won), deltaLabel: "vs previous period", sub: won.quota ? `${pct(won.value / won.quota)} of quota` : `${num(won.count)} deals`, icon: Trophy, accent: C.won, spark: won.spark },
-    { label: "Win rate (12 months)", value: v(k.win_rate) != null ? pct(v(k.win_rate)) : "—", delta: deltaPct(k.win_rate), sub: "By number of deals closed", icon: Target, accent: C.weighted },
-    { label: "Average sales cycle", value: v(k.cycle_days) != null ? `${Math.round(v(k.cycle_days))} days` : "—", delta: deltaPct(k.cycle_days), invert: true, sub: `Average deal ${money(v(k.avg_deal))}`, icon: Timer, accent: C.best },
+    { label: persona === "rep" ? "My open pipeline" : "Open pipeline", value: money(v(k.open)), sub: `${num(k.open?.count)} deals, ${money(k.open?.weighted)} weighted` },
+    { label: `Won · ${h.period?.label || "period"}`, value: money(won.value), k: won, sub: `${num(won.count)} deals` },
+    { label: "Win rate (12 months)", value: v(k.win_rate) != null ? pct(v(k.win_rate)) : "—", k: k.win_rate, sub: "by number of deals closed" },
+    { label: "Average sales cycle", value: v(k.cycle_days) != null ? `${Math.round(v(k.cycle_days))} days` : "—", k: k.cycle_days, invert: true, sub: `average deal ${money(v(k.avg_deal))}` },
   ];
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((c, i) => <Rise key={c.label} index={i}><KpiCard {...c} hero={i === 0} spark={c.spark?.filter((x) => Number.isFinite(x))} testId={`crm-kpi-${c.label.toLowerCase().replace(/[^a-z]+/g, "-")}`} /></Rise>)}
-    </div>
-  );
+  return <Figures items={cards.map((c) => ({ ...c, after: <Trend k={c.k} invert={c.invert} />, testId: `crm-kpi-${c.label.toLowerCase().replace(/[^a-z]+/g, "-")}` }))} />;
 };
 
 const RepView = ({ h, stages, reload }) => (
-  <div className="space-y-6">
-    <KpiRow h={h} persona="rep" />
-    <div className="grid gap-6 xl:grid-cols-3">
-      <Panel title="Today" sub="Overdue, today and this week"><TaskList tasks={h.tasks} onChanged={reload} /></Panel>
+  <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <div className="space-y-6">
       <Panel title="Deals that need you" sub={h.signal_count ? `${h.signal_count} in all, biggest first` : "One click fixes most of them"}><Signals items={h.deals_that_need_you} onChanged={reload} /></Panel>
-      <div className="space-y-6">
-        <Panel title="Closing this month" sub={h.closing_this_month_total != null ? money(h.closing_this_month_total) : undefined}><DealRows deals={h.closing_this_month} stages={stages} empty="Nothing due to close this month." /></Panel>
-        <Panel title="New for you" sub="Assigned or added in the last two weeks"><DealRows deals={h.new_for_you} stages={stages} empty="Nothing new." /></Panel>
-        {h.hottest_contacts?.length > 0 && (
-          <Panel title="Hottest contacts" sub="Replied in the last two weeks">
-            <ul className="space-y-1 text-sm">{h.hottest_contacts.map((c) => (
-              <li key={`${c.contact_id}${c.at}`}><Link to={`/admin/crm/contacts/${c.contact_id}`} className="flex justify-between gap-2 hover:underline"><span className="truncate">{c.name} <span className="text-muted-foreground">· {c.company_name}</span></span><span className="shrink-0 text-xs text-muted-foreground">{ago(c.at)}</span></Link></li>
-            ))}</ul>
-          </Panel>
-        )}
-      </div>
+      {h.mini_board?.length > 0 && (
+        <Panel title="My deals by stage" action={<Button asChild size="sm" variant="outline"><Link to="/admin/crm/pipeline?owners=">Open the board</Link></Button>}>
+          <BarList rows={(() => {
+            const order = Object.fromEntries(openStages(stages).map((s, i) => [s.label, i]));
+            return [...h.mini_board].sort((a, b) => (order[a.stage] ?? 99) - (order[b.stage] ?? 99));
+          })()} valueKey="amount" labelKey="stage" format={(x, r) => <>{money(x)} <span className="inline-block w-14 text-muted-foreground">{r.count} deal{r.count === 1 ? "" : "s"}</span></>} linkFor={() => "/admin/crm/pipeline"} />
+        </Panel>
+      )}
+      <Panel title="Closing this month" sub={h.closing_this_month_total != null ? money(h.closing_this_month_total) : undefined}><DealRows deals={h.closing_this_month} stages={stages} empty="Nothing due to close this month." /></Panel>
     </div>
-    {h.mini_board?.length > 0 && (
-      <Panel title="My deals by stage" action={<Link to="/admin/crm/pipeline?owners=" className="text-xs text-primary-ink hover:underline">Open the board</Link>}>
-        <div className="flex gap-2 overflow-x-auto pb-1">{(() => {
-          const order = Object.fromEntries(openStages(stages).map((s, i) => [s.label, i]));
-          return [...h.mini_board].sort((a, b) => (order[a.stage] ?? 99) - (order[b.stage] ?? 99)).map((s) => (
-            <Link key={s.stage} to="/admin/crm/pipeline" className="min-w-[140px] flex-1 rounded-xl border border-line/10 p-3 hover:border-line/30">
-              <p className="truncate text-xs text-muted-foreground">{s.stage}</p>
-              <p className="mt-1 font-display text-lg tabular-nums">{money(s.amount)}</p>
-              <p className="text-[11px] text-muted-foreground">{s.count} deal{s.count === 1 ? "" : "s"}</p>
-            </Link>
-          ));
-        })()}</div>
-      </Panel>
-    )}
+    <div className="space-y-6">
+      <Panel title="Tasks" sub="Overdue, today and this week"><TaskList tasks={h.tasks} onChanged={reload} /></Panel>
+      {h.hottest_contacts?.length > 0 && (
+        <Panel title="Hottest contacts" sub="Replied in the last two weeks">
+          <ul className="divide-y divide-line/10">{h.hottest_contacts.map((c) => (
+            <li key={`${c.contact_id}${c.at}`}><Link to={`/admin/crm/contacts/${c.contact_id}`} className="group flex min-h-[60px] items-center gap-3">
+              <Avatar name={c.name} size={36} className="border-0" />
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium transition-colors group-hover:text-primary-ink">{c.name}</span><span className="block truncate text-sm text-muted-foreground">{c.company_name}</span></span>
+              <span className="shrink-0 text-sm text-muted-foreground">{ago(c.at)}</span>
+            </Link></li>
+          ))}</ul>
+        </Panel>
+      )}
+      <Panel title="New for you" sub="Assigned or added in the last two weeks"><DealRows deals={h.new_for_you} stages={stages} empty="Nothing new." /></Panel>
+    </div>
   </div>
 );
 
 const ManagerView = ({ h, stages, reload }) => (
   <div className="space-y-6">
-    <KpiRow h={h} persona="manager" />
     <Panel title="Reps" sub="Attainment bars turn amber when a rep is behind the time gone in the period."><RepTable reps={h.reps} elapsed={h.pace?.elapsed_pct} /></Panel>
     <div className="grid gap-6 xl:grid-cols-2">
       <Panel title="Deals that need attention" sub={h.signal_count ? `${h.signal_count} across the team` : undefined}><Signals items={h.deals_that_need_you} onChanged={reload} showOwner /></Panel>
@@ -488,7 +479,7 @@ const ManagerView = ({ h, stages, reload }) => (
             ))}</ul>
           </Panel>
         ) : h.where_deals_sit?.length > 0 && (
-          <Panel title="Where deals sit" sub="Open deals by stage"><Bars rows={h.where_deals_sit} labelKey="stage" valueKey="amount" color={C.open} /></Panel>
+          <Panel title="Where deals sit" sub="Open deals by stage"><Bars rows={h.where_deals_sit} labelKey="stage" valueKey="amount" /></Panel>
         )}
         <Panel title="Recent wins and losses" sub="Last 30 days"><DealRows deals={h.recent_results} stages={stages} empty="No deals closed in the last 30 days." /></Panel>
       </div>
@@ -501,22 +492,26 @@ const LeaderView = ({ h, stages, pipelines }) => {
   const yearGone = (new Date() - new Date(new Date().getFullYear(), 0, 1)) / (365 * 86400000);
   return (
     <div className="space-y-6">
+      <Stage>
+        <KpiRow h={h} persona="leader" />
+        <section className="mt-8">
+          <h2 className="mb-4 font-display text-lg">Revenue won, last 12 months</h2>
+          <MonthBars testId="crm-revenue-months" height={208} color="var(--s1)" format={(x) => money(x)} litLabel={h.period?.label || "This period"}
+            lit={(r) => !!h.period?.start && r.key >= h.period.start.slice(0, 7) && r.key <= h.period.end.slice(0, 7)}
+            rows={(h.revenue_12m || []).map((m) => ({ key: m.month, label: new Date(`${m.month}-15T12:00:00`).toLocaleDateString(undefined, { month: "short" }), value: m.won, target: m.target }))} />
+        </section>
+      </Stage>
       {b.year && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title={`Bookings · ${h.period?.label}`} sub={b.period?.last_year != null ? `Same period last year ${money(b.period.last_year)}` : undefined}>
-            <div className="flex items-end justify-between gap-4"><p className="font-display text-4xl tabular-nums"><CountUp value={money(b.period?.won)} /></p>{b.period?.quota > 0 && <TickGauge size={132} value={(b.period.won || 0) / b.period.quota} marker={h.pace?.elapsed_pct} label="of target" />}</div>
-            {b.period?.quota ? <PaceBar className="mt-3" target={b.period.quota} won={b.period.won || 0} commit={h.pace?.commit || 0} best={h.pace?.best_case || 0} pace={h.pace?.elapsed_pct} format={(x) => money(x)} label="Target" testId="crm-pace-period" /> : <p className="mt-2 text-xs text-muted-foreground">No target set for this period.</p>}
-          </Panel>
-          <Panel title="Bookings this year" sub={b.year.last_year != null ? `Last year by now ${money(b.year.last_year)}` : undefined}>
-            <div className="flex items-end justify-between gap-4"><p className="font-display text-4xl tabular-nums"><CountUp value={money(b.year.won)} /></p>{b.year.quota > 0 && <TickGauge size={132} value={(b.year.won || 0) / b.year.quota} marker={yearGone} label="of target" />}</div>
-            {b.year.quota ? <PaceBar className="mt-3" target={b.year.quota} won={b.year.won || 0} pace={yearGone} format={(x) => money(x)} label="Target" testId="crm-pace-year" /> : <p className="mt-2 text-xs text-muted-foreground">No yearly target set.</p>}
-          </Panel>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {[["period", `Bookings · ${h.period?.label}`, "Same period last year", b.period || {}, h.pace?.elapsed_pct, h.pace?.commit, h.pace?.best_case, "No target set for this period."],
+            ["year", "Bookings this year", "Last year by now", b.year, yearGone, 0, 0, "No yearly target set."]].map(([key, title, lastLabel, x, gone, commit, best, none]) => (
+            <Panel key={key} title={title} sub={x.last_year != null ? `${lastLabel} ${money(x.last_year)}` : undefined}>
+              <p className="flex items-baseline gap-3"><CountUp value={money(x.won)} className="font-display text-[40px] leading-[44px] tracking-tight" />{x.quota > 0 && <span className="text-muted-foreground">{pct((x.won || 0) / x.quota)} of target</span>}</p>
+              {x.quota ? <PaceBar className="mt-4" target={x.quota} won={x.won || 0} commit={commit || 0} best={best || 0} pace={gone} format={(n) => money(n)} label="Target" testId={`crm-pace-${key}`} /> : <p className="mt-2 text-sm text-muted-foreground">{none}</p>}
+            </Panel>
+          ))}
         </div>
       )}
-      <KpiRow h={h} persona="leader" />
-      <Panel title="Revenue won, last 12 months" sub="Against the target for each month">
-        <MonthBars testId="crm-revenue-months" format={(x) => money(x)} rows={(h.revenue_12m || []).map((m) => ({ key: m.month, label: new Date(`${m.month}-15T12:00:00`).toLocaleDateString(undefined, { month: "short" }), value: m.won, target: m.target }))} />
-      </Panel>
       {h.pipeline_by_stage?.length > 0 && (
         <Panel title="Open pipeline by stage" sub="Each pipeline on its own; the darker bar is the weighted value">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{h.pipeline_by_stage.map((p) => {
@@ -528,8 +523,8 @@ const LeaderView = ({ h, stages, pipelines }) => {
                   <li key={s.stage} className="text-xs">
                     <div className="flex justify-between gap-2"><span className="truncate text-muted-foreground">{s.stage}</span><span className="font-mono tabular-nums">{money(s.amount)}</span></div>
                     <div className="relative mt-0.5 h-1.5 rounded-full bg-line/10">
-                      <span className="absolute inset-y-0 left-0 rounded-full bg-sky-400/40" style={{ width: `${(s.amount / max) * 100}%` }} />
-                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(s.weighted / max) * 100}%`, background: C.weighted }} />
+                      <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--s-best)]" style={{ width: `${(s.amount / max) * 100}%` }} />
+                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(s.weighted / max) * 100}%`, background: "var(--s1)" }} />
                     </div>
                   </li>
                 ))}</ul>
@@ -541,15 +536,15 @@ const LeaderView = ({ h, stages, pipelines }) => {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Bookings by product line" sub="Won this year, from the deals' product lines"><Bars rows={h.bookings_by_family} labelKey="family" /></Panel>
         {h.bookings_by_region?.length > 0
-          ? <Panel title="Bookings by region" sub="Won this year"><Bars rows={h.bookings_by_region} labelKey="region" color={C.open} /></Panel>
-          : <Panel title="Leaderboard" sub="Won in the period"><Bars rows={h.leaderboard} labelKey="owner" color={C.best} /></Panel>}
+          ? <Panel title="Bookings by region" sub="Won this year"><Bars rows={h.bookings_by_region} labelKey="region" /></Panel>
+          : <Panel title="Leaderboard" sub="Won in the period"><Bars rows={h.leaderboard} labelKey="owner" /></Panel>}
       </div>
       <Panel title="How the weighted pipeline moved" sub={h.movement?.scope || "Open deals due by the end of the period"}><Waterfall data={h.movement} /></Panel>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Top 10 open deals" sub="With what puts them at risk">
           <DealRows deals={h.top_deals} stages={stages} empty="No open deals." />
         </Panel>
-        {h.bookings_by_region?.length > 0 && <Panel title="Leaderboard" sub="Won in the period"><Bars rows={h.leaderboard} labelKey="owner" color={C.best} /></Panel>}
+        {h.bookings_by_region?.length > 0 && <Panel title="Leaderboard" sub="Won in the period"><Bars rows={h.leaderboard} labelKey="owner" /></Panel>}
         {h.customer_health && (
           <Panel title="Customer health" sub="Customers with deals you can see">
             <div className="grid grid-cols-3 gap-3 text-center">
@@ -611,6 +606,8 @@ export default function CrmHome() {
     return () => { live = false; };
   }, [persona, period, pipeline, meta, nonce, tick, legacy]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { crm.setDayLine?.(h ? dayLine(h, persona) : ""); }, [h, persona]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (legacy) {
     const rest = new URLSearchParams(params);
     rest.delete("tab");
@@ -618,24 +615,19 @@ export default function CrmHome() {
     const to = LEGACY_TABS[legacy] || "/admin/crm";
     return <Navigate to={`${to}${rest.toString() ? `${to.includes("?") ? "&" : "?"}${rest}` : ""}`} replace />;
   }
-  const first = (user?.name || "").split(" ")[0];
   return (
     <div data-testid="crm-home">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-medium tracking-tight">{greet()}{first ? `, ${first}` : ""}</h2>
-          <p className="mt-1 min-h-[20px] text-sm text-muted-foreground" data-testid="crm-day-line">{dayLine(h, persona)}</p>
-        </div>
-        {allowed.length > 1 && (
+      {allowed.length > 1 && (
+        <Stage order={5}>
           <Segmented layoutId="crm-persona" value={persona} onChange={(p) => { const n = new URLSearchParams(params); if (p === top) n.delete("persona"); else n.set("persona", p); setParams(n, { replace: true }); }}
             options={allowed} label="View" testIdPrefix="crm-persona" />
-        )}
-      </div>
-      {!h ? <div className="grid h-60 place-items-center text-muted-foreground"><AlarmClock className="h-5 w-5 animate-pulse" /></div> : h.error ? (
+        </Stage>
+      )}
+      {!h ? <div className="grid h-60 place-items-center text-muted-foreground"><AlarmClock className="h-5 w-5 " /></div> : h.error ? (
         <EmptyState title="Couldn't load the CRM home" body="Try again in a moment." action={{ label: "Try again", onClick: reload }} />
       ) : (
         <motion.div key={`${persona}:${period}:${pipeline}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="space-y-6">
-          {persona !== "leader" && <PaceHeader h={h} title={persona === "rep" ? "My quarter" : "Team quota"} />}
+          {persona !== "leader" && <PaceHeader h={h} persona={persona} title={persona === "rep" ? "My quarter" : "Team quota"} />}
           {persona === "rep" && <RepView h={h} stages={stages} reload={reload} />}
           {persona === "manager" && <ManagerView h={h} stages={stages} reload={reload} />}
           {persona === "leader" && <LeaderView h={h} stages={stages} pipelines={pipelines} />}

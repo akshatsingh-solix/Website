@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { archiveContent, fetchContentList, formatApiError, importBuiltin, publishContent, publishImported, restoreImportedDates, unpublishContent } from "@/lib/adminApi";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge, ago, fmtDate, fmtDateTime, selectCls, useCan } from "@/components/admin/kit";
+import { StageHead } from "@/components/admin/Stage";
 
 export const TYPE_LABELS = {
   blog: "Blog", whitepaper: "White paper", datasheet: "Datasheet", casestudy: "Case study", ebook: "eBook", webinar: "Webinar",
@@ -180,22 +181,14 @@ export default function AdminContent() {
 
   return (
     <div data-testid="admin-content-page">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow mb-2">Content</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Publish straight to the website.</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Blogs, white papers, datasheets, case studies, webinars, press releases and marketing material, including the site's original content and anything migrated from your old website. Published items appear on the site within about a minute, and each item's product tags feed lead scoring.</p>
-        </div>
-        {can("editContent") && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setBuiltinOpen(true)} data-testid="content-builtin"><History /> Manage original site content</Button>
-            <Button asChild variant="outline"><Link to="/admin/migrate"><Globe2 /> Migrate a website</Link></Button>
-            <Button onClick={() => navigate("/admin/content/new")} data-testid="content-new"><Plus /> New content</Button>
-          </div>
-        )}
-      </div>
+      <StageHead title="Content" sub="Publish straight to the website. Published items appear on the site within about a minute, and each item's product tags feed lead scoring."
+        actions={can("editContent") && <>
+          <Button variant="outline" onClick={() => setBuiltinOpen(true)} data-testid="content-builtin"><History /> Manage original site content</Button>
+          <Button asChild variant="outline"><Link to="/admin/migrate"><Globe2 /> Migrate a website</Link></Button>
+          <Button className="mh-lime" onClick={() => navigate("/admin/content/new")} data-testid="content-new"><Plus /> New content</Button>
+        </>} />
 
-      <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line/10 bg-card/60 p-3">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="tablist">
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={status === t.key} onClick={() => filter(setStatus)(t.key)} className={cn("rounded-full border px-3 py-1.5 text-xs transition-colors", status === t.key ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")} data-testid={`content-tab-${t.key}`}>{t.label}</button>

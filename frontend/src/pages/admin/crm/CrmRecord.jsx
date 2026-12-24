@@ -228,10 +228,10 @@ const Account = ({ data, reload }) => {
         </Warn>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Won" value={money(t.won_amount)} sub={`${num(t.won_count)} deals`} accent="#199e70" />
-        <KpiCard label="Open" value={money(t.open_amount)} sub={`${num(open.length)} deals · ${money(t.weighted_amount)} weighted`} accent="#3987e5" />
-        <KpiCard label="Win rate" value={t.win_rate != null ? pct(t.win_rate) : "—"} sub="By number of deals closed" accent="#d95926" />
-        <KpiCard label="People" value={num((data.contacts || []).length)} sub={data.siblings?.length ? `${data.siblings.length} other account${data.siblings.length === 1 ? "" : "s"} in the company` : "Only account in its company"} accent="#8b7cf6" />
+        <KpiCard label="Won" value={money(t.won_amount)} sub={`${num(t.won_count)} deals`} accent="var(--s3)" />
+        <KpiCard label="Open" value={money(t.open_amount)} sub={`${num(open.length)} deals · ${money(t.weighted_amount)} weighted`} accent="var(--s1)" />
+        <KpiCard label="Win rate" value={t.win_rate != null ? pct(t.win_rate) : "—"} sub="By number of deals closed" accent="var(--s2)" />
+        <KpiCard label="People" value={num((data.contacts || []).length)} sub={data.siblings?.length ? `${data.siblings.length} other account${data.siblings.length === 1 ? "" : "s"} in the company` : "Only account in its company"} accent="var(--s4)" />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
@@ -411,11 +411,11 @@ const Company = ({ data, reload }) => {
         </Warn>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard label="Won" value={money(t.won_amount)} sub={`${num(t.won_count)} deals`} accent="#199e70" />
-        <KpiCard label="Open" value={money(t.open_amount)} sub={`${num(t.open_count)} deals`} accent="#3987e5" />
+        <KpiCard label="Won" value={money(t.won_amount)} sub={`${num(t.won_count)} deals`} accent="var(--s3)" />
+        <KpiCard label="Open" value={money(t.open_amount)} sub={`${num(t.open_count)} deals`} accent="var(--s1)" />
         <KpiCard label="Weighted" value={money(t.weighted_amount)} sub="Open deals by stage %" accent="#0ea5a3" />
-        <KpiCard label="Accounts" value={num(t.accounts)} sub={`${(data.by_geography || []).length} countr${(data.by_geography || []).length === 1 ? "y" : "ies"}`} accent="#8b7cf6" />
-        <KpiCard label="People" value={num(t.contacts)} sub={t.win_rate != null ? `Win rate ${pct(t.win_rate)}` : "Across all accounts"} accent="#d95926" />
+        <KpiCard label="Accounts" value={num(t.accounts)} sub={`${(data.by_geography || []).length} countr${(data.by_geography || []).length === 1 ? "y" : "ies"}`} accent="var(--s4)" />
+        <KpiCard label="People" value={num(t.contacts)} sub={t.win_rate != null ? `Win rate ${pct(t.win_rate)}` : "Across all accounts"} accent="var(--s2)" />
       </div>
       <Panel className="mt-6" title="Accounts" sub="One per geography or business unit">
         {!data.accounts?.length ? <EmptyState compact title="No accounts yet" body="Add the company's account in each country it buys from." action={canEdit ? { label: "Add an account", onClick: () => setDlg("geo") } : undefined} /> : (

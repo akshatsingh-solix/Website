@@ -12,6 +12,8 @@ import {
 import { Badge, Panel, StatTile, ago, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { EMPOWER_URL } from "@/lib/empower";
 import { InternalBadge, InternalViewNote } from "@/components/admin/InternalTraffic";
+import { StageHead } from "@/components/admin/Stage";
+import { Tabs } from "@/components/admin/motion";
 
 const STATUS_LABELS = {
   confirmed: "Confirmed", paid: "Paid", payment_reported: "Payment reported", pending_payment: "Awaiting payment",
@@ -338,26 +340,18 @@ export default function AdminEvents() {
 
   return (
     <div className="space-y-6" data-testid="admin-events">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Events</p>
-          <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-medium tracking-tight"><CalendarDays className="h-7 w-7 text-primary" />{event?.name || "Events"}</h1>
-          {event && <p className="mt-1 text-sm text-muted-foreground">{new Date(event.starts_at).toLocaleDateString(undefined, { dateStyle: "medium" })} · {event.venue} · registration {event.registration_open ? <span className="text-emerald-600">open</span> : <span className="text-primary-ink">closed</span>}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <StageHead title={event?.name || "Events"}
+        sub={event && <>{new Date(event.starts_at).toLocaleDateString(undefined, { dateStyle: "medium" })} · {event.venue} · registration {event.registration_open ? "open" : "closed"}</>}
+        actions={<>
           {events.length > 1 && (
             <select className={selectCls} value={slug || ""} onChange={(e) => setParams({ event: e.target.value })} aria-label="Event">
               {events.map((e) => <option key={e.slug} value={e.slug}>{e.name} ({e.registered})</option>)}
             </select>
           )}
           <Button asChild variant="outline" size="sm"><a href={EMPOWER_URL} target="_blank" rel="noreferrer"><ExternalLink /> Open Empower site</a></Button>
-        </div>
-      </div>
-      <div className="flex gap-1 border-b border-line/10">
-        {[["registrations", "Registrations"], ["settings", "Passes & settings"]].map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={cn("-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors", tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")} data-testid={`events-tab-${k}`}>{l}</button>
-        ))}
-      </div>
+        </>} />
+      <Tabs layoutId="events-tab" label="Event sections" value={tab === "settings" ? "settings" : "registrations"} onChange={setTab} testIdPrefix="events-tab"
+        tabs={[{ key: "registrations", label: "Registrations" }, { key: "settings", label: "Passes & settings" }]} />
       {!slug || !event ? (
         <div className="grid min-h-[30vh] place-items-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
       ) : tab === "settings" ? (

@@ -10,6 +10,7 @@ import { bulkPatchLeads, createView, deleteView, exportPeople, fetchLeadsMeta, f
 import { CHANNEL_LABELS, LineBadge, ScoreBar, STAGE_LABELS, StageBadge, ago, productName, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
 import { LeadDrawer } from "@/components/admin/LeadDrawer";
 import { InternalBadge, InternalViewNote } from "@/components/admin/InternalTraffic";
+import { StageHead } from "@/components/admin/Stage";
 
 const PAGE_SIZE = 25;
 const FILTER_KEYS = ["q", "line", "product", "stage", "owner", "channel", "country", "industry", "min_score", "date_field", "date_from", "date_to", "active_days", "linked", "tagging"];
@@ -165,22 +166,16 @@ export default function AdminLeads() {
 
   return (
     <div data-testid="admin-leads-page">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow mb-2">Leads</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Every lead, tagged to what they want.</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Scores combine what people did on the site with who they are. Leads become MQLs when they ask for a demo, trial or contact, or when their score passes {threshold}.</p>
-        </div>
-        <div className="flex gap-2">
+      <StageHead title="Leads" sub={`Every lead, tagged to what they want. A lead becomes an MQL when they ask for a demo, trial or contact, or when their score passes ${threshold}.`}
+        actions={<>
           <Button variant="outline" size="sm" onClick={() => doExport("csv")} disabled={!!exporting} data-testid="export-csv">{exporting === "csv" ? <Loader2 className="animate-spin" /> : <Download />} CSV</Button>
           <Button variant="outline" size="sm" onClick={() => doExport("xlsx")} disabled={!!exporting} data-testid="export-xlsx">{exporting === "xlsx" ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />} Excel</Button>
-        </div>
-      </div>
+        </>} />
 
-      <InternalViewNote hidden={data.internal?.hidden} noun="leads" className="mt-6" />
+      <InternalViewNote hidden={data.internal?.hidden} noun="leads" className="mb-4" />
 
       {/* Views */}
-      <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="lead-views">
+      <div className="flex flex-wrap items-center gap-2" data-testid="lead-views">
         {presets(threshold).map((v) => (
           <button key={v.id} onClick={() => applyView(v)} className={cn("rounded-full border px-3.5 py-1.5 text-xs transition-colors", isActiveView(v) ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")} data-testid={`view-${v.id}`}>{v.name}</button>
         ))}
@@ -194,7 +189,7 @@ export default function AdminLeads() {
       </div>
 
       {/* Filters */}
-      <div className="mt-4 rounded-2xl border border-line/10 bg-card/60 p-3" data-testid="lead-filters">
+      <div className="mt-4" data-testid="lead-filters">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FlaskConical, Minus } fr
 import { cn } from "@/lib/utils";
 import { fmtN, INTENTS, SERP_FEATURES, ANSWER_FEATURES } from "@/lib/seo/model";
 
-export const C = { you: "#3987e5", rival: "#d95926", third: "#199e70", other: "hsl(210 10% 52%)", faint: "hsl(210 10% 34%)", good: "#0ca30c", bad: "#d03b3b", warn: "#fab219" };
+export const C = { you: "var(--s1)", rival: "var(--s2)", third: "var(--s3)", other: "hsl(210 10% 52%)", faint: "hsl(210 10% 34%)", good: "#0ca30c", bad: "#d03b3b", warn: "#fab219" };
 export const INK = "hsl(210 22% 70%)";
 export const GRID = "rgba(255,255,255,0.07)";
 export const axis = { stroke: GRID, tick: { fill: INK, fontSize: 11 }, tickLine: false, axisLine: false };

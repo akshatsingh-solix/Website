@@ -12,11 +12,12 @@ import { fetchNotifications, fetchSettings, formatApiError, saveSettings } from 
 import { SalesPeople } from "@/components/admin/SalesPeople";
 import { PasswordCard, ProfileCard, ScoringCard, SecurityCard, UsersCard } from "@/components/admin/SettingsCards";
 import { hasCore, useCan } from "@/components/admin/kit";
-import { Segmented } from "@/components/admin/motion";
+import { Tabs } from "@/components/admin/motion";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { AccessCard } from "@/components/admin/AccessCard";
 import { StorageCard } from "@/components/admin/StorageCard";
 import { InternalTrafficCard } from "@/components/admin/InternalTraffic";
+import { StageHead } from "@/components/admin/Stage";
 
 const STATUS = { sent: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10", failed: "text-red-300 border-red-500/30 bg-red-500/10", skipped: "text-amber-300 border-amber-500/30 bg-amber-500/10" };
 
@@ -25,11 +26,6 @@ const TABS = [
   { key: "team", label: "Team" },
   { key: "workspace", label: "Workspace" },
 ];
-const TITLES = {
-  account: "Your profile, password and sign-in.",
-  team: "People, access and the sales roster.",
-  workspace: "Lead scoring, lead alerts and internal traffic.",
-};
 
 /** The sales alert inbox and its recent deliveries. */
 function AlertInbox() {
@@ -123,17 +119,11 @@ export default function AdminSettings() {
 
   return (
     <div data-testid="admin-settings-page">
-      <p className="eyebrow mb-2">Settings</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">{TITLES[tab]}</h1>
-
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        {tabs.length > 1 && <Segmented layoutId="settings-tab" value={tab} onChange={setTab} options={tabs} testIdPrefix="settings" />}
-        {user?.owner && (
-          <Link to="/admin/owner" className="inline-flex items-center gap-1.5 text-sm text-primary-ink hover:underline" data-testid="settings-owner-link">
-            <ShieldCheck className="h-4 w-4" strokeWidth={1.5} /> Owner console
-          </Link>
-        )}
-      </div>
+      <StageHead title="Settings" sub="People, access and the sales roster."
+        actions={user?.owner && (
+          <Button asChild variant="outline" size="sm"><Link to="/admin/owner" data-testid="settings-owner-link"><ShieldCheck strokeWidth={1.5} /> Owner console</Link></Button>
+        )} />
+      {tabs.length > 1 && <Tabs layoutId="settings-tab" label="Settings sections" value={tab} onChange={setTab} tabs={tabs} testIdPrefix="settings" className="mb-6" />}
 
       {tab === "account" && (
         <div className="mt-8 space-y-6" data-testid="settings-account">

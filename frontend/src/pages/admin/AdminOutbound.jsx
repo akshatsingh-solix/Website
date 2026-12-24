@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { fetchOutboundSettings, formatApiError } from "@/lib/adminApi";
 import { canAccess, outboundOverviewOnly, useCan } from "@/components/admin/kit";
+import { Tabs } from "@/components/admin/motion";
+import { Stage, StageHead } from "@/components/admin/Stage";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { ApprovalsPanel, ContactsPanel, OverviewPanel, RepliesPanel, SequencesPanel } from "@/components/admin/OutboundPanels";
 import { CompliancePanel, HealthPanel } from "@/components/admin/OutboundOps";
@@ -12,6 +14,18 @@ import { CountryPolicyPanel, DeliverabilityPanel, RetentionPanel, ReviewPanel } 
 // The tabs follow the journey's stages, in the order a lead travels: source (1, Contacts), compose & approve
 // (3, Approvals), send (4, Sequences, Deliverability), respond & hand off (5, Replies, Review); Compliance and
 // Health sit across all of them. The number is the stage on the journey bar above.
+const SUB = {
+  overview: "Signal-led outreach, gated and measured. Contacts from Radar accounts pass a compliance gate, get an opener written from their account's real signal, wait for approval, then send within your caps.",
+  contacts: "Business contacts on Radar accounts, with where they were found (GDPR Art. 14) and email verification.",
+  approvals: "Every email is written from the account's signal. Check it reads right, then approve. Nothing sends while sending is off.",
+  sequences: "EU sequences are 3 touches (the playbook's rule); the US one is 4. A/B variants alternate until each has 50 first sends, then the winner takes over.",
+  deliverability: "Whether our sending domains are healthy, and who has already been reached on which channel.",
+  replies: "Instantly replies arrive by webhook and are classified automatically. Replies stop every other touch and land in the lead funnel.",
+  review: "Replies that need a person. Every sequence for that person is paused until you decide.",
+  compliance: "Who we must not contact, and whether sending is healthy.",
+  health: "The watchdog, the scheduled jobs and the connections they use.",
+};
+
 const TABS = [["overview", "Overview"], ["contacts", "Contacts", 1], ["approvals", "Approvals", 3], ["sequences", "Sequences", 4], ["deliverability", "Deliverability & channels", 4],
   ["replies", "Replies", 5], ["review", "Reply review", 5], ["compliance", "Compliance"], ["health", "Health"]];
 
@@ -30,37 +44,22 @@ export default function AdminOutbound() {
   const loadSettings = useCallback(() => fetchOutboundSettings().then(setSettings).catch((e) => toast.error(formatApiError(e))), []);
   useEffect(() => { loadSettings(); }, [loadSettings]);
 
-  const state = !settings ? null : settings.paused ? { label: "Paused", tone: "border-red-400/40 bg-red-400/10 text-red-200", detail: settings.pause_reason || "Paused by hand" }
-    : settings.sending_enabled ? { label: settings.provider === "dry_run" ? "Dry run" : "Sending", tone: settings.provider === "dry_run" ? "border-sky-400/40 bg-sky-400/10 text-sky-200" : "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", detail: `via ${settings.provider.replace("_", " ")}, up to ${settings.daily_cap} a day` }
-      : { label: "Sending off", tone: "border-line/20 bg-line/5 text-muted-foreground", detail: "Enrollments queue up until sending is turned on in Compliance" };
+  const state = !settings ? null : settings.paused ? { label: "Paused", dot: "bg-[#ff7a70]", detail: settings.pause_reason || "Paused by hand" }
+    : settings.sending_enabled ? { label: settings.provider === "dry_run" ? "Dry run" : "Sending", dot: settings.provider === "dry_run" ? "bg-[#ffb45c]" : "bg-[#beee33]", detail: `via ${settings.provider.replace("_", " ")}, up to ${settings.daily_cap} a day` }
+      : { label: "Sending off", dot: "bg-line/40", detail: "Enrollments queue up until sending is turned on in Compliance" };
 
   return (
     <div data-testid="admin-outbound-page">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow mb-2">Outbound · EchoLocate</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Signal-led outreach, gated and measured.</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Contacts from Radar accounts pass a compliance gate, get an opener written from their account's real signal, wait for approval, then send within your caps. Replies stop every other touch and land in the lead funnel.</p>
+      <StageHead title={tab === "overview" ? "Outbound" : TABS.find(([k]) => k === tab)[1]} sub={SUB[tab]} actions={state && (
+        <div className="text-right text-sm" data-testid="outbound-state">
+          <p className="inline-flex items-center gap-2 text-[15px]"><i className={cn("h-2 w-2 rounded-full", state.dot)} />{state.label}</p>
+          <p className="max-w-[320px] text-muted-foreground">{state.detail}</p>
         </div>
-        {state && (
-          <div className={cn("rounded-2xl border px-4 py-3 text-sm", state.tone)} data-testid="outbound-state">
-            <p className="font-medium">{state.label}</p>
-            <p className="text-xs opacity-80">{state.detail}</p>
-          </div>
-        )}
-      </div>
-      <nav className="mt-6 flex gap-1 overflow-x-auto pb-1" aria-label="Outbound sections">
-        {tabs.map(([k, l, n], i) => (
-          <span key={k} className="flex shrink-0 items-center">
-            {i > 0 && !n !== !tabs[i - 1][2] && <span className="mx-1.5 h-4 w-px bg-line/15" aria-hidden="true" />}
-            <button type="button" onClick={() => setParams(k === "overview" ? {} : { tab: k })} aria-current={tab === k ? "page" : undefined}
-              className={cn("inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs", tab === k ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")}>
-              {n && <span className={cn("font-mono text-[10px]", tab === k ? "text-white/80" : "text-muted-foreground/70")}>{n}</span>}{l}
-            </button>
-          </span>
-        ))}
-      </nav>
-      <div className="mt-6">
+      )} />
+      <Stage order={5}>
+        <Tabs label="Outbound sections" layoutId="outbound-tab" value={tab} onChange={(k) => setParams(k === "overview" ? {} : { tab: k })} tabs={tabs.map(([key, label, n]) => ({ key, label, n }))} />
+      </Stage>
+      <div>
         {tab === "overview" && <OverviewPanel />}
         {tab === "approvals" && <ApprovalsPanel />}
         {tab === "contacts" && <ContactsPanel />}
@@ -69,13 +68,8 @@ export default function AdminOutbound() {
         {tab === "review" && <ReviewPanel />}
         {tab === "deliverability" && <DeliverabilityPanel />}
         {tab === "compliance" && (
-          <div className="space-y-6">
-            <CompliancePanel settings={settings} onSaved={setSettings} />
-            <div className="grid gap-6 lg:grid-cols-2">
-              <CountryPolicyPanel />
-              <RetentionPanel settings={settings} onSaved={(r) => setSettings({ ...settings, ...r })} />
-            </div>
-          </div>
+          <CompliancePanel settings={settings} onSaved={setSettings}
+            country={<CountryPolicyPanel />} retention={<RetentionPanel settings={settings} onSaved={(r) => setSettings({ ...settings, ...r })} />} />
         )}
         {tab === "health" && <HealthPanel />}
       </div>

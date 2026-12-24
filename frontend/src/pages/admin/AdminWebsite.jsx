@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { clearAdminCache, fetchDeliveries, fetchDelivery, fetchSite, formatApiError, resendDelivery, saveDelivery, saveSite, testDelivery } from "@/lib/adminApi";
 import { Badge, Panel, ago, fmtDateTime, inputCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { StageHead } from "@/components/admin/Stage";
 
 const DEFAULT_ANNOUNCEMENT = { enabled: true, badge: "New", text: "Solix ECS: talk to your enterprise data.", link_label: "Start your 30-day free trial", link_url: "/signup" };
 const DELIVERY_TONE = { sent: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", failed: "border-red-400/40 bg-red-400/10 text-red-200", skipped: "border-amber-400/40 bg-amber-400/10 text-amber-200" };
@@ -221,10 +222,8 @@ export default function AdminWebsite() {
   const [tick, setTick] = useState(0);
   return (
     <div data-testid="admin-website-page">
-      <p className="eyebrow mb-2">Website</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">What every visitor sees and receives.</h1>
-      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Site-wide messages, the event promo and the emails visitors get when they download gated content. Pages and articles are managed in <Link to="/admin/content" className="text-teal hover:underline">Content</Link>; bringing in your old website's content is under <Link to="/admin/migrate" className="text-teal hover:underline">Migrate</Link>.</p>
-      <div className="mt-8 grid gap-6 xl:grid-cols-2">
+      <StageHead title="Website" sub={<>Site-wide messages, the event promo and the emails visitors get when they download gated content. Pages and articles are managed in <Link to="/admin/content" className="text-primary-ink hover:underline">Content</Link>; bringing in your old website's content is under <Link to="/admin/migrate" className="text-primary-ink hover:underline">Migrate</Link>.</>} />
+      <div className="grid gap-6 xl:grid-cols-2">
         <div className="space-y-6">
           <SiteCard />
           <Panel title={<span className="flex items-center gap-2"><Megaphone className="h-4 w-4 text-teal" /> Where things live</span>}>

@@ -31,11 +31,11 @@ const STAGE_TONE = {
 export const LINE_SHORT = { platform: "Platform", archiving: "Archiving", governance: "Governance & Privacy", ai: "Enterprise AI", ecs: "ECS", services: "Services" };
 export const CHANNEL_LABELS = { paid: "Paid", organic_search: "Organic search", social: "Social", email: "Email", referral: "Referral", chat: "Concierge chat", outbound: "Outbound (Radar)", direct: "Direct" };
 
-// Validated categorical slots for the dark admin surface (see dataviz palette).
-export const SERIES = { leads: "#3987e5", mqls: "#d95926", sqls: "#199e70" };
+// Chart series: tokens in markhub.css, checked for colour-blind readers on the sheet and on the stage.
+export const SERIES = { leads: "var(--s1)", mqls: "var(--s2)", sqls: "var(--s3)" };
 
-export const selectCls = "h-10 rounded-lg border border-line/15 bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary/60";
-export const inputCls = "h-10 rounded-lg border-line/15 bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0";
+export const selectCls = "h-9 rounded-lg border border-line/20 bg-card px-3 text-sm text-foreground outline-none transition-colors hover:border-line/40 focus:border-teal [@media(pointer:coarse)]:h-11";
+export const inputCls = "h-9 rounded-lg border-line/20 bg-card px-3 text-sm hover:border-line/40 focus-visible:ring-2 focus-visible:ring-teal/70 focus-visible:ring-offset-0 [@media(pointer:coarse)]:h-11";
 
 export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—");
 export const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—");
@@ -50,8 +50,10 @@ export const ago = (iso) => {
 };
 export const productName = (slug) => (slug || "").split("-").map((w) => (w === "ai" ? "AI" : w === "sap" ? "SAP" : w === "ecs" ? "ECS" : w === "oebs" ? "OEBS" : w === "eai" ? "EAI" : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 
+// Tags carry their tone in the text only: a row of tinted boxes would shout louder than the account's name.
+const quiet = (c) => (typeof c === "string" ? c.split(" ").filter((x) => !/^(border|bg)-/.test(x)).join(" ") : c);
 export const Badge = ({ className, children, title, testId }) => (
-  <span title={title} data-testid={testId} className={cn("inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]", className)}>{children}</span>
+  <span title={title} data-testid={testId} className={cn("inline-flex items-center whitespace-nowrap rounded-md bg-line/[0.07] px-2 text-[13px] leading-[22px]", quiet(className))}>{children}</span>
 );
 
 export const StageBadge = ({ stage = "lead" }) => (
@@ -70,54 +72,57 @@ export const ScoreBar = ({ score = 0, threshold = 45 }) => {
   return (
     <div className="flex min-w-[110px] items-center gap-2" title={`Score ${Math.round(score)} (MQL at ${threshold})`}>
       <span className="w-8 text-right font-mono text-xs tabular-nums text-foreground">{Math.round(score)}</span>
-      <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-line/10">
-        <motion.span
-          className="absolute inset-y-0 left-0 rounded-full"
-          style={{ background: hot ? `linear-gradient(90deg, ${SERIES.leads}, ${SERIES.mqls})` : SERIES.leads, boxShadow: hot ? `0 0 10px ${SERIES.mqls}` : "none" }}
-          initial={reduce ? false : { width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.9, ease: EASE }}
-        />
-        <span className="absolute inset-y-[-2px] w-px bg-foreground/60" style={{ left: `${mark}%` }} />
+      <span className="relative h-2 flex-1 rounded bg-line/10">
+        <motion.span className="absolute inset-0 origin-left rounded" style={{ background: hot ? "var(--bar-hi)" : "var(--s-best)", width: `${pct}%` }}
+          initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, ease: EASE }} />
+        <span className="absolute inset-y-[-3px] w-0.5 bg-foreground/70" style={{ left: `${mark}%` }} />
       </span>
     </div>
   );
 };
 
-/**
- * KPI tile: glass card with a counting value, an optional sparkline and a
- * soft accent glow that brightens on hover. `accent` is any CSS colour.
- */
-export const StatTile = ({ label, value, sub, testId, spark, accent = SERIES.leads, icon: Icon, delta }) => (
-  <div className="spot admin-glass admin-lift relative h-full overflow-hidden rounded-2xl p-5" data-testid={testId}>
-    <span className="admin-tile-glow" style={{ background: accent }} aria-hidden="true" />
-    <div className="relative flex items-start justify-between gap-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-      {Icon && (
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line/10 bg-line/5" style={{ color: accent }}>
-          <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-        </span>
-      )}
+/** Change against the last period, as a sign and a word-free arrow. */
+export const Delta = ({ value, good, title, testId }) => (
+  <span title={title} data-testid={testId} className={cn("whitespace-nowrap text-sm tabular-nums", value === 0 || good == null ? "text-muted-foreground" : good ? "text-emerald-300" : "text-red-300")}>
+    {value > 0 ? "+" : value < 0 ? "−" : ""}{Math.abs(value)}%
+  </span>
+);
+
+/** A number with its label: counts up, shows its change, and can carry a trend line. `accent` colours the line. */
+export const StatTile = ({ label, value, sub, testId, spark, accent = SERIES.leads, delta }) => (
+  <div className="admin-glass admin-lift flex h-full flex-col rounded-2xl p-5" data-testid={testId}>
+    <p className="text-sm text-muted-foreground">{label}</p>
+    <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+      <CountUp value={value} className="font-display text-[28px] leading-9 text-foreground" />
+      {delta != null && delta !== 0 && <Delta value={delta} good={delta > 0} />}
     </div>
-    <div className="relative mt-2 flex items-baseline gap-2">
-      <CountUp value={value} className="font-display text-3xl font-medium tracking-tight text-foreground" />
-      {delta != null && delta !== 0 && (
-        <span className={cn("rounded-full px-1.5 py-0.5 font-mono text-[10px]", delta > 0 ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300")}>
-          {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}%
-        </span>
-      )}
-    </div>
-    {sub && <p className="relative mt-1 text-xs text-muted-foreground">{sub}</p>}
-    {spark && <Sparkline data={spark} color={accent} height={30} className="relative mt-3" />}
+    {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
+    {spark && <div className="mt-auto pt-3"><Sparkline data={spark} color={accent} height={30} /></div>}
   </div>
+);
+
+/** Plain numbers in a row, for the stage or inside a panel. `items`: [{ label, value, after, sub, to, testId }] */
+export const Figures = ({ items, className, size = "text-[28px] leading-9" }) => (
+  <dl className={cn("grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:flex-wrap sm:gap-x-10", className)}>
+    {items.filter(Boolean).map((f) => {
+      const body = (
+        <>
+          <dt className="text-sm text-muted-foreground transition-colors group-hover:text-foreground">{f.label}</dt>
+          <dd className={cn("font-display !normal-nums", size, f.tone)}><CountUp value={f.value} />{f.after && <span className="ml-2 align-middle tracking-normal">{f.after}</span>}</dd>
+          {f.sub && <dd className="text-sm text-muted-foreground">{f.sub}</dd>}
+        </>
+      );
+      return f.to ? <Link key={f.label} to={f.to} className="group min-w-0 rounded-lg" data-testid={f.testId}>{body}</Link> : <div key={f.label} className="min-w-0" data-testid={f.testId}>{body}</div>;
+    })}
+  </dl>
 );
 
 export const Panel = ({ title, sub, action, children, className, testId }) => (
   <Reveal as="section" className={cn("admin-glass min-w-0 rounded-2xl p-5 sm:p-6", className)} data-testid={testId}>
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="font-display text-base font-medium text-foreground">{title}</h2>
-        {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
+      <div className="min-w-0">
+        <h2 className="font-display text-lg leading-6 text-foreground">{title}</h2>
+        {sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
       </div>
       {action}
     </div>
@@ -131,29 +136,21 @@ export const BarList = ({ rows, valueKey, labelKey, color = SERIES.leads, format
   const max = Math.max(1, ...rows.map((r) => r[valueKey] || 0));
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">No data in this period yet.</p>;
   return (
-    <ul className="space-y-3" data-testid={testId}>
+    <ul className="space-y-1" data-testid={testId}>
       {rows.map((r, i) => {
         const label = r[labelKey];
         const inner = (
-          <>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate text-foreground">{label}</span>
-              <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{format(r[valueKey] || 0, r)}</span>
-            </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line/[0.07]">
-              <motion.div
-                className="h-full rounded-full"
-                style={{ background: `linear-gradient(90deg, ${color}99, ${color})`, boxShadow: `0 0 12px -2px ${color}` }}
-                initial={reduce ? false : { width: 0 }}
-                whileInView={{ width: `${((r[valueKey] || 0) / max) * 100}%` }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.9, ease: EASE, delay: 0.05 * i }}
-              />
-            </div>
-          </>
+          <span className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]">
+            <span className="truncate text-foreground" title={typeof label === "string" ? label : undefined}>{label}</span>
+            <span className="h-3">
+              <motion.span className="block h-full origin-left rounded-r" style={{ background: color, width: `${((r[valueKey] || 0) / max) * 100}%` }}
+                initial={reduce ? false : { scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE, delay: 0.04 * i }} />
+            </span>
+            <span className="min-w-[2ch] text-right tabular-nums">{format(r[valueKey] || 0, r)}</span>
+          </span>
         );
         const to = linkFor?.(r);
-        return <li key={label}>{to ? <Link to={to} className="block rounded-md transition-opacity hover:opacity-80">{inner}</Link> : inner}</li>;
+        return <li key={label}>{to ? <Link to={to} className="-mx-2 block rounded-lg px-2 py-1 transition-colors hover:bg-line/[0.05]">{inner}</Link> : <span className="block py-1">{inner}</span>}</li>;
       })}
     </ul>
   );

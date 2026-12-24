@@ -26,7 +26,7 @@ import { QualityNote } from "@/components/admin/crm/QualityNote";
 import { CopilotSettings } from "@/components/admin/crm/CopilotSettings";
 import { useAdmin } from "@/components/admin/AdminAuth";
 
-const PALETTE = ["#3987e5", "#d95926", "#199e70", "#8b7cf6", "#c99a2e", "#db2777"];
+const PALETTE = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "#c99a2e", "#db2777"];
 const FALLBACK_SUGGESTIONS = [
   "Who is behind quota?", "What should I focus on this week?", "Which deals slipped this month and why?",
   "Compare Q4 vs Q3 bookings by product line", "Create a report of open Archiving deals in EMEA over $100k",

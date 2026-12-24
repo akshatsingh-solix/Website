@@ -13,6 +13,8 @@ import { TOPICS_SNAPSHOT } from "@/lib/seo/topicsSnapshot";
 import { DrillProvider } from "@/components/admin/seo/Drill";
 import { SampleBadge } from "@/components/admin/seo/ui";
 import Overview from "@/components/admin/seo/Overview";
+import { StageHead } from "@/components/admin/Stage";
+import { Segmented, Tabs } from "@/components/admin/motion";
 
 const views = {
   traffic: lazyWithRetry(() => import("@/components/admin/seo/Traffic")),
@@ -96,35 +98,23 @@ export default function AdminSeo() {
 
   return (
     <div data-testid="admin-seo">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">SEO · AEO · GEO</p>
-          <h1 className="mt-1 font-display text-3xl font-medium tracking-tight">Search & AI visibility</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{config.domain}{config.live_domain ? ` → ${config.live_domain}` : ""} · organic search, answer engines and AI assistants</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {sample ? <SampleBadge reason={reason} /> : snap && <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-200" title={`Synced ${new Date(synced || snap.fetched_at).toLocaleString()}`}>Live · Semrush</span>}
+      <StageHead title="Search & AI visibility" sub={`How people and AI answers find us, next to the companies we compete with. ${config.domain}${config.live_domain ? ` → ${config.live_domain}` : ""}`}
+        actions={<>
+          {sample ? <SampleBadge reason={reason} /> : snap && <span className="rounded-md border border-emerald-400/30 px-2 text-[13px] leading-[22px] text-emerald-200" title={`Synced ${new Date(synced || snap.fetched_at).toLocaleString()}`}>Live · Semrush</span>}
           <select value={geo} onChange={(e) => setGeo(e.target.value)} className={selectCls} aria-label="Country" data-testid="seo-geo">
             {config.geos.map((g) => <option key={g.code} value={g.code}>{g.label}</option>)}
           </select>
           {status?.semrush && can("manage") && <Button variant="outline" size="sm" onClick={sync} disabled={syncing} data-testid="seo-sync">{syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />} {syncing ? "Syncing…" : synced ? "Sync again" : "Sync from Semrush"}</Button>}
+        </>}>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <span className="text-sm text-muted-foreground">View as</span>
+          <Segmented options={Object.entries(PERSONAS).map(([key, p]) => ({ key, label: p.label }))} value={persona} onChange={pickPersona} layoutId="seo-persona" label="View as" testIdPrefix="seo-persona" />
+          <span className="text-sm text-muted-foreground">{PERSONAS[persona].hint}</span>
         </div>
-      </div>
+      </StageHead>
+      {sample && <p className="mb-4 rounded-xl border border-amber-400/25 bg-amber-400/5 px-4 py-2.5 text-sm text-amber-100/90">Showing illustrative sample data for {config.geos.find((g) => g.code === geo)?.label}. {reason} Every view works the same with live data.</p>}
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">View as</span>
-        {Object.entries(PERSONAS).map(([k, p]) => (
-          <button key={k} type="button" onClick={() => pickPersona(k)} data-testid={`seo-persona-${k}`} className={cn("rounded-full border px-3 py-1 text-xs transition-colors", persona === k ? "border-primary/60 bg-primary/10 text-foreground" : "border-line/15 text-muted-foreground hover:text-foreground")}>{p.label}</button>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">{PERSONAS[persona].hint}</p>
-      {sample && <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/5 px-4 py-2.5 text-xs text-amber-100/90">Showing illustrative sample data for {config.geos.find((g) => g.code === geo)?.label}. {reason} Every view works the same with live data.</p>}
-
-      <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-line/10" aria-label="SEO sections">
-        {PERSONAS[persona].tabs.map((t) => (
-          <button key={t} type="button" onClick={() => go(t)} data-testid={`seo-tab-${t}`} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition-colors", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{TABS[t]}</button>
-        ))}
-      </nav>
+      <Tabs layoutId="seo-tab" label="SEO sections" value={tab} onChange={go} testIdPrefix="seo-tab" tabs={PERSONAS[persona].tabs.map((key) => ({ key, label: TABS[key] }))} />
 
       <div className="mt-6">
         {loading || !snap ? (

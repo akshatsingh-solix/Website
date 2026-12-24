@@ -10,6 +10,7 @@ import {
 } from "@/lib/adminApi";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Badge, OWNER_ONLY_NOTE, Panel, StatTile, ago, hasCore, inputCls, selectCls } from "@/components/admin/kit";
+import { StageHead } from "@/components/admin/Stage";
 
 const ACCESS_TONE = { read: "border-sky-400/40 text-sky-200", write: "border-amber-400/40 text-amber-200", delete: "border-red-400/40 text-red-200" };
 const API_BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
@@ -36,13 +37,8 @@ export default function AdminTools() {
   const allowed = data.tools.filter((t) => t.allowed_read_only || t.allowed);
   return (
     <div data-testid="admin-tools-page">
-      <p className="eyebrow mb-2">AI tools & MCP</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">What an AI can do in MarkHub, and nothing more.</h1>
-      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-        Sol, connected assistants (Claude, ChatGPT and any MCP client) and this console share one tool registry. A fast router hands a model only the few tools a request needs.
-        Every tool is scoped to your access level, sessions start read-only, and any change needs a dry run you can see before it happens.
-      </p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StageHead title="AI tools & MCP" sub="What an AI can do in MarkHub, and nothing more. Every tool is scoped to your access level, sessions start read-only, and any change needs a dry run you can see before it happens." />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Tools you can read with" value={data.tools.filter((t) => t.allowed_read_only).length} sub={`of ${data.tools.length} staff tools`} />
         <StatTile label="Tools you can change with" value={data.tools.filter((t) => t.allowed && t.access !== "read").length} sub="each needs a dry run and confirmation" />
         <StatTile label="AI writes" value={data.policy.writes_enabled ? "On" : "Off"} sub={data.policy.writes_enabled ? "admins can switch every write off" : "switched off by an admin"} />

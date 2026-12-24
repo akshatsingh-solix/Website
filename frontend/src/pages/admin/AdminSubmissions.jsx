@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { deleteLead, downloadLeadsCsv, fetchLeads, fetchLeadsMeta, fetchSettings, fetchStats, fetchSubmissionLead, fetchTeam, formatApiError, setSubmissionInternal, updateLead } from "@/lib/adminApi";
 import { InternalBadge, InternalToggle, InternalViewNote } from "@/components/admin/InternalTraffic";
 import { StageBadge, productName, useCan, useLiveRefresh } from "@/components/admin/kit";
+import { StageHead, Stage } from "@/components/admin/Stage";
 
 const TYPES = [
   { key: "all", label: "All" }, { key: "demo", label: "Demo" }, { key: "contact", label: "Contact" }, { key: "partner", label: "Partner" },
@@ -109,13 +110,6 @@ const LeadWorkflow = ({ lead, team, onSaved }) => {
   );
 };
 
-const Stat = ({ label, value, tone = "text-foreground", testId }) => (
-  <div className="rounded-2xl border border-line/10 bg-card p-5">
-    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-    <p className={cn("mt-2 font-display text-4xl font-medium tracking-tighter", tone)} data-testid={testId}>{value ?? "—"}</p>
-  </div>
-);
-
 const Detail = ({ label, value }) => value ? (
   <div className="grid grid-cols-3 gap-3 border-b border-line/5 py-2.5 text-sm">
     <dt className="text-muted-foreground">{label}</dt>
@@ -210,28 +204,24 @@ export default function AdminSubmissions() {
           <Button asChild size="sm" variant="secondary" data-testid="alert-inbox-banner-link"><Link to="/admin/settings?tab=workspace">Set sales inbox</Link></Button>
         </div>
       )}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow mb-2">Leads</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Every submission, in one place.</h1>
-        </div>
-        <Button onClick={onExport} disabled={exporting || data.total === 0} data-testid="admin-export-csv">
+      <StageHead title="Form inbox" sub="Every submission, in one place."
+        actions={<Button variant="outline" size="sm" onClick={onExport} disabled={exporting || data.total === 0} data-testid="admin-export-csv">
           {exporting ? <Loader2 className="animate-spin" /> : <Download />} Export CSV{filtered ? " (filtered)" : ""}
-        </Button>
-      </div>
+        </Button>} />
+      <Stage>
+        <Figures items={[
+          { label: "Awaiting contact", value: stats?.by_status?.new ?? 0, testId: "admin-stat-new", tone: "text-[var(--bar-hi)]" },
+          { label: "All submissions", value: stats?.total ?? "—", testId: "admin-stat-total" },
+          { label: "Last 7 days", value: stats?.last_7_days ?? "—", testId: "admin-stat-week" },
+          { label: "Demo requests", value: stats?.by_type?.demo ?? 0, testId: "admin-stat-demo" },
+          { label: "Qualified", value: stats?.by_status?.qualified ?? 0, testId: "admin-stat-qualified" },
+          { label: "Booked by Sol (chat)", value: stats?.chat_leads ?? "—", testId: "admin-stat-chat" },
+        ]} />
+      </Stage>
 
-      <InternalViewNote hidden={stats?.internal?.submissions} noun="form fills" className="mt-6" />
+      <InternalViewNote hidden={stats?.internal?.submissions} noun="form fills" className="mb-4" />
 
-      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <Stat label="Total leads" value={stats?.total} testId="admin-stat-total" />
-        <Stat label="Last 7 days" value={stats?.last_7_days} tone="text-teal" testId="admin-stat-week" />
-        <Stat label="Demo requests" value={stats?.by_type?.demo ?? 0} tone="text-primary-ink" testId="admin-stat-demo" />
-        <Stat label="Awaiting contact" value={stats?.by_status?.new ?? 0} tone="text-amber-300" testId="admin-stat-new" />
-        <Stat label="Qualified" value={stats?.by_status?.qualified ?? 0} tone="text-emerald-300" testId="admin-stat-qualified" />
-        <Stat label="Booked by Sol (chat)" value={stats?.chat_leads} testId="admin-stat-chat" />
-      </div>
-
-      <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2" role="tablist" data-testid="admin-type-filters">
           {TYPES.map((t) => (
             <button key={t.key} role="tab" aria-selected={type === t.key} onClick={() => setType(t.key)} data-testid={`admin-filter-${t.key}`} className={cn("rounded-full border px-3.5 py-1.5 text-sm transition-colors", type === t.key ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:border-line/40 hover:text-foreground")}>

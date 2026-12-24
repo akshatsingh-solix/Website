@@ -40,7 +40,7 @@ const MODES = [
   ["owner", "Rep vs rep"], ["family", "Product line vs product line"], ["region", "Region vs region"],
 ];
 const CHARTS = [{ key: "bar", label: "Bars" }, { key: "stacked", label: "Stacked" }, { key: "line", label: "Line" }, { key: "funnel", label: "Funnel" }, { key: "waterfall", label: "Waterfall" }];
-const PALETTE = ["#3987e5", "#d95926", "#199e70", "#8b7cf6", "#c99a2e", "#db2777", "#0e7490", "#4d7c0f"];
+const PALETTE = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "#c99a2e", "#db2777", "#0e7490", "#4d7c0f"];
 const MAX_PANES = 4;
 // Filters the deal list endpoint takes as-is (pipe-separated); the rest are applied to the drill-down in the browser.
 const LIST_FILTERS = ["owner", "product", "family", "region", "country", "deal_type", "stage", "stage_group", "pipeline", "source", "team", "quality"];
@@ -623,8 +623,8 @@ export default function CrmCompare() {
                       <YAxis tickFormatter={(v) => fmt(chartM, v)} tick={{ fill: ink.ink, fontSize: 11 }} axisLine={false} tickLine={false} width={64} />
                       <Tooltip formatter={(v, name) => (name === "base" ? null : fmt(chartM, v))} contentStyle={{ background: ink.ring, border: "none", borderRadius: 12 }} cursor={{ fill: ink.grid }} />
                       <Bar dataKey="base" stackId="w" fill="transparent" />
-                      <Bar dataKey="up" name="Up" stackId="w">{chart.data.map((d) => <Cell key={d.name} fill={d.total ? "#3987e5" : "#199e70"} />)}</Bar>
-                      <Bar dataKey="down" name="Down" stackId="w" fill="#d95926" />
+                      <Bar dataKey="up" name="Up" stackId="w">{chart.data.map((d) => <Cell key={d.name} fill={d.total ? "var(--s1)" : "var(--s3)"} />)}</Bar>
+                      <Bar dataKey="down" name="Down" stackId="w" fill="var(--s2)" />
                     </BarChart>
                   ) : (() => {
                     const Plot = st.chart === "line" ? LineChart : BarChart;

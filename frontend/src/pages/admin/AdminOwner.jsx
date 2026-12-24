@@ -5,13 +5,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, DatabaseZap, HardDrive, History, PlugZap, ShieldCheck } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Panel } from "@/components/admin/kit";
-import { Segmented } from "@/components/admin/motion";
+import { Tabs } from "@/components/admin/motion";
 import { EmptyState } from "@/components/admin/ui";
 import { CoreControlsCard, CrmDataCard } from "@/components/admin/CrmSettings";
 import { DigipriseCard } from "@/components/admin/crm/DigipriseConnection";
 import { StorageCard } from "@/components/admin/StorageCard";
 import { ActivityLog } from "@/components/admin/ActivityLog";
 import { TwoStepOwnerCard } from "@/components/admin/TwoStep";
+import { StageHead } from "@/components/admin/Stage";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -52,15 +53,10 @@ export default function AdminOwner() {
 
   return (
     <div data-testid="admin-owner-page">
-      <p className="eyebrow mb-2">Owner console</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Only you can see this page.</h1>
-      <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-        Data, storage, connections, admin rights and the activity log. Nobody else sees this page in their menu, and the server refuses these controls to anyone but an owner.
-      </p>
+      <StageHead title="Owner console" sub="Only you can see this page. The server refuses these controls to anyone but an owner." />
+      <Tabs layoutId="owner-tab" label="Owner console sections" value={tab} onChange={setTab} tabs={TABS} testIdPrefix="owner" />
 
-      <div className="mt-8"><Segmented layoutId="owner-tab" value={tab} onChange={setTab} options={TABS} testIdPrefix="owner" /></div>
-
-      <div className="mt-8">
+      <div className="mt-6">
         {tab === "overview" && (
           <div className="space-y-6" data-testid="owner-overview">
             <div className="grid gap-4 sm:grid-cols-2">{SECTIONS.map(({ key, icon: Icon, title, body }) => (

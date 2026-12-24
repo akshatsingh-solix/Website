@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronDown, Loader2, MailCheck, Pause, Play, Plus, Search, Send, Upload, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, MailCheck, Pause, Play, Plus, Search, Send, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,13 +11,17 @@ import {
   createContact, createSequence, enrollContacts, fetchContacts, fetchEnrollments, fetchOutboundKpis, fetchReplies, fetchSequences, formatApiError, importContacts,
   enrichSeamless, logReply, patchContact, patchEnrollment, updateSequence, verifyContact,
 } from "@/lib/adminApi";
-import { Panel, StatTile, ago, fmtDateTime, inputCls, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
-import { GroundingNote } from "@/components/admin/OutboundControls";
+import { CountUp, EASE } from "@/components/admin/motion";
+import { Stage } from "@/components/admin/Stage";
+import { Avatar } from "@/components/admin/ui";
+import { Panel, ago, fmtDateTime, inputCls, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
+import { BounceTrack, GroundingNote } from "@/components/admin/OutboundControls";
 
-const REPLY_LABELS = { interested: "Interested", meeting: "Meeting", objection: "Objection", referral: "Referral", forward: "Forwarded", ooo: "Out of office", not_interested: "Not interested", unsubscribe: "Unsubscribe", neutral: "Neutral" };
-const REPLY_TONE = { interested: "text-emerald-300", meeting: "text-emerald-300", objection: "text-amber-300", referral: "text-sky-300", forward: "text-sky-300", ooo: "text-muted-foreground", not_interested: "text-red-300", unsubscribe: "text-red-300", neutral: "text-muted-foreground" };
+const REPLY_LABELS = { needs_review: "Needs a person", interested: "Interested", meeting: "Meeting", objection: "Not now (90 days)", referral: "Referral", forward: "Forwarded", ooo: "Out of office", not_interested: "Not interested", unsubscribe: "Unsubscribe", neutral: "Neutral" };
+const REPLY_TONE = { needs_review: "text-amber-300", interested: "text-emerald-300", meeting: "text-emerald-300", objection: "text-amber-300", referral: "text-sky-300", forward: "text-sky-300", ooo: "text-muted-foreground", not_interested: "text-red-300", unsubscribe: "text-red-300", neutral: "text-muted-foreground" };
 const ENR_STATUS = { pending_approval: "Waiting for approval", scheduled: "Scheduled", active: "Sending", paused: "Paused", replied: "Replied", completed: "Finished", stopped: "Stopped", bounced: "Bounced",
   needs_review: "Reply needs a person" };
+const ENR_DOT = { pending_approval: "bg-[var(--s2)]", needs_review: "bg-[var(--s2)]", scheduled: "bg-[var(--s1)]", active: "bg-[var(--t-green)]", replied: "bg-[var(--t-green)]", bounced: "bg-[var(--t-red)]" };
 const EMAIL_TONE = { valid: "text-emerald-300", mx_only: "text-amber-300", catch_all: "text-amber-300", risky: "text-amber-300", invalid: "text-red-300" };
 
 const errDetail = (e) => {
@@ -25,6 +30,33 @@ const errDetail = (e) => {
 };
 
 // --- Overview ------------------------------------------------------------------------------
+
+// Sent, answered, positive, meeting: each bar is drawn on the same scale, so the drop between steps is the real one.
+const SendFlow = ({ k, pct }) => {
+  const replies = k.reply_rate == null ? null : Math.round((k.sends * k.reply_rate) / 100);
+  const steps = [
+    ["Emails sent", k.sends, `${k.contacts} contacts`], ["Reply rate", pct(k.reply_rate), replies == null ? "no sends yet" : `${replies} replies`, replies],
+    ["Positive replies", k.positive, k.positive_rate !== null ? `${k.positive_rate}% of sends` : "Target 0.64%+"], ["Meetings", k.meetings, "booked from a reply"],
+  ];
+  const max = Math.max(1, k.sends);
+  return (
+    <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 lg:grid-cols-5">
+      {steps.map(([label, value, sub, n = value], i) => (
+        <div key={label} className="flex min-w-0 flex-col justify-end">
+          <span className="flex h-28 items-end" aria-hidden="true"><i className="mh-grow-y block w-full rounded-t-md" style={{ "--i": i * 3, height: `max(3px, ${((n || 0) / max) * 100}%)`, background: i === 2 ? "#beee33" : "#4aa8dc" }} /></span>
+          <span className="border-t border-line/20 pt-3 text-sm text-muted-foreground">{label}</span>
+          <CountUp value={value} className="font-display text-[28px] leading-9" />
+          <span className="text-sm text-muted-foreground">{sub}</span>
+        </div>
+      ))}
+      <Link to="/admin/outbound?tab=approvals" className="group flex min-w-0 flex-col justify-end rounded-xl bg-line/[0.07] p-4 transition-colors hover:bg-line/[0.12]">
+        <span className="text-sm text-muted-foreground">Waiting for approval</span>
+        <CountUp value={k.pending_approval} className="font-display text-[28px] leading-9" />
+        <span className="flex items-center gap-1 text-sm">Open approvals <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" strokeWidth={1.5} /></span>
+      </Link>
+    </div>
+  );
+};
 
 export function OverviewPanel() {
   const [k, setK] = useState(null);
@@ -41,23 +73,23 @@ export function OverviewPanel() {
   ];
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">Window
-        <select className={cn(selectCls, "h-8 text-xs")} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90].map((d) => <option key={d} value={d}>{d} days</option>)}</select>
-      </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatTile label="Emails sent" value={k.sends} />
-        <StatTile label="Bounce rate" value={pct(k.bounce_rate)} sub="Holds new enrollments at 1%, pauses at 2%" />
-        <StatTile label="Reply rate" value={pct(k.reply_rate)} />
-        <StatTile label="Positive replies" value={k.positive} sub={k.positive_rate !== null ? `${k.positive_rate}% of sends` : "Target 0.64%+"} />
-        <StatTile label="Meetings" value={k.meetings} />
-        <StatTile label="Waiting for approval" value={k.pending_approval} />
-      </div>
+      <Stage order={10}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-lg">From send to meeting</h2>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">Window
+            <select className={selectCls} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90].map((d) => <option key={d} value={d}>{d} days</option>)}</select></label>
+        </div>
+        <SendFlow k={k} pct={pct} />
+      </Stage>
+      <Panel title="Bounce rate" sub="Holds new enrollments at 1%, pauses at 2%">
+        <BounceTrack value={k.bounce_rate} warn={1} pause={2} label={pct(k.bounce_rate)} />
+      </Panel>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Day-30 definition of done" sub="From the EchoLocate requirements">
-          <ul className="divide-y divide-line/5">
+          <ul className="divide-y divide-line/10">
             {dod.map(([label, value, ok]) => (
-              <li key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span className="flex items-center gap-2">{ok ? <Check className="h-4 w-4 text-emerald-300" /> : <X className="h-4 w-4 text-muted-foreground" />}{label}</span>
+              <li key={label} className="flex min-h-[44px] items-center justify-between gap-3 py-2">
+                <span className="flex items-center gap-3">{ok ? <Check className="h-4 w-4 text-emerald-300" /> : <X className="h-4 w-4 text-muted-foreground" />}{label}</span>
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">{value}</span>
               </li>
             ))}
@@ -67,7 +99,7 @@ export function OverviewPanel() {
           {k.by_sequence.length ? (
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground"><th className="py-1 pr-2 font-normal">Sequence</th><th className="font-normal">Var.</th><th className="text-right font-normal">Sends</th><th className="text-right font-normal">Replies</th><th className="text-right font-normal">Positive</th></tr></thead>
-              <tbody>{k.by_sequence.map((r, i) => <tr key={i} className="border-t border-line/5"><td className="py-1.5 pr-2">{r.sequence}</td><td>{r.variant || "—"}</td><td className="text-right tabular-nums">{r.sends}</td><td className="text-right tabular-nums">{r.replies}</td><td className="text-right tabular-nums">{r.positive}</td></tr>)}</tbody>
+              <tbody>{k.by_sequence.map((r, i) => <tr key={i} className="border-t border-line/10"><td className="py-1.5 pr-2">{r.sequence}</td><td>{r.variant || "—"}</td><td className="text-right tabular-nums">{r.sends}</td><td className="text-right tabular-nums">{r.replies}</td><td className="text-right tabular-nums">{r.positive}</td></tr>)}</tbody>
             </table></div>
           ) : <p className="text-sm text-muted-foreground">No sends in this window.</p>}
         </Panel>
@@ -94,67 +126,95 @@ export function ApprovalsPanel() {
     try {
       await patchEnrollment(e.id, body);
       toast.success(msg);
-      load();
+      if (["approve", "reject"].includes(body.action)) { // go on to the next one in the list
+        const at = data.items.findIndex((x) => x.id === e.id);
+        setOpen((data.items[at + 1] || data.items[at - 1])?.id || null);
+      }
+      await load();
+      return true;
     } catch (err) {
       toast.error(errDetail(err));
+      return false;
     } finally {
       setBusy(null);
     }
   };
 
+  const current = data.items.find((e) => e.id === open) || data.items[0];
+  const picked = data.items.some((e) => e.id === open); // on a phone the list shows until someone is picked
+  const steps = current ? edit[current.id] || current.steps : [];
+  const editable = current?.status === "pending_approval" && can("editLeads");
+  const setStep = (i, patch) => setEdit({ ...edit, [current.id]: steps.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+
   return (
-    <Panel title="Enrollments" sub="Every email is written from the account's signal. Check it reads right, then approve. Nothing sends while sending is off." action={
-      <select className={cn(selectCls, "h-8 text-xs")} value={status} onChange={(e) => setStatus(e.target.value)}>
-        {[["pending_approval", "Waiting for approval"], ["scheduled,active", "Scheduled and sending"], ["paused", "Paused"], ["replied", "Replied"], ["completed,stopped", "Finished or stopped"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-      </select>}>
-      {data.items.length === 0 ? <p className="text-sm text-muted-foreground">Nothing here. Enroll contacts from a Radar account (Contacts tab) or from Outbound → Contacts.</p> : (
-        <ul className="divide-y divide-line/5">
-          {data.items.map((e) => {
-            const isOpen = open === e.id;
-            const steps = edit[e.id] || e.steps;
-            return (
-              <li key={e.id} className="py-3 text-sm">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <button type="button" onClick={() => setOpen(isOpen ? null : e.id)} className="min-w-0 flex-1 text-left">
-                    <p className="font-medium">{e.contact_name} <span className="text-muted-foreground">· {e.company_name}</span></p>
-                    <p className="text-xs text-muted-foreground">{e.sequence_name} · variant {e.variant} · {ENR_STATUS[e.status] || e.status}{e.status !== "pending_approval" ? ` · step ${e.step_index}/${e.steps.length}` : ""} · opener by {e.opener_provider}</p>
-                    <p className="mt-1 text-xs italic text-foreground/80">“{e.opener}”</p>
-                    <GroundingNote e={e} />
-                  </button>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {can("editLeads") && e.status === "pending_approval" && <Button size="sm" disabled={busy === e.id} onClick={() => act(e, { action: "approve" }, "Approved: it sends at the next window")}><Check /> Approve</Button>}
-                    {can("editLeads") && e.status === "pending_approval" && <Button size="sm" variant="ghost" disabled={busy === e.id} onClick={() => act(e, { action: "reject", reason: "Rejected at review" }, "Rejected")}><X /> Reject</Button>}
-                    {can("editLeads") && ["scheduled", "active"].includes(e.status) && <Button size="sm" variant="ghost" onClick={() => act(e, { action: "pause" }, "Paused")}><Pause /> Pause</Button>}
-                    {can("editLeads") && e.status === "paused" && <Button size="sm" variant="ghost" onClick={() => act(e, { action: "resume" }, "Resumed")}><Play /> Resume</Button>}
-                    <Button size="sm" variant="ghost" aria-label="Show emails" onClick={() => setOpen(isOpen ? null : e.id)}><ChevronDown className={cn("transition-transform", isOpen && "rotate-180")} /></Button>
-                  </div>
+    <div data-testid="enrollments">
+      <Stage order={8}>
+        <select aria-label="Enrollments to show" className={selectCls} value={status} onChange={(e) => { setStatus(e.target.value); setOpen(null); }}>
+          {[["pending_approval", "Waiting for approval"], ["scheduled,active", "Scheduled and sending"], ["paused", "Paused"], ["replied", "Replied"], ["completed,stopped", "Finished or stopped"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <span className="ml-3 text-sm tabular-nums text-muted-foreground">{data.total ?? data.items.length} enrollments</span>
+      </Stage>
+      {!current ? <Panel title="Enrollments"><p className="text-muted-foreground">Nothing here. Enroll contacts from a Radar account (Contacts tab) or from Outbound → Contacts.</p></Panel> : (
+        <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <ul className={cn("space-y-1 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto", picked && "hidden")}>
+            <AnimatePresence initial={false}>
+              {data.items.map((e) => {
+                const bad = e.grounding && !e.grounding.ok;
+                const on = e.id === current.id;
+                return (
+                  <motion.li key={e.id} layout="position" exit={{ opacity: 0, x: 24 }} transition={{ duration: 0.25, ease: EASE }}>
+                    <button type="button" aria-current={on ? "true" : undefined} onClick={() => setOpen(e.id)} className={cn("grid w-full grid-cols-[36px_minmax(0,1fr)] gap-3 rounded-xl px-4 py-3 text-left transition-colors", on ? "lg:bg-card lg:shadow-[0_1px_2px_rgb(16_28_48/0.08)]" : "hover:bg-line/[0.05]")}>
+                      <Avatar name={e.contact_name} size={36} />
+                      <span className="min-w-0"><span className="block truncate font-medium">{e.contact_name}</span><span className="block truncate text-sm text-muted-foreground">{e.company_name}</span>
+                        <span className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground"><i className={cn("h-2 w-2 shrink-0 rounded-full", bad ? "bg-[var(--t-red)]" : ENR_DOT[e.status] || "bg-line/40")} />{bad ? "Unsupported claim" : ENR_STATUS[e.status] || e.status}</span></span>
+                    </button>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+          <motion.article key={current.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }} className={cn("admin-glass min-w-0 rounded-2xl p-5 sm:p-6 lg:block", !picked && "hidden")}>
+            <button type="button" className="mb-3 flex min-h-[44px] items-center gap-2 text-sm lg:hidden" onClick={() => setOpen(null)}><ArrowLeft className="h-4 w-4" /> All enrollments</button>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-lg">{current.contact_name}, {current.company_name}</h2>
+                <p className="text-sm text-muted-foreground">{current.sequence_name} (variant {current.variant}){current.status !== "pending_approval" ? `, step ${current.step_index} of ${current.steps.length}` : ""}{current.opener_provider ? `, opener by ${current.opener_provider}` : ""}</p>
+              </div>
+              {can("editLeads") && (
+                <div className="flex flex-wrap gap-2">
+                  {current.status === "pending_approval" && <Button size="sm" variant="outline" disabled={busy === current.id} onClick={() => act(current, { action: "reject", reason: "Rejected at review" }, "Rejected")}><X /> Reject</Button>}
+                  {current.status === "pending_approval" && <Button size="sm" disabled={busy === current.id} onClick={() => act(current, { action: "approve" }, "Approved: it sends at the next window")}>{busy === current.id ? <Loader2 className="animate-spin" /> : <Check />} Approve</Button>}
+                  {["scheduled", "active"].includes(current.status) && <Button size="sm" variant="outline" onClick={() => act(current, { action: "pause" }, "Paused")}><Pause /> Pause</Button>}
+                  {current.status === "paused" && <Button size="sm" variant="outline" onClick={() => act(current, { action: "resume" }, "Resumed")}><Play /> Resume</Button>}
                 </div>
-                {isOpen && (
-                  <div className="mt-3 space-y-3">
-                    {steps.map((s, i) => (
-                      <div key={i} className="rounded-xl border border-line/10 bg-background p-3">
-                        <p className="mb-1 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Email {i + 1} · day {s.day}</p>
-                        {e.status === "pending_approval" && can("editLeads") ? (
-                          <>
-                            <Input className={inputCls} value={s.subject} onChange={(ev) => setEdit({ ...edit, [e.id]: steps.map((x, j) => (j === i ? { ...x, subject: ev.target.value } : x)) })} />
-                            <Textarea rows={7} className="mt-2 border-line/15 bg-background text-xs" value={s.body} onChange={(ev) => setEdit({ ...edit, [e.id]: steps.map((x, j) => (j === i ? { ...x, body: ev.target.value } : x)) })} />
-                          </>
-                        ) : (
-                          <><p className="text-sm font-medium">{s.subject}</p><pre className="mt-1 whitespace-pre-wrap font-sans text-xs text-muted-foreground">{s.body}</pre></>
-                        )}
-                      </div>
-                    ))}
-                    {edit[e.id] && <Button size="sm" variant="outline" onClick={async () => { await act(e, { action: "edit", steps: edit[e.id] }, "Emails updated"); setEdit({ ...edit, [e.id]: undefined }); }}>Save edits</Button>}
-                    <p className="text-[11px] text-muted-foreground">An unsubscribe link and the postal address are added to every email when it's sent.</p>
-                    {(e.history || []).length > 0 && <p className="text-[11px] text-muted-foreground">{e.history.slice(-4).map((h) => `${h.action}${h.detail ? ` (${h.detail})` : ""} ${ago(h.at)}`).join(" · ")}</p>}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+              )}
+            </div>
+            <blockquote className="mt-4 max-w-[60ch] font-display text-[22px] font-normal leading-[1.45]">“{current.opener}”</blockquote>
+            <GroundingNote e={current} />
+            <ol className="mt-5 space-y-5 border-t border-line/10 pt-5">
+              {steps.map((s, i) => (
+                <li key={`${current.id}-${i}`}>
+                  <details open={i === 0} className="group/mail">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground"><ChevronDown className="h-4 w-4 -rotate-90 transition-transform group-open/mail:rotate-0" strokeWidth={1.5} />Email {i + 1}, day {s.day}<span className="min-w-0 truncate text-foreground group-open/mail:hidden">{s.subject}</span></summary>
+                    <div className="mt-2">
+                      {editable ? (
+                        <>
+                          <Input aria-label={`Email ${i + 1} subject`} className="bg-card font-medium" value={s.subject} onChange={(ev) => setStep(i, { subject: ev.target.value })} />
+                          <Textarea aria-label={`Email ${i + 1} text`} rows={9} className="mt-2 bg-card text-[15px] leading-[22px]" value={s.body} onChange={(ev) => setStep(i, { body: ev.target.value })} />
+                        </>
+                      ) : <><p className="font-medium">{s.subject}</p><pre className="mt-1 max-w-[72ch] whitespace-pre-wrap font-sans text-[15px] leading-[22px]">{s.body}</pre></>}
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ol>
+            {edit[current.id] && <Button size="sm" variant="outline" className="mt-4" onClick={async () => { const { id } = current; if (await act(current, { action: "edit", steps: edit[id] }, "Emails updated")) setEdit((x) => ({ ...x, [id]: undefined })); }}>Save edits</Button>}
+            <p className="mt-4 text-sm text-muted-foreground">An unsubscribe link and the postal address are added to every email when it's sent.</p>
+            {(current.history || []).length > 0 && <p className="mt-1 text-sm text-muted-foreground">{current.history.slice(-4).map((h) => `${h.action}${h.detail ? ` (${h.detail})` : ""} ${ago(h.at)}`).join(", ")}</p>}
+          </motion.article>
+        </div>
       )}
-    </Panel>
+    </div>
   );
 }
 
@@ -194,7 +254,7 @@ export function ContactsPanel() {
 
   return (
     <div className="space-y-6">
-      <Panel title="Contacts" sub="Business contacts on Radar accounts, with where they were found (GDPR Art. 14) and email verification." action={
+      <Panel title="Contacts" action={
         <div className="relative"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="h-8 w-48 border-line/15 bg-background pl-8 text-xs" /></div>}>
         {can("editLeads") && selected.size > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-teal/30 bg-teal/5 p-2 text-sm">
@@ -214,7 +274,7 @@ export function ContactsPanel() {
             <thead><tr className="text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground"><th className="w-6" /><th className="py-1 font-normal">Name</th><th className="font-normal">Company</th><th className="font-normal">Email</th><th className="font-normal">Source</th><th /></tr></thead>
             <tbody>
               {data.items.map((c) => (
-                <tr key={c.id} className="border-t border-line/5 align-top">
+                <tr key={c.id} className="border-t border-line/10 align-top">
                   <td className="py-2">{can("editLeads") && c.email && !c.suppressed && <input type="checkbox" aria-label={`Select ${c.name}`} checked={selected.has(c.id)} onChange={() => toggle(c.id)} />}</td>
                   <td className="py-2 pr-2">
                     <p className="font-medium">{c.lead_id ? <Link to={`/admin/leads?lead=${c.lead_id}`} className="hover:underline" title="Also a website lead">{c.name}</Link> : c.name}</p>
@@ -244,7 +304,7 @@ export function ContactsPanel() {
             <div className="mt-3 flex justify-end"><Button size="sm" disabled={!add.name.trim() || busy === "add"} onClick={async () => { const r = await run("add", () => createContact({ ...Object.fromEntries(Object.entries(add).map(([k, v]) => [k, v || null])), name: add.name }), "Contact added"); if (r) setAdd({ name: "", email: "", title: "", company: "", domain: "", country: "" }); }}><Plus /> Add</Button></div>
           </Panel>
           <Panel title="Import from CSV" sub="Columns: name (or first_name, last_name), email, title, company, domain, country, linkedin_url, source_url.">
-            <Textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"name,email,title,company,domain,country\nJordan Smith,jordan@acme.com,CIO,Acme,acme.com,United States"} className="border-line/15 bg-background font-mono text-xs" />
+            <Textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"name,email,title,company,domain,country\nJordan Smith,jordan@acme.com,CIO,Acme,acme.com,United States"} className="bg-card font-mono text-sm" />
             <div className="mt-3 flex justify-end"><Button size="sm" disabled={csv.length < 5 || busy === "csv"} onClick={async () => { const r = await run("csv", () => importContacts(csv), (r) => `${r.created} added, ${r.skipped} skipped`); if (r) setCsv(""); }}><Upload /> Import</Button></div>
           </Panel>
         </div>
@@ -319,7 +379,7 @@ export function SequencesPanel() {
                 {["a", "b"].map((v) => (
                   <div key={v}><p className="mb-1 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Variant {v.toUpperCase()}{v === "b" ? " (optional)" : ""}</p>
                     <Input className={inputCls} placeholder="Subject" value={s[`subject_${v}`]} onChange={(e) => setStep(i, { [`subject_${v}`]: e.target.value })} />
-                    <Textarea rows={7} className="mt-2 border-line/15 bg-background text-xs" placeholder="Body" value={s[`body_${v}`]} onChange={(e) => setStep(i, { [`body_${v}`]: e.target.value })} />
+                    <Textarea rows={7} className="mt-2 bg-card text-sm" placeholder="Body" value={s[`body_${v}`]} onChange={(e) => setStep(i, { [`body_${v}`]: e.target.value })} />
                   </div>
                 ))}
               </div>
@@ -338,21 +398,36 @@ export function SequencesPanel() {
       </Panel>
     );
   }
+  const lastDay = Math.max(1, ...seqs.flatMap((s) => s.steps.map((x) => Number(x.day) || 0)));
   return (
-    <Panel title="Sequences" sub="EU sequences are 3 touches (the playbook's rule); the US one is 4. A/B variants alternate until each has 50 first sends, then the winner takes over." action={can("editLeads") && <Button size="sm" onClick={() => setEditing({ name: "", region: "eu", steps: [blankStep(0)], active: true })}><Plus /> New sequence</Button>}>
-      <ul className="divide-y divide-line/5">
-        {seqs.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-            <div><p className="font-medium">{s.name} {!s.active && <span className="text-xs text-muted-foreground">(inactive)</span>}</p>
-              <p className="text-xs text-muted-foreground">{s.region.toUpperCase()} · {s.steps.length} emails on days {s.steps.map((x) => x.day).join(", ")} · {s.enrolled} enrolled{s.provider ? ` · ${s.provider}` : ""}{s.ab_winner ? ` · variant ${s.ab_winner} won` : ""}</p>
-              {s.warnings?.length > 0 && <p className="mt-1 text-xs text-amber-300" data-testid="sequence-warning">{s.warnings.join(" ")}</p>}</div>
-            {can("editLeads") && <Button size="sm" variant="outline" onClick={() => setEditing(JSON.parse(JSON.stringify(s)))}>Edit</Button>}
+    <Panel title="Sequences" action={can("editLeads") && <Button size="sm" onClick={() => setEditing({ name: "", region: "eu", steps: [blankStep(0)], active: true })}><Plus /> New sequence</Button>}>
+      <ul className="divide-y divide-line/10">
+        {seqs.map((s, i) => (
+          <li key={s.id} className={cn("grid items-center gap-x-8 gap-y-3 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]", !s.active && "opacity-60")}>
+            <div className="min-w-0"><p className="font-medium">{s.name} {!s.active && <span className="font-normal text-muted-foreground">(inactive)</span>}</p>
+              <p className="text-sm text-muted-foreground">{s.region.toUpperCase()}, {s.enrolled} enrolled{s.provider ? `, ${s.provider}` : ""}{s.ab_winner ? `, variant ${s.ab_winner} won` : ""}</p>
+              {s.warnings?.length > 0 && <p className="mt-1 text-sm text-amber-300" data-testid="sequence-warning">{s.warnings.join(" ")}</p>}</div>
+            <DayTrack days={s.steps.map((x) => Number(x.day) || 0)} last={lastDay} i={i} />
+            {can("editLeads") && <Button size="sm" variant="outline" className="justify-self-start" onClick={() => setEditing(JSON.parse(JSON.stringify(s)))}>Edit</Button>}
           </li>
         ))}
       </ul>
     </Panel>
   );
 }
+
+// When each email goes out, on one scale for every sequence so their pace can be compared.
+const DayTrack = ({ days, last, i }) => (
+  <div className="relative mx-3 h-11" role="img" aria-label={`${days.length} emails on days ${days.join(", ")}`}>
+    <i className="mh-grow-x absolute left-0 top-[9px] h-0.5 bg-[var(--s1)]" style={{ width: `${(Math.max(...days) / last) * 100}%`, "--i": i * 2 }} />
+    {days.map((d, n) => (
+      <span key={n} className="absolute top-0 w-12 -translate-x-1/2 text-center" style={{ left: `${(d / last) * 100}%` }}>
+        <i className="mh-pop mx-auto block h-5 w-5 rounded-full border-4 border-card bg-[var(--s1)]" style={{ "--i": i * 2 + n * 3 }} />
+        <span className="mt-0.5 block whitespace-nowrap text-[13px] text-muted-foreground">Day {d}</span>
+      </span>
+    ))}
+  </div>
+);
 
 // --- Replies ------------------------------------------------------------------------------------
 
@@ -368,19 +443,20 @@ export function RepliesPanel() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <Panel title="Replies" sub="Instantly replies arrive by webhook and are classified automatically." className="lg:col-span-8" action={
-        <select className={cn(selectCls, "h-8 text-xs")} value={label} onChange={(e) => setLabel(e.target.value)}><option value="">All labels</option>{Object.entries(REPLY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}>
+      <Panel title="Replies" className="lg:col-span-8" action={
+        <select className={cn(selectCls, "h-8 text-xs")} value={label} onChange={(e) => setLabel(e.target.value)}><option value="">All labels</option>{Object.entries(REPLY_LABELS).filter(([k]) => k !== "needs_review").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}>
         {data.items.length ? (
-          <ul className="divide-y divide-line/5">
+          <ul className="divide-y divide-line/10">
             {data.items.map((r) => (
-              <li key={r.id} className="py-3 text-sm">
-                <p>
-                  <span className={cn("font-medium", REPLY_TONE[r.label])}>{REPLY_LABELS[r.label] || r.label}</span> ·{" "}
-                  {r.contact?.lead_id ? <Link to={`/admin/leads?lead=${r.contact.lead_id}`} className="hover:underline">{r.contact?.name || r.email}</Link> : r.contact?.name || r.email}{" "}
-                  <span className="text-muted-foreground">({r.company_id ? <Link to={`/admin/radar?account=${r.company_id}`} className="hover:underline">{r.contact?.company || "account"}</Link> : r.contact?.company || "—"})</span>
-                </p>
-                {r.text && <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{r.text}</p>}
-                <p className="mt-1 font-mono text-[10px] text-muted-foreground">{fmtDateTime(r.received_at)} · {r.source} · {r.classified_by}{r.reason ? ` · ${r.reason}` : ""}</p>
+              <li key={r.id} className="grid gap-x-4 gap-y-1 py-4 sm:grid-cols-[36px_minmax(0,1fr)_auto]">
+                <Avatar name={r.contact?.name || r.email} size={36} className="hidden sm:inline-grid" />
+                <div className="min-w-0">
+                  <p><span className="font-medium">{r.contact?.lead_id ? <Link to={`/admin/leads?lead=${r.contact.lead_id}`} className="hover:underline">{r.contact?.name || r.email}</Link> : r.contact?.name || r.email}</span>{" "}
+                    <span className="text-muted-foreground">{r.company_id ? <Link to={`/admin/radar?account=${r.company_id}`} className="hover:underline">{r.contact?.company || "account"}</Link> : r.contact?.company || ""}</span></p>
+                  {r.text && <p className="mt-1 line-clamp-3 max-w-[70ch]">{r.text}</p>}
+                  <p className="mt-1 text-sm text-muted-foreground">{fmtDateTime(r.received_at)}, {r.source}, classified by {r.classified_by}{r.reason ? `, ${r.reason}` : ""}</p>
+                </div>
+                <span className={cn("text-sm font-medium", REPLY_TONE[r.label])}>{REPLY_LABELS[r.label] || r.label}</span>
               </li>
             ))}
           </ul>
@@ -389,8 +465,8 @@ export function RepliesPanel() {
       {can("editLeads") && (
         <Panel title="Log a reply" sub="For replies that came in by hand (e.g. with SMTP sending). Leave the label empty to classify automatically." className="lg:col-span-4">
           <Input className={inputCls} placeholder="Their email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <Textarea rows={6} className="mt-2 border-line/15 bg-background text-sm" placeholder="Paste the reply" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
-          <select className={cn(selectCls, "mt-2 w-full")} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })}><option value="">Classify automatically</option>{Object.entries(REPLY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <Textarea rows={6} className="mt-2 bg-card text-sm" placeholder="Paste the reply" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+          <select className={cn(selectCls, "mt-2 w-full")} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })}><option value="">Classify automatically</option>{Object.entries(REPLY_LABELS).filter(([k]) => k !== "needs_review").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <div className="mt-3 flex justify-end"><Button size="sm" disabled={busy || !form.email || !form.text} onClick={async () => {
             setBusy(true);
             try {

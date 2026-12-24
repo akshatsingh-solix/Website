@@ -13,6 +13,7 @@ import {
 import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { TYPE_LABELS } from "@/pages/admin/AdminContent";
+import { StageHead } from "@/components/admin/Stage";
 
 const SOURCES = [
   { key: "link", label: "Paste any link", icon: Link2, help: "An article, a blog home or category page, a listing page, a sitemap or a feed. Articles come through the site's WordPress API when it has one (including a separate blog under /blog/); listing pages bring in every article they link to." },
@@ -201,13 +202,11 @@ export default function AdminMigrate() {
 
   return (
     <div data-testid="admin-migrate-page">
-      <p className="eyebrow mb-2">Migrate</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Bring your existing website's content here.</h1>
-      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Import blogs, press releases, white papers and other pages from your current website. Each item keeps its original publish date and address, so your history lands in the right place in the content stream. Preview first; nothing is saved until you start. Afterwards, download the redirect map so old links keep working.</p>
+      <StageHead title="Migrate" sub="Bring your existing website's content here. Each item keeps its original publish date and address. Nothing is saved until you start; afterwards, download the redirect map so old links keep working." />
 
-      {!canRun && <p className="mt-6 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can preview, start or cancel a migration. You can still see past migrations and download their redirect maps.</p>}
+      {!canRun && <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can preview, start or cancel a migration. You can still see past migrations and download their redirect maps.</p>}
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12">
         <section className="space-y-6 xl:col-span-7">
           <Panel title="1. Where is the content?" testId="migrate-source">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" role="radiogroup" aria-label="Source">

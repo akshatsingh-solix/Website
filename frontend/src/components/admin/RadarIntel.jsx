@@ -65,7 +65,7 @@ export function QualityCard({ accountId, quality, canConfirm, onChanged }) {
       <ul className="mt-3 divide-y divide-line/5">
         {Object.values(quality.fields).map((f) => (
           <li key={f.field} className="grid grid-cols-[34px_84px_1fr_auto] items-center gap-3 py-2 text-sm">
-            <Ring value={f.value == null ? undefined : f.status === "verified" ? 100 : Math.round((f.p || 0) * 100)} size={30} stroke={3} numClassName="text-[10px]" label={`How sure: ${f.field}`} color={f.status === "verified" || f.p >= 0.8 ? "#199e70" : f.p >= 0.5 ? "#c98a1b" : "#d95926"} />
+            <Ring value={f.value == null ? undefined : f.status === "verified" ? 100 : Math.round((f.p || 0) * 100)} size={30} stroke={3} numClassName="text-[10px]" label={`How sure: ${f.field}`} color={f.status === "verified" || f.p >= 0.8 ? "var(--s3)" : f.p >= 0.5 ? "#c98a1b" : "var(--s2)"} />
             <span className="text-xs text-muted-foreground">{({ industry: "Industry", revenue: "Revenue", country: "HQ country", domain: "Website", employees: "Employees" })[f.field]}</span>
             <span className="min-w-0">
               <span className="block truncate">{fmtValue(f.field, f.value)}</span>

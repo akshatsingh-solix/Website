@@ -21,6 +21,7 @@ import { CrmCtx, PERIODS, periodRange } from "@/components/admin/crm/crmShared";
 import { DealQuickLook } from "@/components/admin/crm/DealWorkspace";
 import { NewDealWizard } from "@/components/admin/crm/NewDealWizard";
 import { NewAccountDialog, NewCompanyDialog, NewContactDialog, NewTaskDialog } from "@/components/admin/crm/CreateDialogs";
+import { Stage } from "@/components/admin/Stage";
 
 const TITLES = {
   "": ["Home", "What needs you, and how the numbers are moving."],
@@ -37,6 +38,7 @@ const TITLES = {
   data: ["Data and sync", "Links to check, product values to add, and the Digiprise copy."],
   settings: ["CRM settings", "Pipelines, products, weighting, quotas, your own fields, rules and your notifications."],
 };
+const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const STORE = "solix_crm_view";
 const readStore = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || "{}"); } catch { return {}; } };
 
@@ -160,6 +162,7 @@ export default function CrmShell() {
   const [period, setPeriodState] = useState(() => params.get("period") || readStore().period || "this_quarter");
   const [quick, setQuick] = useState(null);
   const [create, setCreate] = useState(null); // { kind, prefill }
+  const [dayLine, setDayLine] = useState(""); // Home's summary, shown under the greeting
 
   useEffect(() => {
     setMeta(null);
@@ -203,6 +206,7 @@ export default function CrmShell() {
     approvalPct: settings?.approval_discount_pct ?? 15,
     pipelineFilter: pipeline === "all" ? {} : { pipeline },
     refresh: () => setNonce((n) => n + 1),
+    setDayLine,
     openDeal: (id) => setQuick(id),
     newRecord: (kind, prefill) => setCreate({ kind, prefill }),
   }), [meta, pipelines, settings, pipeline, period, range, nonce, canEdit, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -230,53 +234,53 @@ export default function CrmShell() {
   return (
     <CrmCtx.Provider value={ctx}>
       <div data-testid="admin-crm-page">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="eyebrow mb-1.5">Sales CRM{pipeline !== "all" ? ` · ${(active.find((p) => p.key === pipeline) || {}).name || pipeline}` : ""}</p>
-            {!record && <motion.h1 key={title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="font-display text-[28px] leading-tight sm:text-[32px]">{title}</motion.h1>}
-            {!record && sub && <p className="mt-1 text-[14px] text-muted-foreground">{sub}</p>}
+        <Stage order={record ? 30 : 0}>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            {!record && (
+              <div className="min-w-0">
+                <motion.h1 key={title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="font-display text-[28px] leading-9 sm:text-[32px] sm:leading-10">{seg ? title : `${hello()}${user?.name ? `, ${user.name.trim().split(/\s+/)[0]}` : ""}`}</motion.h1>
+                <p className="mt-1 min-h-[22px] text-[15px] text-muted-foreground" data-testid={seg ? undefined : "crm-day-line"}>{seg ? sub : dayLine}</p>
+              </div>
+            )}
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <GlobalSearch />
+              {seg !== "copilot" && (
+                <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new Event("solix:sol-open"))} title="Ask Sol (Ctrl+J or Cmd+J)" data-testid="crm-ask-sol">
+                  <Sparkles /> Ask Sol <kbd className="ml-1 hidden rounded border border-line/20 px-1 font-mono text-[12px] text-muted-foreground lg:inline">Ctrl J</kbd>
+                </Button>
+              )}
+              {canEdit && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" className="mh-lime" data-testid="crm-new"><Plus /> New <ChevronDown className="h-3.5 w-3.5 opacity-70" /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">Create</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => setCreate({ kind: "deal" })} data-testid="crm-new-deal"><BriefcaseBusiness className="mr-2 h-4 w-4" /> Deal</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setCreate({ kind: "company" })}><Building className="mr-2 h-4 w-4" /> Company</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setCreate({ kind: "account" })}><Building2 className="mr-2 h-4 w-4" /> Account</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setCreate({ kind: "contact" })}><UserRound className="mr-2 h-4 w-4" /> Contact</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled={!tasksOn} onSelect={() => setCreate({ kind: "task" })}><ListTodo className="mr-2 h-4 w-4" /> Task{!tasksOn ? " (coming soon)" : ""}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span title={lastImport ? `Last Digiprise import finished ${fmtDate(lastImport.finished_at)}` : undefined}>
+          <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="crm-header">
+            <Segmented layoutId="crm-pipeline" value={pipeline} onChange={setPipeline} options={plOptions} label="Pipeline" testIdPrefix="crm-pl" />
+            <select aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value)} className={selectCls} data-testid="crm-period-select">
+              {PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </select>
+            <span className="ml-auto text-sm text-muted-foreground" title={lastImport ? `Last Digiprise import finished ${fmtDate(lastImport.finished_at)}` : undefined}>
               {scopeText}{lastImport ? ` · Digiprise copy, imported ${fmtDate(lastImport.finished_at)}` : ""}
             </span>
-            <Button variant="ghost" size="icon" aria-label="Refresh" onClick={() => setNonce(nonce + 1)}><RefreshCw className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="sm" aria-label="Refresh" onClick={() => setNonce(nonce + 1)}><RefreshCw /></Button>
           </div>
-        </div>
+        </Stage>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="crm-header">
-          <Segmented layoutId="crm-pipeline" value={pipeline} onChange={setPipeline} options={plOptions} label="Pipeline" testIdPrefix="crm-pl" />
-          <select aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value)} className={selectCls} data-testid="crm-period-select">
-            {PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-          <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <GlobalSearch />
-            {seg !== "copilot" && (
-              <Button variant="outline" onClick={() => window.dispatchEvent(new Event("solix:sol-open"))} title="Ask Sol (Ctrl+J or Cmd+J)" data-testid="crm-ask-sol">
-                <Sparkles /> Ask Sol <kbd className="ml-1 hidden rounded border border-line/15 px-1 font-mono text-[10px] text-muted-foreground lg:inline">Ctrl J</kbd>
-              </Button>
-            )}
-            {canEdit && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button data-testid="crm-new"><Plus /> New <ChevronDown className="h-3.5 w-3.5 opacity-70" /></Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">Create</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => setCreate({ kind: "deal" })} data-testid="crm-new-deal"><BriefcaseBusiness className="mr-2 h-4 w-4" /> Deal</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setCreate({ kind: "company" })}><Building className="mr-2 h-4 w-4" /> Company</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setCreate({ kind: "account" })}><Building2 className="mr-2 h-4 w-4" /> Account</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setCreate({ kind: "contact" })}><UserRound className="mr-2 h-4 w-4" /> Contact</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem disabled={!tasksOn} onSelect={() => setCreate({ kind: "task" })}><ListTodo className="mr-2 h-4 w-4" /> Task{!tasksOn ? " (coming soon)" : ""}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-6" key={nonce}>
+        <div key={nonce}>
           {!meta ? <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>
             : empty && seg !== "data" ? <NoData canImport={user?.owner || (user?.core_controls || []).includes("crm_data")} />
               : <Outlet />}

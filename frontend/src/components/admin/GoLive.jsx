@@ -16,10 +16,10 @@ import { OWNER_ONLY_NOTE, ago, hasCore, Panel } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 
 const STATE = {
-  ok: { icon: CheckCircle2, text: "text-emerald-300", ring: "border-emerald-400/25 bg-emerald-400/[0.04]", label: "Ready" },
-  warn: { icon: TriangleAlert, text: "text-amber-300", ring: "border-amber-400/30 bg-amber-400/[0.06]", label: "Recommended" },
-  fail: { icon: OctagonAlert, text: "text-red-300", ring: "border-red-400/35 bg-red-400/[0.07]", label: "Required" },
-  info: { icon: Info, text: "text-sky-300", ring: "border-sky-400/25 bg-sky-400/[0.05]", label: "For info" },
+  ok: { icon: CheckCircle2, text: "text-emerald-300", ring: "border-line/10", label: "Ready" },
+  warn: { icon: TriangleAlert, text: "text-amber-300", ring: "border-line/10", label: "Recommended" },
+  fail: { icon: OctagonAlert, text: "text-red-300", ring: "border-line/10", label: "Required" },
+  info: { icon: Info, text: "text-sky-300", ring: "border-line/10", label: "For info" },
 };
 const GROUPS = [
   { key: "platform", title: "Platform", sub: "Secrets, AI and the watchdog." },

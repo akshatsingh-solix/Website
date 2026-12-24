@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, CircleAlert, CircleCheck, Link2, Loader2, PenLine, Play, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Link2, Loader2, Lock, PenLine, Play, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import {
   addSuppression, connectInstantly, createLia, fetchErasures, fetchIntegrations, fetchLia, fetchOpsHealth, fetchSuppression, formatApiError, removeSuppression,
   requestErasure, retryOutbox, revokeLia, runLearning, runOpsTick, saveIntegrations, saveOutboundSettings, signLia, testIntegrations,
 } from "@/lib/adminApi";
+import { Stage } from "@/components/admin/Stage";
 import { Panel, ago, fmtDateTime, inputCls, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
 
 const toast2 = async (fn, ok) => {
@@ -24,7 +25,9 @@ const toast2 = async (fn, ok) => {
 
 // --- Compliance -------------------------------------------------------------------------------------
 
-export function CompliancePanel({ settings, onSaved }) {
+const REGIONS = ["us", "uk", "eu", "global"];
+
+export function CompliancePanel({ settings, onSaved, country, retention }) {
   const can = useCan();
   const [s, setS] = useState(settings);
   const [lia, setLia] = useState([]);
@@ -57,8 +60,91 @@ export function CompliancePanel({ settings, onSaved }) {
   const signedRegions = new Set(lia.filter((l) => l.signed_at && !l.revoked).map((l) => l.region));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Panel title="Sending" sub="Turn sending on only after the LIA is signed and the domains are warmed. Dry run records everything without emailing anyone." className="lg:col-span-2">
+    <div className="space-y-6">
+      <Stage order={10} testId="compliance-regions">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-label="Legitimate Interest Assessments by region">
+          {REGIONS.map((r, i) => {
+            const signed = lia.find((l) => l.region === r && l.signed_at && !l.revoked);
+            const open = !signed && lia.find((l) => l.region === r && !l.signed_at && !l.revoked);
+            return (
+              <li key={r} className={cn("mh-rise flex min-h-[132px] flex-col justify-between rounded-2xl p-5", signed ? "bg-line/[0.1]" : "text-muted-foreground ring-1 ring-inset ring-line/20")} style={{ "--i": i * 2 }}>
+                <span className="font-display text-[26px] leading-8">{r === "global" ? "Global" : r.toUpperCase()}</span>
+                <span className="flex min-h-[36px] flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">{signed ? <ShieldCheck className="h-[18px] w-[18px] shrink-0 text-[#beee33]" strokeWidth={1.5} /> : <Lock className="h-[18px] w-[18px] shrink-0" strokeWidth={1.5} />}{signed ? `Signed ${new Date(signed.signed_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "Not signed"}</span>
+                  {open && can("comply") && <Button size="sm" className="!bg-[#beee33] !text-[#1b2400] hover:!bg-[#b1df2c]" onClick={async () => { await toast2(() => signLia(open.id), "LIA signed"); loadLia(); }}>Sign</Button>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </Stage>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
+      {can("suppress") && (
+        <Panel title="Suppression list" sub={`${sup.total} people never get outreach: unsubscribes, bounces, not-interested replies, DNCs and erasures (hash only).`}>
+          <div className="flex gap-2"><Input className={inputCls} placeholder="Search an email" value={supQ} onChange={(e) => setSupQ(e.target.value)} /></div>
+          <ul className="mt-2 max-h-72 divide-y divide-line/10 overflow-y-auto">
+            {sup.items.map((x) => (
+              <li key={x.email_hash} className="flex items-center min-h-[44px] justify-between gap-2 py-2">
+                <span className="truncate">{x.email || <span className="text-muted-foreground">erased (hash only)</span>}</span>
+                <span className="flex items-center shrink-0 gap-2 text-sm text-muted-foreground">{x.reason.replace(/_/g, " ")}, {ago(x.added_at)}
+                  {can("comply") && !["gdpr_erasure", "unsubscribed", "complaint"].includes(x.reason) && <button aria-label={`Remove ${x.email || "this entry"}`} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-line/10" onClick={async () => { await toast2(() => removeSuppression(x.email_hash), "Removed"); loadSup(); }}><Trash2 className="h-3.5 w-3.5" /></button>}</span>
+              </li>
+            ))}
+          </ul>
+          <Textarea rows={2} className="mt-3 bg-card text-sm" placeholder="Add emails (comma or line separated) as Do Not Contact" value={supAdd} onChange={(e) => setSupAdd(e.target.value)} />
+          <div className="mt-2 flex justify-end"><Button size="sm" variant="outline" disabled={!supAdd.trim()} onClick={async () => { const r = await toast2(() => addSuppression({ emails: [supAdd], reason: "dnc" }), (r) => `${r.added} added`); if (r) { setSupAdd(""); loadSup(); } }}>Add to list</Button></div>
+        </Panel>
+      )}
+
+      {can("comply") && (
+        <Panel title="Right to erasure" sub="GDPR Art. 17: deletes the person from contacts, leads, forms, browsing, chats, trial accounts, registrations and outreach history, and queues deletion in Instantly and Digiprise. Keeps a hash so they're never contacted again.">
+          <div className="flex flex-wrap gap-2">
+            <Input className={cn(inputCls, "max-w-sm")} placeholder="Email to erase" value={erase} onChange={(e) => setErase(e.target.value)} />
+            <Button variant="destructive" size="sm" disabled={!erase.includes("@") || busy === "erase"} onClick={async () => {
+              if (!window.confirm(`Erase ${erase} everywhere? This can't be undone.`)) return;
+              setBusy("erase");
+              const r = await toast2(() => requestErasure(erase), (r) => `Erased: ${Object.entries(r.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${k.replace("_", " ")}`).join(", ") || "nothing found, suppressed anyway"}`);
+              if (r) { setErase(""); fetchErasures().then(setErasures).catch(() => {}); loadSup(); }
+              setBusy(null);
+            }}>{busy === "erase" ? <Loader2 className="animate-spin" /> : <Trash2 />} Erase</Button>
+          </div>
+          {erasures.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Recent: {erasures.slice(0, 8).map((e) => `${fmtDateTime(e.completed_at)} by ${e.requested_by}`).join(" · ")}</p>}
+        </Panel>
+      )}
+      <Panel title="Legitimate Interest Assessments" sub="GDPR Art. 6(1)(f). Outbound to a region stays blocked until its LIA is signed by compliance.">
+        <ul className="divide-y divide-line/10">
+          {lia.map((l) => (
+            <li key={l.id} className="py-2.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p><b>{l.region.toUpperCase()}</b> · {l.campaign_type}</p>
+                {l.revoked ? <span className="text-xs text-red-300">Revoked</span> : l.signed_at ? <span className="flex items-center gap-2 text-xs text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" /> Signed by {l.signed_by} {ago(l.signed_at)}{can("comply") && <button className="text-muted-foreground underline" onClick={async () => { await toast2(() => revokeLia(l.id), "Revoked"); loadLia(); }}>Revoke</button>}</span>
+                  : can("comply") ? <Button size="sm" onClick={async () => { await toast2(() => signLia(l.id), "LIA signed"); loadLia(); }}><PenLine /> Sign</Button> : <span className="text-xs text-amber-300">Waiting for signature</span>}
+              </div>
+              <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Assessment</summary><p className="mt-1"><b>Purpose:</b> {l.purpose}</p><p><b>Necessity:</b> {l.necessity}</p><p><b>Balancing:</b> {l.balancing}</p>{l.safeguards && <p><b>Safeguards:</b> {l.safeguards}</p>}</details>
+            </li>
+          ))}
+          {!lia.length && <li className="py-2 text-sm text-muted-foreground">No LIAs yet.</li>}
+        </ul>
+        {can("comply") && (
+          <details className="mt-3 rounded-xl border border-line/10 p-3 text-sm">
+            <summary className="cursor-pointer text-xs uppercase tracking-[0.12em] text-muted-foreground">Write an LIA</summary>
+            <div className="mt-2 grid gap-2">
+              <div className="grid grid-cols-3 gap-2"><select className={selectCls} value={newLia.region} onChange={(e) => setNewLia({ ...newLia, region: e.target.value })}>{["eu", "uk", "us", "global"].map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}</select><Input className={cn(inputCls, "col-span-2")} placeholder="Campaign type (e.g. Application retirement outbound)" value={newLia.campaign_type} onChange={(e) => setNewLia({ ...newLia, campaign_type: e.target.value })} /></div>
+              {[["purpose", "1. The legitimate interest (why we contact these people)"], ["necessity", "2. Necessity (why this processing is needed and proportionate)"], ["balancing", "3. Balancing test against the recipients' rights and expectations"], ["safeguards", "Safeguards (opt-out, minimisation, retention)"]].map(([k, p]) => <Textarea key={k} rows={2} className="bg-card text-sm" placeholder={p} value={newLia[k]} onChange={(e) => setNewLia({ ...newLia, [k]: e.target.value })} />)}
+              <div className="flex justify-end"><Button size="sm" onClick={async () => { const r = await toast2(() => createLia(newLia), "LIA saved; sign it to unlock the region"); if (r) { setNewLia({ region: "eu", campaign_type: "", purpose: "", necessity: "", balancing: "", safeguards: "" }); loadLia(); } }}>Save LIA</Button></div>
+            </div>
+          </details>
+        )}
+      </Panel>
+
+        </div>
+        <div className="space-y-6">
+          {country}
+          {retention}
+        </div>
+      </div>
+      <Panel title="Sending" sub="Turn sending on only after the LIA is signed and the domains are warmed. Dry run records everything without emailing anyone.">
         {!can("manage") ? <p className="text-sm text-muted-foreground">Sending is {s.sending_enabled ? "on" : "off"}{s.paused ? " (paused)" : ""}, via {s.provider}. Only admins can change it.</p> : (
           <>
             <div className="flex flex-wrap items-center gap-3">
@@ -86,7 +172,7 @@ export function CompliancePanel({ settings, onSaved }) {
         )}
       </Panel>
 
-      <Panel title="Records and caps for go-live" sub="The DPIA, record of processing and visitor-signal review the readiness check looks for, plus two gate settings. Journey > Go-live readiness shows what is still missing." className="lg:col-span-2" testId="compliance-records">
+      <Panel title="Records and caps for go-live" sub="The DPIA, record of processing and visitor-signal review the readiness check looks for, plus two gate settings. Journey > Go-live readiness shows what is still missing." testId="compliance-records">
         {!can("manage") ? (
           <p className="text-sm text-muted-foreground">DPIA {s.dpia_ref || "not recorded"} · RoPA {s.ropa_ref || "not recorded"} · Visitor review {s.visitor_review_ref || "not recorded"} · Europe cap {s.eu_account_email_cap ?? 100} emails per account. Only admins can change these.</p>
         ) : (
@@ -109,64 +195,6 @@ export function CompliancePanel({ settings, onSaved }) {
         )}
       </Panel>
 
-      <Panel title="Legitimate Interest Assessments" sub="GDPR Art. 6(1)(f). Outbound to a region stays blocked until its LIA is signed by compliance.">
-        <ul className="divide-y divide-line/5">
-          {lia.map((l) => (
-            <li key={l.id} className="py-2.5 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p><b>{l.region.toUpperCase()}</b> · {l.campaign_type}</p>
-                {l.revoked ? <span className="text-xs text-red-300">Revoked</span> : l.signed_at ? <span className="flex items-center gap-2 text-xs text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" /> Signed by {l.signed_by} {ago(l.signed_at)}{can("comply") && <button className="text-muted-foreground underline" onClick={async () => { await toast2(() => revokeLia(l.id), "Revoked"); loadLia(); }}>Revoke</button>}</span>
-                  : can("comply") ? <Button size="sm" onClick={async () => { await toast2(() => signLia(l.id), "LIA signed"); loadLia(); }}><PenLine /> Sign</Button> : <span className="text-xs text-amber-300">Waiting for signature</span>}
-              </div>
-              <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Assessment</summary><p className="mt-1"><b>Purpose:</b> {l.purpose}</p><p><b>Necessity:</b> {l.necessity}</p><p><b>Balancing:</b> {l.balancing}</p>{l.safeguards && <p><b>Safeguards:</b> {l.safeguards}</p>}</details>
-            </li>
-          ))}
-          {!lia.length && <li className="py-2 text-sm text-muted-foreground">No LIAs yet.</li>}
-        </ul>
-        {can("comply") && (
-          <details className="mt-3 rounded-xl border border-line/10 p-3 text-sm">
-            <summary className="cursor-pointer text-xs uppercase tracking-[0.12em] text-muted-foreground">Write an LIA</summary>
-            <div className="mt-2 grid gap-2">
-              <div className="grid grid-cols-3 gap-2"><select className={selectCls} value={newLia.region} onChange={(e) => setNewLia({ ...newLia, region: e.target.value })}>{["eu", "uk", "us", "global"].map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}</select><Input className={cn(inputCls, "col-span-2")} placeholder="Campaign type (e.g. Application retirement outbound)" value={newLia.campaign_type} onChange={(e) => setNewLia({ ...newLia, campaign_type: e.target.value })} /></div>
-              {[["purpose", "1. The legitimate interest (why we contact these people)"], ["necessity", "2. Necessity (why this processing is needed and proportionate)"], ["balancing", "3. Balancing test against the recipients' rights and expectations"], ["safeguards", "Safeguards (opt-out, minimisation, retention)"]].map(([k, p]) => <Textarea key={k} rows={2} className="border-line/15 bg-background text-xs" placeholder={p} value={newLia[k]} onChange={(e) => setNewLia({ ...newLia, [k]: e.target.value })} />)}
-              <div className="flex justify-end"><Button size="sm" onClick={async () => { const r = await toast2(() => createLia(newLia), "LIA saved; sign it to unlock the region"); if (r) { setNewLia({ region: "eu", campaign_type: "", purpose: "", necessity: "", balancing: "", safeguards: "" }); loadLia(); } }}>Save LIA</Button></div>
-            </div>
-          </details>
-        )}
-      </Panel>
-
-      {can("suppress") && (
-        <Panel title="Suppression list" sub={`${sup.total} people never get outreach: unsubscribes, bounces, not-interested replies, DNCs and erasures (hash only).`}>
-          <div className="flex gap-2"><Input className={inputCls} placeholder="Search an email" value={supQ} onChange={(e) => setSupQ(e.target.value)} /></div>
-          <ul className="mt-2 max-h-72 divide-y divide-line/5 overflow-y-auto">
-            {sup.items.map((x) => (
-              <li key={x.email_hash} className="flex items-center justify-between gap-2 py-1.5 text-xs">
-                <span className="truncate">{x.email || <span className="text-muted-foreground">erased (hash only)</span>}</span>
-                <span className="flex items-center gap-2 text-muted-foreground">{x.reason.replace("_", " ")} · {ago(x.added_at)}
-                  {can("comply") && !["gdpr_erasure", "unsubscribed", "complaint"].includes(x.reason) && <button aria-label="Remove" onClick={async () => { await toast2(() => removeSuppression(x.email_hash), "Removed"); loadSup(); }}><Trash2 className="h-3.5 w-3.5" /></button>}</span>
-              </li>
-            ))}
-          </ul>
-          <Textarea rows={2} className="mt-3 border-line/15 bg-background text-xs" placeholder="Add emails (comma or line separated) as Do Not Contact" value={supAdd} onChange={(e) => setSupAdd(e.target.value)} />
-          <div className="mt-2 flex justify-end"><Button size="sm" variant="outline" disabled={!supAdd.trim()} onClick={async () => { const r = await toast2(() => addSuppression({ emails: [supAdd], reason: "dnc" }), (r) => `${r.added} added`); if (r) { setSupAdd(""); loadSup(); } }}>Add to list</Button></div>
-        </Panel>
-      )}
-
-      {can("comply") && (
-        <Panel title="Right to erasure" sub="GDPR Art. 17: deletes the person from contacts, leads, forms, browsing, chats, trial accounts, registrations and outreach history, and queues deletion in Instantly and Digiprise. Keeps a hash so they're never contacted again." className="lg:col-span-2">
-          <div className="flex flex-wrap gap-2">
-            <Input className={cn(inputCls, "max-w-sm")} placeholder="Email to erase" value={erase} onChange={(e) => setErase(e.target.value)} />
-            <Button variant="destructive" size="sm" disabled={!erase.includes("@") || busy === "erase"} onClick={async () => {
-              if (!window.confirm(`Erase ${erase} everywhere? This can't be undone.`)) return;
-              setBusy("erase");
-              const r = await toast2(() => requestErasure(erase), (r) => `Erased: ${Object.entries(r.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${k.replace("_", " ")}`).join(", ") || "nothing found, suppressed anyway"}`);
-              if (r) { setErase(""); fetchErasures().then(setErasures).catch(() => {}); loadSup(); }
-              setBusy(null);
-            }}>{busy === "erase" ? <Loader2 className="animate-spin" /> : <Trash2 />} Erase</Button>
-          </div>
-          {erasures.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Recent: {erasures.slice(0, 8).map((e) => `${fmtDateTime(e.completed_at)} by ${e.requested_by}`).join(" · ")}</p>}
-        </Panel>
-      )}
     </div>
   );
 }
@@ -189,7 +217,7 @@ export function HealthPanel() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Panel title="Watchdog" sub="Checks every 30 minutes; a failing check alerts Slack #watchdog and the alert inbox once per half day." action={can("manage") && <Button size="sm" variant="outline" disabled={busy === "tick"} title="Delivers queued alerts, runs the sender for anything due, then re-runs these checks" onClick={() => doit("tick", runOpsTick, "Deliveries, sender and checks run")}>{busy === "tick" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Run now</Button>}>
-        <ul className="divide-y divide-line/5">
+        <ul className="divide-y divide-line/10">
           {h.checks.map((c) => (
             <li key={c.code} className="flex items-start gap-3 py-2.5 text-sm">
               {c.ok ? <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> : <CircleAlert className={cn("mt-0.5 h-4 w-4 shrink-0", c.severity === "fail" ? "text-red-300" : "text-amber-300")} />}
@@ -205,7 +233,7 @@ export function HealthPanel() {
           <div className="overflow-x-auto"><table className="w-full text-xs">
             <thead><tr className="text-left uppercase tracking-[0.12em] text-muted-foreground"><th className="py-1 font-normal">Job</th><th className="font-normal">Started</th><th className="font-normal">Status</th><th className="font-normal">Counts</th></tr></thead>
             <tbody>{h.runs.filter((r) => r.job !== "outbound_tick" || Object.keys(r.counts || {}).length).slice(0, 30).map((r) => (
-              <tr key={r.id} className="border-t border-line/5 align-top"><td className="py-1.5 pr-2">{r.job.replace("_", " ")}</td><td className="pr-2 text-muted-foreground">{ago(r.started_at)}</td><td className={cn("pr-2", r.status === "ok" ? "text-emerald-300" : r.status === "failed" ? "text-red-300" : "text-amber-300")}>{r.status}</td><td className="break-all text-muted-foreground">{Object.entries(r.counts || {}).filter(([, v]) => v !== 0 && v !== "").slice(0, 6).map(([k, v]) => `${k}: ${v}`).join(", ")}{r.error ? ` · ${r.error}` : ""}</td></tr>
+              <tr key={r.id} className="border-t border-line/10 align-top"><td className="py-1.5 pr-2">{r.job.replace("_", " ")}</td><td className="pr-2 text-muted-foreground">{ago(r.started_at)}</td><td className={cn("pr-2", r.status === "ok" ? "text-emerald-300" : r.status === "failed" ? "text-red-300" : "text-amber-300")}>{r.status}</td><td className="break-all text-muted-foreground">{Object.entries(r.counts || {}).filter(([, v]) => v !== 0 && v !== "").slice(0, 6).map(([k, v]) => `${k}: ${v}`).join(", ")}{r.error ? ` · ${r.error}` : ""}</td></tr>
             ))}</tbody>
           </table></div>
         </div>
@@ -241,7 +269,7 @@ function FailedDeliveries({ onRetry }) {
   useEffect(() => { import("@/lib/adminApi").then(({ adminApi }) => adminApi.get("/admin/ops/outbox", { params: { status: "failed" }, fresh: true }).then((r) => setItems(r.data))).catch(() => {}); }, []);
   return (
     <Panel title="Failed deliveries" className="lg:col-span-2">
-      <ul className="divide-y divide-line/5 text-xs">{items.map((i) => <li key={i.id} className="flex items-center justify-between gap-2 py-1.5"><span>{i.target} · {i.event} · {i.error}</span><Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => onRetry(i.id)}>Retry</Button></li>)}</ul>
+      <ul className="divide-y divide-line/10 text-xs">{items.map((i) => <li key={i.id} className="flex items-center justify-between gap-2 py-1.5"><span>{i.target} · {i.event} · {i.error}</span><Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => onRetry(i.id)}>Retry</Button></li>)}</ul>
     </Panel>
   );
 }

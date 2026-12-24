@@ -9,8 +9,8 @@ import { CountUp, GrowBar, Ring, Rise } from "@/components/admin/motion";
 import { cn } from "@/lib/utils";
 
 const STRONG = 60; // keep in step with twins.STRONG
-const WON = "#199e70";
-const LOST = "#d95926";
+const WON = "var(--s3)";
+const LOST = "var(--s2)";
 const Spinner = () => <div className="grid place-items-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>;
 
 export function LooksLikeBadge({ twins }) {

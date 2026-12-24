@@ -11,6 +11,7 @@ import { InternalBadge, InternalToggle, InternalViewNote } from "@/components/ad
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SolControlTab, SolKnowledgeTab, SolQualityTab } from "@/components/admin/SolControl";
 import { fetchChat, fetchChats, fetchSolConfig, fetchSolProfile, formatApiError, setChatInternal } from "@/lib/adminApi";
+import { StageHead } from "@/components/admin/Stage";
 
 const PAGE_SIZE = 25;
 const LEAD_LABEL = { demo: "Demo booked", contact: "Expert question", chat: "Contact shared" };
@@ -178,9 +179,8 @@ export default function AdminConversations() {
   });
   return (
     <div data-testid="admin-conversations-page">
-      <p className="eyebrow mb-2">Sol concierge</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">What visitors ask Sol, and how it answers.</h1>
-      <Tabs value={tab} onValueChange={setTab} className="mt-6">
+      <StageHead title="Sol chats" sub="What visitors ask Sol, and how it answers." />
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           {chats && <TabsTrigger value="conversations">Conversations</TabsTrigger>}
           {control && <TabsTrigger value="control" data-testid="sol-tab-control">Control</TabsTrigger>}

@@ -17,7 +17,7 @@ import { addDays, dealPath, todayIso, useCrm } from "@/components/admin/crm/crmS
 
 const BUCKETS = [["overdue", "Overdue"], ["today", "Today"], ["week", "Next 7 days"], ["later", "Later"], ["none", "No date"]];
 const TASK_TYPES = [{ key: "", label: "All" }, { key: "call", label: "Calls" }, { key: "email", label: "Emails" }, { key: "meeting", label: "Meetings" }, { key: "todo", label: "To-dos" }];
-const TYPE_COLOR = { call: "#3987e5", email: "#d95926", meeting: "#199e70", note: "#8b7cf6" };
+const TYPE_COLOR = { call: "var(--s1)", email: "var(--s2)", meeting: "var(--s3)", note: "var(--s4)" };
 const HOURS = Array.from({ length: 11 }, (_, i) => 8 + i); // 08:00 to 18:00
 const Off = ({ what }) => (
   <EmptyState icon={CalendarClock} title={`${what} are not switched on yet`} body="They appear here once the CRM work features are on the server. Deals, accounts and contacts work as usual." />

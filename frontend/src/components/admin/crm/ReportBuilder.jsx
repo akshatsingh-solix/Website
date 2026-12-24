@@ -36,7 +36,7 @@ const PRESETS = [
 ];
 const COMPARE = [{ key: "none", label: "No comparison" }, { key: "prev", label: "Previous period" }, { key: "yoy", label: "Last year" }];
 const CHARTS = [{ key: "bar", label: "Bars" }, { key: "stacked", label: "Stacked" }, { key: "line", label: "Line" }, { key: "table", label: "Table only" }];
-const PALETTE = ["#3987e5", "#d95926", "#199e70", "#8b7cf6", "#c99a2e", "#db2777", "#0e7490", "#4d7c0f", "#64748b", "#b45309"];
+const PALETTE = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "#c99a2e", "#db2777", "#0e7490", "#4d7c0f", "#64748b", "#b45309"];
 export const BUILDER_KEYS = ["m", "g", "s", "b", "p", "c", "v"];
 const DEFAULTS = { m: "won,won_count", g: "owner", s: "", b: "closed_on", p: "this_quarter", c: "none", v: "bar" };
 

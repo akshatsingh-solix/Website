@@ -118,7 +118,7 @@ export default function AdminLogin() {
           <span className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-primary/25 blur-3xl" aria-hidden="true" />
           <motion.p className="relative mb-4 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground" {...rise(1)}><LiveDot /> Leads, Radar and outbound, live</motion.p>
           <motion.h1 className="relative font-display text-3xl font-medium tracking-tight sm:text-4xl" {...rise(2)}>
-            Sign in to the <span className="bg-gradient-to-r from-[#38bdf8] via-[#3987e5] to-[#ee2424] bg-clip-text text-transparent">command centre</span>.
+            Sign in to the <span className="bg-gradient-to-r from-[#38bdf8] via-[var(--s1)] to-[#ee2424] bg-clip-text text-transparent">command centre</span>.
           </motion.h1>
           <motion.p className="relative mt-2 text-sm text-muted-foreground" {...rise(3)}>Restricted to Solix administrators.</motion.p>
           {mode === "password" && (

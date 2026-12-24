@@ -22,7 +22,7 @@ import { QualityNote } from "@/components/admin/crm/QualityNote";
 import { useDealMover } from "@/components/admin/crm/dealMover";
 
 const VIEWS = [{ key: "board", label: "Board" }, { key: "list", label: "List" }, { key: "forecast", label: "Forecast" }];
-const C = { won: "#199e70", commit: SERIES.leads, best: "#8b7cf6", pipeline: "#8a94a6", weighted: "#d95926", target: "#e0a43a" };
+const C = { won: "var(--s3)", commit: SERIES.leads, best: "var(--s4)", pipeline: "var(--s-mute)", weighted: "var(--s2)", target: "#e0a43a" };
 const Spinner = () => <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>;
 
 // --- Filters shared by the board and the list ---------------------------------------------------------------------------
