@@ -11,10 +11,12 @@ import {
   Activity, BarChart3, BriefcaseBusiness, Bot, Building2, CalendarDays, Columns3, Contact, Crosshair, DatabaseZap, FileText, Globe2, Inbox, LayoutDashboard, ListChecks,
   GitCompareArrows, MessagesSquare, ShieldCheck, MonitorCog, Radar, Route, Send, Settings, SlidersHorizontal, Sparkles, Users,
 } from "lucide-react";
-import { allowedTo, canAccess, isManagerUser, outboundOverviewOnly } from "@/components/admin/kit";
+import { allowedTo, canAccess, isManagerUser, outboundOverviewOnly, readsSol } from "@/components/admin/kit";
 
-// Sub-links that only some people get (the access grid): `show(user)` decides.
+// Items and sub-links that only some people can use (the access grid): `show(user)` decides.
 const radarWork = (user) => allowedTo(user, "editRadar");
+// Journey is built from Radar, Outbound and Leads: with none of them every stage in it is locked.
+const journey = (user) => ["radar", "outbound", "leads"].some((f) => canAccess(user, f));
 const outboundTab = (user) => !outboundOverviewOnly(user);
 
 export const NAV = [
@@ -26,7 +28,7 @@ export const NAV = [
     key: "pipeline",
     label: "Pipeline · EchoLocate",
     items: [
-      { to: "/admin/pipeline", label: "Journey", icon: Route, badge: "pipeline", hint: "Signal to sales, end to end", testId: "pipeline" },
+      { to: "/admin/pipeline", label: "Journey", icon: Route, badge: "pipeline", hint: "Signal to sales, end to end", testId: "pipeline", show: journey },
       {
         to: "/admin/radar", label: "Radar", icon: Crosshair, feature: "radar", stage: "1–2", badge: "dives", testId: "radar",
         hint: "Detect, source and qualify accounts",
@@ -97,7 +99,7 @@ export const NAV = [
     label: "Inbound",
     items: [
       { to: "/admin/inbox", label: "Form inbox", icon: Inbox, feature: "inbox", badge: "inbox", testId: "form" },
-      { to: "/admin/conversations", label: "Sol chats", icon: MessagesSquare, feature: "sol", testId: "sol" },
+      { to: "/admin/conversations", label: "Sol chats", icon: MessagesSquare, feature: "sol", testId: "sol", show: readsSol },
       { to: "/admin/events", label: "Events", icon: CalendarDays, feature: "events", testId: "events" },
     ],
   },
@@ -131,7 +133,7 @@ export const visibleNav = (user) =>
   NAV.map((g) => ({
     ...g,
     items: g.items
-      .filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.adminOnly || isAdminUser(user) || (l.managerOk && isManagerUser(user))) && (!l.ownerOnly || !!user?.owner))
+      .filter((l) => !l.hidden && (!l.feature || canAccess(user, l.feature)) && (!l.show || l.show(user)) && (!l.adminOnly || isAdminUser(user) || (l.managerOk && isManagerUser(user))) && (!l.ownerOnly || !!user?.owner))
       .map((l) => (l.children ? { ...l, children: l.children.filter((c) => !c.show || c.show(user)) } : l)),
   })).filter((g) => g.items.length);
 export const visibleLinks = (user) => visibleNav(user).flatMap((g) => g.items);

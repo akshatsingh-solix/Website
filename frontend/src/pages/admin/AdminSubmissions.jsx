@@ -8,10 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { deleteLead, downloadLeadsCsv, fetchLeads, fetchSettings, fetchStats, fetchTeam, formatApiError, setSubmissionInternal, updateLead } from "@/lib/adminApi";
+import { deleteLead, downloadLeadsCsv, fetchLeads, fetchLeadsMeta, fetchSettings, fetchStats, fetchSubmissionLead, fetchTeam, formatApiError, setSubmissionInternal, updateLead } from "@/lib/adminApi";
 import { InternalBadge, InternalToggle, InternalViewNote } from "@/components/admin/InternalTraffic";
-import { useCan } from "@/components/admin/kit";
-import { useLiveRefresh } from "@/components/admin/kit";
+import { StageBadge, productName, useCan, useLiveRefresh } from "@/components/admin/kit";
 
 const TYPES = [
   { key: "all", label: "All" }, { key: "demo", label: "Demo" }, { key: "contact", label: "Contact" }, { key: "partner", label: "Partner" },
@@ -35,12 +34,22 @@ const LeadWorkflow = ({ lead, team, onSaved }) => {
   const [notes, setNotes] = useState(lead.notes || "");
   const [owner, setOwner] = useState(lead.owner || "");
   const [saving, setSaving] = useState(false);
+  // The person behind the form, in Leads. They share an owner, and Qualified here makes them an MQL there.
+  const can = useCan();
+  const [person, setPerson] = useState(null);
+  const [lines, setLines] = useState([]);
+  const [product, setProduct] = useState("");
+  useEffect(() => { fetchSubmissionLead(lead.id).then(setPerson).catch(() => setPerson(null)); }, [lead.id]);
+  const qualifying = status === "qualified" && (lead.status || "new") !== "qualified" && person?.stage === "lead" && can("editLeads");
+  const askProduct = qualifying && !person.product;
+  const noOwner = qualifying && !owner && !person.owner;
+  useEffect(() => { if (askProduct && !lines.length) fetchLeadsMeta().then((m) => setLines(m.lines || [])).catch(() => {}); }, [askProduct, lines.length]);
   const dirty = status !== (lead.status || "new") || notes !== (lead.notes || "") || owner !== (lead.owner || "");
 
   const save = async () => {
     setSaving(true);
     try {
-      const updated = await updateLead(lead.id, { status, notes, owner });
+      const updated = await updateLead(lead.id, { status, notes, owner, ...(askProduct && product ? { product } : {}) });
       toast.success("Lead updated");
       onSaved(updated);
     } catch (err) {
@@ -72,11 +81,29 @@ const LeadWorkflow = ({ lead, team, onSaved }) => {
           {team.length === 0 && <p className="mt-1.5 text-[11px] text-muted-foreground">Add salespeople in <Link to="/admin/settings?tab=team" className="text-primary-ink hover:underline">Settings, Team</Link>.</p>}
         </div>
       </div>
+      {person && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line/10 px-3 py-2 text-xs text-muted-foreground" data-testid="form-lead">
+          <span>In Leads:</span> <StageBadge stage={person.stage || "lead"} />
+          <span>{person.owner ? team.find((m) => m.email === person.owner)?.name || person.owner : "no owner"}</span>
+          <Link to={`/admin/leads?lead=${person.id}`} className="ml-auto text-primary-ink hover:underline">Open lead</Link>
+        </div>
+      )}
+      {qualifying && (
+        <div className="mt-3 rounded-xl border border-line/10 px-3 py-3 text-xs" data-testid="form-qualify">
+          <p className="text-muted-foreground">Saving as Qualified makes this person an MQL in Leads{noOwner ? ". Pick an owner first." : askProduct ? ". Which product are they interested in?" : "."}</p>
+          {askProduct && (
+            <select value={product} onChange={(e) => setProduct(e.target.value)} className={cn(selectCls, "mt-2")} aria-label="Product" data-testid="form-product-select">
+              <option value="">Choose a product{person.primary_product ? ` (suggested: ${productName(person.primary_product)})` : ""}</option>
+              {lines.map((l) => <optgroup key={l.key} label={l.label}>{l.products.map((p) => <option key={p} value={p}>{productName(p)}</option>)}</optgroup>)}
+            </select>
+          )}
+        </div>
+      )}
       <p className="eyebrow mb-2 mt-5">Private notes</p>
       <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Call summary, next step, owner…" className="rounded-lg border-line/15 bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0" data-testid="lead-notes-input" />
       <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
         <span>{lead.updated_at ? `Last updated ${fmt(lead.updated_at)}` : "Not yet worked"}</span>
-        <Button size="sm" onClick={save} disabled={!dirty || saving} data-testid="lead-save-button">{saving ? <Loader2 className="animate-spin" /> : <Check />} Save</Button>
+        <Button size="sm" onClick={save} disabled={!dirty || saving || noOwner || (askProduct && !product)} data-testid="lead-save-button">{saving ? <Loader2 className="animate-spin" /> : <Check />} Save</Button>
       </div>
     </div>
   );

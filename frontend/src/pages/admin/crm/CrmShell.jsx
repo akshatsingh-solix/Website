@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   crmHasEndpoint, fetchCrmCompanies, fetchCrmContacts, fetchCrmDeals, fetchCrmMeta, fetchCrmOrganizations, fetchCrmPipelines, fetchCrmSearch,
-  fetchCrmSettings, formatApiError,
+  fetchCrmSettings, fetchLeadDealPrefill, formatApiError,
 } from "@/lib/adminApi";
 import { Panel, canAccess, fmtDate, selectCls } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
@@ -206,6 +206,18 @@ export default function CrmShell() {
     openDeal: (id) => setQuick(id),
     newRecord: (kind, prefill) => setCreate({ kind, prefill }),
   }), [meta, pipelines, settings, pipeline, period, range, nonce, canEdit, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Create deal" on a lead opens the New deal steps here (?from_lead=), filled in with what MarkHub knows.
+  const fromLead = params.get("from_lead");
+  useEffect(() => {
+    if (!fromLead || !pipelines) return;
+    const next = new URLSearchParams(window.location.search);
+    next.delete("from_lead");
+    setParams(next, { replace: true });
+    fetchLeadDealPrefill(fromLead).then((p) => setCreate({ kind: "deal", prefill: {
+      lead: p.lead, account: p.account, contact: p.contact, newAccount: p.account ? undefined : p.new_account, newContact: p.contact ? undefined : p.new_contact,
+    } })).catch((e) => toast.error(formatApiError(e)));
+  }, [fromLead, pipelines]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const seg = location.pathname.replace(/^\/admin\/crm\/?/, "").split("/")[0];
   const [title, sub] = TITLES[seg] || TITLES[""];

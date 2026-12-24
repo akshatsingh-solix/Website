@@ -117,7 +117,7 @@ function DeliveryCard({ onSent }) {
     setBusy("test");
     try {
       const r = await testDelivery({ email: testTo });
-      (r.status === "sent" ? toast.success : toast.error)(r.status === "sent" ? `Test email sent to ${testTo}${r.attached ? " with the file attached" : ""}` : `Not sent: ${r.detail}`);
+      (r.status === "sent" ? toast.success : toast.error)(r.status === "sent" ? `Test email sent to ${testTo}${r.attached ? " with the file attached" : ""}` : (r.detail ? `Not sent: ${r.detail}` : "Not sent"));
       onSent();
     } catch (e) {
       toast.error(formatApiError(e));
@@ -168,7 +168,7 @@ function DeliveryLog({ tick }) {
     setBusy(row.id);
     try {
       const r = await resendDelivery(row.id);
-      (r.status === "sent" ? toast.success : toast.error)(r.status === "sent" ? `Sent again to ${row.email}` : `Not sent: ${r.detail}`);
+      (r.status === "sent" ? toast.success : toast.error)(r.status === "sent" ? (row.email ? `Sent again to ${row.email}` : "Sent again") : (r.detail ? `Not sent: ${r.detail}` : "Not sent"));
       load();
     } catch (e) {
       toast.error(formatApiError(e));
@@ -202,7 +202,7 @@ function DeliveryLog({ tick }) {
                 {r.attached && <Badge className="border-line/15 text-muted-foreground">attached</Badge>}
                 {r.resend_of && <Badge className="border-line/15 text-muted-foreground">resend</Badge>}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{r.email}{r.detail ? ` · ${r.detail}` : ""}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{r.person_hidden ? "The visitor's address shows to people with the Form inbox" : r.email}{r.detail ? ` · ${r.detail}` : ""}</p>
             </div>
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span title={fmtDateTime(r.created_at)}>{ago(r.created_at)}</span>

@@ -129,6 +129,8 @@ export default function AdminLeads() {
     try {
       const r = await bulkPatchLeads({ ids: [...selected], ...patch });
       toast.success(`${label} for ${r.updated} lead${r.updated === 1 ? "" : "s"}`);
+      if (r.needs_tagging) toast.message(`${r.needs_tagging} left as they were: each needs a product and an owner first`);
+      if (r.follows_deal) toast.message(`${r.follows_deal} left as they were: their stage follows their deal in the Sales CRM`);
       load();
     } catch (e) {
       toast.error(formatApiError(e));

@@ -190,6 +190,12 @@ export const useCan = () => {
 // Leadership reads Outbound as an overview only, unless an admin gave them more (the access grid).
 export const outboundOverviewOnly = (user) => user?.role === "viewer" && !canAccess(user, "outbound", "edit");
 
+// Sol chats: what visitors wrote is for admins and sales; what Sol knows and how well it answers is also for Leadership
+// and content editors (the same rules as the server's admin.py and sol_admin.py).
+const solAs = (user, roles) => canAccess(user, "sol") && (roles.includes(user.role) || canAccess(user, "sol", "full"));
+export const readsChats = (user) => solAs(user, ["admin", "sales"]);
+export const readsSol = (user) => solAs(user, ["admin", "sales", "editor", "viewer"]);
+
 // A sales user marked Manager or Executive (Settings > Team > Access): the server's permissions.is_manager.
 export const isManagerUser = (user) => user?.role === "sales" && ["manager", "executive"].includes(user?.seniority);
 

@@ -196,6 +196,10 @@ const clean = (params) => Object.fromEntries(Object.entries(params || {}).filter
 export const fetchPeople = (params, opts = {}) => adminApi.get("/admin/leads", { params: clean(params), ...opts }).then((r) => r.data);
 export const fetchLeadsMeta = () => adminApi.get("/admin/leads/meta").then((r) => r.data);
 export const fetchLead = (id) => adminApi.get(`/admin/leads/${id}`).then((r) => r.data);
+/** The CRM account and contact a deal made from this lead starts with (or what to create them with). Writes nothing. */
+export const fetchLeadDealPrefill = (id) => adminApi.get(`/admin/leads/${id}/deal-prefill`, { fresh: true }).then((r) => r.data);
+/** The lead behind a form: { lead: {id, stage, owner, product} | null }. */
+export const fetchSubmissionLead = (id) => adminApi.get(`/admin/submissions/${id}/lead`, { fresh: true }).then((r) => r.data.lead);
 export const patchLead = (id, body) => adminApi.patch(`/admin/leads/${id}`, body).then((r) => r.data);
 export const bulkPatchLeads = (body) => adminApi.post("/admin/leads/bulk", body).then((r) => r.data);
 export const rescoreLead = (id) => adminApi.post(`/admin/leads/${id}/rescore`).then((r) => r.data);

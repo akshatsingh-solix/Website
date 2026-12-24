@@ -110,7 +110,7 @@ export default function AdminLayout() {
   const nav = visibleNav(user);
   const links = nav.flatMap((g) => g.items);
   const here = ALL_LINKS.find((l) => isActive(location.pathname, l));
-  const blocked = here?.feature && !canAccess(user, here.feature) ? here : null;
+  const blocked = here && ((here.feature && !canAccess(user, here.feature)) || (here.show && !here.show(user))) ? here : null;
   const stage = stageFor(location.pathname, location.search);
   const showJourney = stage && !blocked && links.some((l) => l.to === "/admin/radar" || l.to === "/admin/outbound");
   const sidebarProps = { nav, badges, user, logout };
