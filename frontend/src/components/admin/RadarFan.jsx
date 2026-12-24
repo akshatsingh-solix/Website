@@ -169,7 +169,7 @@ export function RadarFan({ accounts = [], labels, zoom, grade, counts, hub, sele
     <div className={className}>
       <div ref={ref} className="relative">
         {!p.small && onGrade && (
-          <div className="absolute left-0 top-0 z-10 grid w-[250px] gap-0.5" role="group" aria-label="Grade" data-testid="radar-grades">
+          <div className={W > 1240 ? "absolute left-0 top-0 z-10 grid w-[250px] gap-0.5" : "mb-6 flex flex-wrap gap-x-4 [&>*]:w-auto"} role="group" aria-label="Grade" data-testid="radar-grades">
             {GRADES.map(([g, label, sub]) => <GradeKey key={g} g={g} label={label} sub={sub} n={counts?.[g] ?? 0} on={grade === g} onClick={() => onGrade(g)} />)}
           </div>
         )}
@@ -216,7 +216,7 @@ export function RadarFan({ accounts = [], labels, zoom, grade, counts, hub, sele
             const c = Math.cos(rad(m));
             const si = Math.sin(rad(m));
             const w = 136;
-            const h = s.label.length > 30 ? 62 : s.label.length > 17 ? 44 : 40;
+            const h = Math.ceil(s.label.length / 15) * 18 + 26; // its lines, the count and the padding: never over the arc
             const r = p.R + 18 + (Math.abs(c) * w) / 2 + (si * h) / 2;
             return (
               <button key={s.key} type="button" onClick={() => onReason?.(s.key)} data-testid={`radar-reason-${s.key}`} style={{ width: w, left: Math.max(0, Math.min(p.W - w, p.cx + r * c - w / 2)), top: Math.min(p.cy - r * si - h / 2, p.cy - h), "--i": i + 4 }}
