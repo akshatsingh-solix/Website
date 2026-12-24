@@ -45,7 +45,8 @@ export default function Keywords({ snap, brand }) {
   const cannib = useMemo(() => cannibalised(kws), [kws]);
   const demand = useMemo(() => industryDemand(snap), [snap]);
   const lineOf = useMemo(() => Object.fromEntries(kws.map((k) => [k.keyword + k.url, classify(k.url, k.keyword).line])), [kws]);
-  const b = BUCKETS.find((x) => x.key === bucket);
+  // "Top 10" counts the first two bands, so its tile shows both.
+  const b = bucket === "1-10" ? { test: (p) => p <= 10 } : BUCKETS.find((x) => x.key === bucket);
   const shown = kws.filter((k) =>
     (!q || k.keyword.includes(q.toLowerCase())) && (!b || b.test(k.position)) && (intent === "all" || (k.intent || []).includes(+intent)) &&
     (line === "all" || lineOf[k.keyword + k.url] === line) && (kind === "all" || (kind === "brand") === isBrand(k.keyword, brand)));
@@ -56,7 +57,7 @@ export default function Keywords({ snap, brand }) {
       <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Tracked keywords" value={fmtN(kws.length)} sub={`of ${fmtN(snap.overview.keywords)} ranking`} />
         <Kpi label="Top 3" value={buckets[0].count} onClick={() => setBucket("1-3")} />
-        <Kpi label="Top 10" value={buckets[0].count + buckets[1].count} onClick={() => setBucket("4-10")} />
+        <Kpi label="Top 10" value={buckets[0].count + buckets[1].count} onClick={() => setBucket("1-10")} />
         <Kpi label="Improved" value={mv.up.length} sub="positions gained" />
         <Kpi label="Declined" value={mv.down.length} sub="positions lost" />
         <Kpi label="New" value={mv.new.length} sub="started ranking" />
@@ -70,7 +71,7 @@ export default function Keywords({ snap, brand }) {
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="label" {...axis} />
                 <YAxis {...axis} allowDecimals={false} width={40} />
-                <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTip />} />
+                <Tooltip cursor={{ fill: "rgb(var(--line) / 0.05)" }} content={<ChartTip />} />
                 <Bar dataKey="count" name="Keywords" radius={[4, 4, 0, 0]} onClick={(d) => setBucket(d.key)} className="cursor-pointer">
                   {buckets.map((x) => <Cell key={x.key} fill={bucket === x.key ? C.rival : C.you} />)}
                 </Bar>

@@ -49,13 +49,13 @@ export const StageStepper = ({ stages = [], current, onSelect, disabled, classNa
   }, [current]);
   return (
     <div className={cn("flex flex-wrap items-stretch gap-2", className)} data-testid={testId}>
-      <ol ref={track} className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Stages">
+      <ol ref={track} className="flex min-w-0 flex-1 basis-full items-stretch gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Stages">
         {open.map((s, i) => {
           const won = closed && cur.group === "won";
           const done = won || (!closed && at >= 0 && i < at);
           const here = s.key === current;
           return (
-            <li key={s.key} className="relative min-w-[108px] flex-1">
+            <li key={s.key} className="relative min-w-[104px] flex-1">
               <button
                 type="button"
                 onClick={() => click(s)}
@@ -70,7 +70,7 @@ export const StageStepper = ({ stages = [], current, onSelect, disabled, classNa
                   {done && <span className="mh-grow-x absolute inset-0 bg-[var(--s1)]" style={{ "--i": i * 1.4 }} />}
                   {here && !done && <motion.span layoutId={reduce ? undefined : `${testId}-here`} className="absolute inset-0 bg-[var(--bar-hi)]" transition={{ duration: 0.45, ease: EASE }} />}
                 </span>
-                <span className="w-full truncate text-sm">{s.label}</span>
+                <span className="line-clamp-2 w-full text-sm leading-[18px]">{s.label}</span>
                 {s.pct != null && <span className="text-[13px] font-normal leading-[18px] tabular-nums text-muted-foreground">{pctText(s.pct)}</span>}
                 {s.note && <span className={cn("block max-w-full truncate text-[13px] font-normal leading-[18px]", s.slow ? "text-amber-300" : "text-muted-foreground")} title={s.slow ? "Took longer than usual in this stage" : undefined}>{s.note}</span>}
               </button>
@@ -311,11 +311,11 @@ export const AvatarStack = ({ people = [], max = 5, size = 28, onSelect, selecte
 
 const CHIP_TONE = {
   neutral: "border-line/15 bg-line/5 text-foreground",
-  blue: "border-sky-400/40 bg-sky-400/10 text-sky-200",
-  green: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200",
-  amber: "border-amber-400/40 bg-amber-400/10 text-amber-200",
-  red: "border-red-400/40 bg-red-400/10 text-red-200",
-  violet: "border-violet-400/40 bg-violet-400/10 text-violet-200",
+  blue: "border-transparent bg-line/[0.07] text-sky-200",
+  green: "border-transparent bg-line/[0.07] text-emerald-200",
+  amber: "border-transparent bg-line/[0.07] text-amber-200",
+  red: "border-transparent bg-line/[0.07] text-red-200",
+  violet: "border-transparent bg-line/[0.07] text-violet-200",
 };
 // Who made a link or a tag: Digiprise, a person, or MarkHub's matching (with its confidence).
 const ORIGIN_LABEL = { digiprise: "Digiprise", manual: "you", auto: "auto", inferred: "suggested", import: "import" };
@@ -334,7 +334,7 @@ export const Chip = ({ children, tone, confidence, origin, title, onClick, onRem
       {Icon && <Icon className="h-3 w-3 shrink-0" strokeWidth={2} />}
       <span className="truncate">{children}</span>
       {(by || confidence != null) && (
-        <span className="shrink-0 font-mono text-[10px] opacity-75">
+        <span className="shrink-0 text-[13px] opacity-80">
           {[by, confidence != null && `${Math.round(confidence * 100)}%`].filter(Boolean).join(" ")}
         </span>
       )}

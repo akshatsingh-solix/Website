@@ -4,6 +4,7 @@
 //  - TwoStepNotice: the countdown banner while two-step isn't set up and its date is coming.
 //  - TwoStepWall: after that date, the only thing someone without it can do is set it up.
 //  - TwoStepOwnerCard: the owner's switch, admins first and then everyone, each with 7 days' notice.
+import { StageHead } from "@/components/admin/Stage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Fingerprint, Loader2, ShieldCheck } from "lucide-react";
@@ -96,7 +97,7 @@ export function TwoStepNotice() {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm" data-testid="two-step-notice">
       <span><ShieldCheck className="mr-2 inline h-4 w-4 text-amber-300" />Two-step sign-in becomes compulsory on <strong>{fmtDate(st.deadline)}</strong> ({n === 1 ? "1 day" : `${n} days`} left). Add a passkey or an authenticator app now.</span>
-      <Link to="/admin/settings?tab=account" className="rounded-full bg-amber-300 px-3 py-1 text-xs font-medium text-black">Set it up</Link>
+      <Link to="/admin/settings?tab=account" className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground">Set it up</Link>
     </div>
   );
 }
@@ -104,10 +105,9 @@ export function TwoStepNotice() {
 export function TwoStepWall() {
   const { refresh, logout } = useAdmin();
   return (
-    <div className="mx-auto max-w-2xl py-10" data-testid="two-step-wall">
-      <p className="eyebrow mb-2">One step before you continue</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight">Set up two-step sign-in</h1>
-      <p className="mt-2 text-sm text-muted-foreground">MarkHub now needs a passkey or an authenticator app for every account, so a leaked password alone can't get in. Add either one below, then continue.</p>
+    <div className="mx-auto max-w-2xl" data-testid="two-step-wall">
+      <StageHead title="Set up two-step sign-in" sub="One step before you continue" />
+      <p className="text-muted-foreground">MarkHub now needs a passkey or an authenticator app for every account, so a leaked password alone can't get in. Add either one below, then continue.</p>
       <div className="mt-6"><SecurityCard /></div>
       <div className="mt-6 flex gap-3">
         <Button onClick={refresh} data-testid="two-step-continue">I've added one: continue</Button>

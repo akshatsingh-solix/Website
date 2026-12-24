@@ -261,3 +261,6 @@ html.admin-ui.dark, html.admin-ui .dark { --lime-edge: transparent; }
 /* Three points of light run down the journey once, to show which way it flows. */
 .mh-flow { opacity: 0; animation: mh-flow 2.4s cubic-bezier(0.4, 0, 0.4, 1); }
 @keyframes mh-flow { 0% { transform: translateX(0); opacity: 0; } 12%, 85% { opacity: 1; } 100% { transform: translateX(var(--w)); opacity: 0; } }
+
+/* Chart keys read in ink: the mark beside each word carries the colour. */
+html.admin-ui .recharts-legend-item-text { color: hsl(var(--muted-foreground)) !important; font-size: 13px; }

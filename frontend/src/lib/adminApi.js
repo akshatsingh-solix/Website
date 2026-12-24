@@ -194,6 +194,10 @@ export const fetchSolProfile = (sessionId) => adminApi.get(`/admin/sol/profile/$
 // --- Leads, reports, views, scoring, users ---------------------------------
 const clean = (params) => Object.fromEntries(Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== "all"));
 export const fetchPeople = (params, opts = {}) => adminApi.get("/admin/leads", { params: clean(params), ...opts }).then((r) => r.data);
+/** How many leads sit at each score, under the same filters (the picture on the Leads page). */
+export const fetchLeadScores = (params, opts = {}) => adminApi.get("/admin/leads/scores", { params: clean(params), ...opts }).then((r) => r.data);
+// An older server has no /content/tags: fall back to the Leads list, which editors may be refused.
+export const fetchContentTags = () => adminApi.get("/admin/content/tags").then((r) => r.data).catch(() => adminApi.get("/admin/leads/meta").then((r) => r.data));
 export const fetchLeadsMeta = () => adminApi.get("/admin/leads/meta").then((r) => r.data);
 export const fetchLead = (id) => adminApi.get(`/admin/leads/${id}`).then((r) => r.data);
 /** The CRM account and contact a deal made from this lead starts with (or what to create them with). Writes nothing. */

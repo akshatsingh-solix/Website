@@ -3,7 +3,6 @@ import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useSearchParams } from "react-router-dom";
 import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { selectCls, useCan } from "@/components/admin/kit";
 import { fetchAiVisibility, fetchContentList, fetchSeoTopics, formatApiError, runAiVisibility } from "@/lib/adminApi";
@@ -14,7 +13,7 @@ import { DrillProvider } from "@/components/admin/seo/Drill";
 import { SampleBadge } from "@/components/admin/seo/ui";
 import Overview from "@/components/admin/seo/Overview";
 import { StageHead } from "@/components/admin/Stage";
-import { Segmented, Tabs } from "@/components/admin/motion";
+import { Segmented } from "@/components/admin/motion";
 
 const views = {
   traffic: lazyWithRetry(() => import("@/components/admin/seo/Traffic")),
@@ -111,12 +110,11 @@ export default function AdminSeo() {
           <Segmented options={Object.entries(PERSONAS).map(([key, p]) => ({ key, label: p.label }))} value={persona} onChange={pickPersona} layoutId="seo-persona" label="View as" testIdPrefix="seo-persona" />
           <span className="text-sm text-muted-foreground">{PERSONAS[persona].hint}</span>
         </div>
+        <div className="mt-3"><Segmented layoutId="seo-tab" label="SEO sections" value={tab} onChange={go} testIdPrefix="seo-tab" options={PERSONAS[persona].tabs.map((key) => ({ key, label: TABS[key] }))} /></div>
       </StageHead>
-      {sample && <p className="mb-4 rounded-xl border border-amber-400/25 bg-amber-400/5 px-4 py-2.5 text-sm text-amber-100/90">Showing illustrative sample data for {config.geos.find((g) => g.code === geo)?.label}. {reason} Every view works the same with live data.</p>}
+      {sample && <p className="mb-5 text-sm text-muted-foreground">Showing illustrative sample data for {config.geos.find((g) => g.code === geo)?.label}. {reason} Every view works the same with live data.</p>}
 
-      <Tabs layoutId="seo-tab" label="SEO sections" value={tab} onChange={go} testIdPrefix="seo-tab" tabs={PERSONAS[persona].tabs.map((key) => ({ key, label: TABS[key] }))} />
-
-      <div className="mt-6">
+      <div>
         {loading || !snap ? (
           <div className="grid h-64 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : (

@@ -20,6 +20,8 @@ import {
   crmDealApproval, deleteCrmLink, fetchCrmActivities, fetchCrmDeal, fetchCrmDeals, fetchCrmTasks, formatApiError, patchCrmDeal, patchCrmTask,
 } from "@/lib/adminApi";
 import { Panel, canAccess, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
+import { CountUp, Segmented } from "@/components/admin/motion";
+import { Stage } from "@/components/admin/Stage";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Avatar, Chip, EmptyState, StageStepper, undoToast } from "@/components/admin/ui";
 import { DealStage, money, pct, savedToast } from "@/components/admin/crmKit";
@@ -44,7 +46,7 @@ const kindOf = (e) => (e.activity ? "activity" : e.kind === "note" ? "note" : e.
 const Section = ({ title, action, children, className }) => (
   <section className={cn("mt-6", className)}>
     <div className="mb-2 flex items-center justify-between gap-2">
-      <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{title}</h3>
+      <h3 className="font-display text-base">{title}</h3>
       {action}
     </div>
     {children}
@@ -221,20 +223,18 @@ const Timeline = ({ events, canEdit, onNote, compact }) => {
         </div>
       )}
       {!compact && (
-        <div className="mb-2 flex flex-wrap gap-1">{TIMELINE_KINDS.map((k) => (
-          <button key={k.key} type="button" onClick={() => setKind(k.key)} className={cn("rounded-full border px-2.5 py-0.5 text-xs", kind === k.key ? "border-teal/50 bg-teal/10 text-foreground" : "border-line/10 text-muted-foreground hover:text-foreground")}>{k.label}</button>
-        ))}</div>
+        <div className="mb-4"><Segmented label="Timeline shows" layoutId="crm-deal-timeline-kind" value={kind} onChange={setKind} options={TIMELINE_KINDS} /></div>
       )}
-      <ol className="relative ml-2 border-l border-line/10" data-testid="crm-deal-timeline">{rows.map((e) => {
+      <ol className="relative ml-2 border-l border-line/15" data-testid="crm-deal-timeline">{rows.map((e) => {
         const k = kindOf(e);
         const detail = e.activity ? e.text : e.field === "amount" ? `${money(e.from)} → ${money(e.to)}` : e.field === "close_date" ? `${fmtDate(e.from)} → ${fmtDate(e.to)}`
           : e.field === "stage" ? [e.from_label, e.to_label].filter(Boolean).join(" → ") : e.kind === "note" ? (e.text || e.note)
             : e.field === "owner" ? `${e.from || "—"} → ${e.to || "—"}` : e.text || null;
         const wd = e.weighted_after != null && e.weighted_before != null ? e.weighted_after - e.weighted_before : null;
         return (
-          <li key={e.id} className="relative pb-3 pl-4 text-sm">
-            <span className={cn("absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-background",
-              k === "stage" ? "bg-teal" : k === "money" ? "bg-amber-400" : k === "note" ? "bg-sky-400" : k === "activity" ? "bg-violet-400" : "bg-line/40")} />
+          <li key={e.id} className="relative pb-5 pl-5">
+            <span className={cn("absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card",
+              k === "stage" ? "bg-[var(--s1)]" : k === "money" ? "bg-[var(--s2)]" : k === "note" ? "bg-[var(--s3)]" : k === "activity" ? "bg-[var(--s4)]" : "bg-line/40")} />
             <p><span className="font-medium">{e.label}</span>{detail && <span className="text-muted-foreground"> · {detail}</span>}</p>
             <p className="text-[11px] text-muted-foreground">{fmtDate(e.at)}{e.by ? ` · ${e.by}` : ""}{wd ? ` · weighted ${wd > 0 ? "+" : "−"}${money(Math.abs(wd))}` : ""}{e.source === "derived" ? " · from the deal's dates" : ""}</p>
           </li>
@@ -367,8 +367,44 @@ export const DealWorkspace = ({ dealId, compact, onClose }) => {
     </div>
   );
 
+  // The full page: the deal's name, value and stages stand on the stage; the drawer keeps its own compact header.
+  const stageHead = (acts) => (
+    <Stage order={0}>
+      <p className="text-sm text-muted-foreground">
+        <Link to="/admin/crm/pipeline" className="hover:text-foreground hover:underline">Pipeline</Link><span className="mx-2 opacity-60">/</span>
+        {data.company ? <Link className="hover:text-foreground hover:underline" to={`/admin/crm/accounts/${data.company.id}`}>{data.company.name}</Link> : d.company_name || "No account"}
+        {data.organization && <><span className="mx-2 opacity-60">/</span><Link className="hover:text-foreground hover:underline" to={`/admin/crm/companies/${data.organization.id}`}>{data.organization.name}</Link></>}
+        {data.company?.placeholder && <Chip tone="amber" className="ml-2" title="The account for this deal is not certain yet">Account to check</Chip>}
+      </p>
+      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-[28px] leading-9 sm:text-[32px] sm:leading-10">{d.name}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-muted-foreground">
+            {d.owner && <span className="inline-flex items-center gap-2"><Avatar name={d.owner} size={24} />{d.owner}{d.owner_active === false ? " (left)" : ""}</span>}
+            {d.close_date && <span className={cn(d.overdue && "text-red-300")}>Closes {fmtDate(d.close_date)}</span>}
+            {d.forecast_category && <span>Forecast {crm.meta?.forecast_categories?.[d.forecast_category] || d.forecast_category}</span>}
+            <SyncPill deal={d} />
+          </p>
+        </div>
+        {acts}
+      </div>
+      <div className="mt-5 flex flex-wrap items-end gap-x-10 gap-y-3">
+        <div>
+          <p className="font-display text-[44px] leading-[52px]" data-testid="crm-deal-amount"><CountUp value={money(d.amount, { short: false })} /></p>
+          <p className="text-sm text-muted-foreground">{d.amount_source === "lines" ? "Sum of the product lines" : "From Digiprise"}</p>
+        </div>
+        <div>
+          <p className="font-display text-[28px] leading-9" data-testid="crm-deal-weighted"><CountUp value={money(d.weighted_amount, { short: false })} /></p>
+          <p className="text-sm text-muted-foreground">Weighted{d.probability != null ? `, ${pct(d.probability)} of the amount` : ""}</p>
+        </div>
+        {d.stage_group !== "open" && <DealStage deal={d} />}
+      </div>
+      {stepperEl}
+    </Stage>
+  );
+
   const actions = canEdit && (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className={cn("flex flex-wrap gap-2", compact && "mt-4")}>
       {d.stage_group === "open" && won && <Button size="sm" variant="outline" onClick={() => mover.move(d, won.key)} data-testid="crm-deal-won"><Trophy /> Won</Button>}
       {d.stage_group === "open" && lost && <Button size="sm" variant="outline" onClick={() => mover.move(d, lost.key)}><XCircle /> Lost</Button>}
       {tasks !== null && <Button size="sm" variant="outline" onClick={() => crm.newRecord?.("task", { deal_id: d.id, label: d.name, title: d.next_step || "", onCreated: loadWork })}><Plus /> Follow up</Button>}
@@ -437,10 +473,9 @@ export const DealWorkspace = ({ dealId, compact, onClose }) => {
 
   return (
     <div data-testid="crm-deal-page">
-      <Link to="/admin/crm/pipeline" className="text-xs text-muted-foreground hover:text-foreground">← Pipeline</Link>
-      <div className="mt-2">{header}</div>
-      {actions}{banners}{stepperEl}
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      {stageHead(actions)}
+      {banners}
+      <div className="grid gap-6 [&:not(:first-child)]:mt-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
           <Panel title="Product lines" sub="Hover a weighted value to see how it is worked out." action={canEdit && <Button size="sm" variant="outline" onClick={() => setLinesOpen(true)}><Pencil /> Edit lines</Button>}>
             <LinesTable deal={d} stageLabel={stageLabel} cap={cap} />
@@ -474,7 +509,7 @@ export const DealWorkspace = ({ dealId, compact, onClose }) => {
             ) : <p className="text-sm text-muted-foreground">Not linked to an account yet. Check it in Data and sync.</p>}
           </Panel>
           <Panel title="Buying checklist" sub={`${meddicDone} of ${MEDDIC.length} known · ${Math.round((meddicDone / MEDDIC.length) * 100)}%`}>
-            <div className="mb-3 h-1.5 rounded-full bg-line/10"><div className="h-full rounded-full bg-teal transition-all" style={{ width: `${(meddicDone / MEDDIC.length) * 100}%` }} /></div>
+            <div className="mb-4 h-2 rounded bg-line/10"><div className="mh-grow-x h-full rounded bg-[var(--s1)]" style={{ width: `${(meddicDone / MEDDIC.length) * 100}%` }} /></div>
             <ul className="space-y-2">{MEDDIC.map(([k, label, hint]) => (
               <li key={k} className="flex gap-2 text-sm">
                 {d[k] ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}

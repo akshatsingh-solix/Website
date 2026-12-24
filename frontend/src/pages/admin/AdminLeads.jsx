@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Bookmark, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Filter, Loader2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { bulkPatchLeads, createView, deleteView, exportPeople, fetchLeadsMeta, fetchPeople, fetchViews, formatApiError } from "@/lib/adminApi";
+import { bulkPatchLeads, createView, deleteView, exportPeople, fetchLeadScores, fetchLeadsMeta, fetchPeople, fetchViews, formatApiError } from "@/lib/adminApi";
 import { CHANNEL_LABELS, LineBadge, ScoreBar, STAGE_LABELS, StageBadge, ago, productName, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
 import { LeadDrawer } from "@/components/admin/LeadDrawer";
 import { InternalBadge, InternalViewNote } from "@/components/admin/InternalTraffic";
-import { StageHead } from "@/components/admin/Stage";
+import { Stage, StageHead } from "@/components/admin/Stage";
+import { ScoreDots } from "@/components/admin/charts";
+import { EASE } from "@/components/admin/motion";
 
 const PAGE_SIZE = 25;
 const FILTER_KEYS = ["q", "line", "product", "stage", "owner", "channel", "country", "industry", "min_score", "date_field", "date_from", "date_to", "active_days", "linked", "tagging"];
@@ -32,6 +35,14 @@ const presets = (threshold) => [
   { id: "pipeline", name: "SQL & pipeline", filters: { stage: "sql_plus" }, sort: "recent" },
 ];
 
+const ViewButton = ({ on, onClick, testId, children }) => (
+  <button type="button" onClick={onClick} aria-pressed={on} data-testid={testId}
+    className={cn("relative inline-flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-sm transition-colors [@media(pointer:coarse)]:h-10", on ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
+    {on && <motion.span layoutId="lead-view" className="absolute inset-0 rounded-[7px] bg-line/[0.13]" transition={{ duration: 0.35, ease: EASE }} />}
+    <span className="relative inline-flex items-center gap-1.5">{children}</span>
+  </button>
+);
+
 export default function AdminLeads() {
   const can = useCan();
   const [params, setParams] = useSearchParams();
@@ -39,6 +50,7 @@ export default function AdminLeads() {
   const [views, setViews] = useState([]);
   const [data, setData] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
+  const [scores, setScores] = useState(null);
   const [selected, setSelected] = useState(new Set());
   const [openId, setOpenId] = useState(params.get("lead")); // ?lead= opens one lead (links from Radar and Outbound)
   const [showFilters, setShowFilters] = useState(false);
@@ -80,7 +92,11 @@ export default function AdminLeads() {
       if (!silent) setLoading(false);
     }
   }, [filters, sort, page]);
-  useLiveRefresh(() => load({ silent: true }));
+  // The picture on the stage: every lead under these filters, by score. The list works without it.
+  const scoreKey = JSON.stringify({ ...filters, min_score: undefined });
+  const loadScores = useCallback((opts) => fetchLeadScores(JSON.parse(scoreKey), opts).then(setScores).catch(() => setScores(null)), [scoreKey]);
+  useEffect(() => { loadScores(); }, [loadScores]);
+  useLiveRefresh(() => { load({ silent: true }); loadScores({ fresh: true }); });
 
   useEffect(() => {
     load();
@@ -175,18 +191,26 @@ export default function AdminLeads() {
       <InternalViewNote hidden={data.internal?.hidden} noun="leads" className="mb-4" />
 
       {/* Views */}
-      <div className="flex flex-wrap items-center gap-2" data-testid="lead-views">
-        {presets(threshold).map((v) => (
-          <button key={v.id} onClick={() => applyView(v)} className={cn("rounded-full border px-3.5 py-1.5 text-xs transition-colors", isActiveView(v) ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")} data-testid={`view-${v.id}`}>{v.name}</button>
-        ))}
-        {views.map((v) => (
-          <span key={v.id} className={cn("group inline-flex items-center rounded-full border text-xs transition-colors", isActiveView(v) ? "border-teal bg-teal/15 text-foreground" : "border-line/15 text-muted-foreground hover:text-foreground")}>
-            <button onClick={() => applyView(v)} className="inline-flex items-center gap-1.5 py-1.5 pl-3.5 pr-2"><Bookmark className="h-3 w-3" /> {v.name}</button>
-            <button onClick={() => removeView(v)} aria-label={`Delete view ${v.name}`} className="pr-2.5 opacity-50 hover:opacity-100"><X className="h-3 w-3" /></button>
-          </span>
-        ))}
-        <Button variant="ghost" size="sm" onClick={saveView} className="text-xs" data-testid="save-view"><Bookmark /> Save current view</Button>
-      </div>
+      <Stage order={5}>
+        <div className="flex flex-wrap items-center gap-2" data-testid="lead-views">
+          <div className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line/15 p-[3px] [scrollbar-width:none]">
+            {presets(threshold).map((v) => <ViewButton key={v.id} on={isActiveView(v)} onClick={() => applyView(v)} testId={`view-${v.id}`}>{v.name}</ViewButton>)}
+          </div>
+          {views.map((v) => (
+            <span key={v.id} className="inline-flex items-center rounded-[10px] border border-line/15 p-[3px]">
+              <ViewButton on={isActiveView(v)} onClick={() => applyView(v)}><Bookmark className="h-3.5 w-3.5" strokeWidth={1.5} /> {v.name}</ViewButton>
+              <button type="button" onClick={() => removeView(v)} aria-label={`Delete view ${v.name}`} className="grid h-[30px] w-7 place-items-center rounded-[7px] text-muted-foreground hover:bg-line/10 hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+            </span>
+          ))}
+          <Button variant="ghost" size="sm" onClick={saveView} data-testid="save-view"><Bookmark /> Save current view</Button>
+        </div>
+      </Stage>
+      {scores?.total > 0 && (
+        <Stage order={10}>
+          <ScoreDots scores={scores.scores} threshold={threshold} from={filters.min_score ? Number(filters.min_score) : null} testId="lead-score-dots"
+            onPick={(s) => setFilter({ min_score: String(s) === filters.min_score ? "" : String(s) })} />
+        </Stage>
+      )}
 
       {/* Filters */}
       <div className="mt-4" data-testid="lead-filters">
@@ -298,7 +322,7 @@ export default function AdminLeads() {
           </thead>
           <tbody className={cn(loading && "opacity-50")}>
             {data.items.map((l) => (
-              <tr key={l.id} className="cursor-pointer border-b border-line/5 transition-colors hover:bg-line/5" onClick={() => setOpenId(l.id)} data-testid="lead-row">
+              <tr key={l.id} className="cursor-pointer border-b border-line/10 transition-colors hover:bg-line/5" onClick={() => setOpenId(l.id)} data-testid="lead-row">
                 <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><Checkbox checked={selected.has(l.id)} onCheckedChange={() => toggle(l.id)} aria-label={`Select ${l.email}`} /></td>
                 <td className="max-w-[240px] px-2 py-3">
                   <p className="flex items-center gap-2 font-medium text-foreground"><span className="truncate">{l.name || l.email}</span>{l.internal && <InternalBadge reason={l.internal_reason} />}</p>

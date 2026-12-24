@@ -16,6 +16,8 @@ import { ACT_ICON, ACT_TYPES, ActivityList, LogActivityDialog } from "@/componen
 import { addDays, dealPath, todayIso, useCrm } from "@/components/admin/crm/crmShared";
 
 const BUCKETS = [["overdue", "Overdue"], ["today", "Today"], ["week", "Next 7 days"], ["later", "Later"], ["none", "No date"]];
+// Tasks made before priorities existed have none and count as medium.
+const priorityOf = (t) => (!t.priority || t.priority === "medium" ? "normal" : t.priority);
 const TASK_TYPES = [{ key: "", label: "All" }, { key: "call", label: "Calls" }, { key: "email", label: "Emails" }, { key: "meeting", label: "Meetings" }, { key: "todo", label: "To-dos" }];
 const TYPE_COLOR = { call: "var(--s1)", email: "var(--s2)", meeting: "var(--s3)", note: "var(--s4)" };
 const HOURS = Array.from({ length: 11 }, (_, i) => 8 + i); // 08:00 to 18:00
@@ -148,7 +150,7 @@ const Tasks = () => {
     } catch (e) { toast.error(formatApiError(e)); }
   };
   const book = (due) => newRecord("task", { type: "meeting", due_at: due, onCreated: load });
-  const tasks = (data?.tasks || []).filter((t) => (!type || t.type === type) && (!priority || (t.priority || "normal") === priority));
+  const tasks = (data?.tasks || []).filter((t) => (!type || t.type === type) && (!priority || priorityOf(t) === priority));
   const groups = status === "open" ? BUCKETS.map(([k, l]) => [k, l, tasks.filter((t) => (t.bucket || "later") === k)]).filter(([, , ts]) => ts.length) : [["all", "Done", tasks]];
   const counts = data?.counts || {};
   return (
@@ -162,7 +164,7 @@ const Tasks = () => {
             {TASK_TYPES.map((t) => <option key={t.key} value={t.key}>{t.key ? t.label : "All types"}</option>)}
           </select>
           <select className={selectCls} value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority">
-            <option value="">Any priority</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
+            <option value="">Any priority</option><option value="high">High</option><option value="normal">Medium</option><option value="low">Low</option>
           </select>
         </div>
         <div className="flex gap-2">

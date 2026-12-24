@@ -1,9 +1,10 @@
 // Leadership summary: the few numbers that say whether search is working,
 // how we compare, and what to do next. Every tile opens its detail.
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Panel } from "@/components/admin/kit";
+import { Stage } from "@/components/admin/Stage";
+import { TrendLines } from "@/components/admin/charts";
 import { useDrill } from "@/components/admin/seo/Drill";
-import { BarList, C, ChartTip, GRID, Insights, Kpi, Table, axis, monthTick, shortUrl } from "@/components/admin/seo/ui";
+import { BarList, C, Insights, StageKpis, Table, monthTick, shortUrl } from "@/components/admin/seo/ui";
 import { answerShare, change, fmtMoney, fmtN, gapOpportunities, industryDemand, LINE_NAME, market, movers, pagesWithSignals, sections, shareHistory, strikingDistance, visibility } from "@/lib/seo/model";
 
 export function useSummary(snap, ai) {
@@ -42,16 +43,26 @@ export default function Overview({ snap, ai, go }) {
 
   return (
     <div className="space-y-6" data-testid="seo-overview">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Organic visits / mo" value={fmtN(s.last?.traffic)} delta={s.trafficChange} deltaLabel="vs 12 months ago" spark={hist.map((x) => x.traffic)} onClick={openTraffic} testId="kpi-traffic" />
-        <Kpi label="Ranking keywords" value={fmtN(s.last?.keywords)} delta={s.kwChange} deltaLabel="vs 12 months ago" spark={hist.map((x) => x.keywords)} onClick={openKw} testId="kpi-keywords" />
-        <Kpi label="Share of search" value={`${s.me.share.toFixed(1)}%`} sub={`#${s.me.position} of ${s.mk.length} in this market`} onClick={openShare} testId="kpi-share" />
-        <Kpi label="Traffic value / mo" value={fmtMoney(s.last?.traffic_cost ?? snap.overview.traffic_cost)} sub="Equivalent paid-search spend" onClick={openValue} testId="kpi-value" />
-        <Kpi label="Visibility index" value={`${s.vis.toFixed(1)}`} sub="0–100: clicks you win vs ranking #1 everywhere" onClick={() => go("keywords")} />
-        <Kpi label="Answer boxes held (AEO)" value={`${Math.round(s.answers.pct)}%`} sub={`${s.answers.owned} of ${s.answers.available} snippets, PAA and AI Overviews`} onClick={() => go("ai")} />
-        <Kpi label="AI answer share (GEO)" value={s.aiMe ? `${s.aiMe.share}%` : "—"} sub={s.aiMe ? `Named in ${s.aiMe.prompts_mentioned} of ${ai.results.length} buyer questions` : "Run an AI answer check"} onClick={() => go("ai")} />
-        <Kpi label="Authority score" value={snap.overview.authority ?? "—"} sub={`${fmtN(snap.overview.ref_domains)} referring domains`} onClick={() => go("competitors")} />
-      </div>
+      <Stage testId="seo-share">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="font-display text-lg leading-6">Share of organic traffic<span className="ml-3 text-sm font-normal text-muted-foreground">You vs the category leader vs the average competitor</span></h2>
+          <button type="button" onClick={openShare} className="text-sm text-primary-ink hover:underline">Table view</button>
+        </div>
+        <TrendLines rows={share} height={232} label="Share of organic traffic" x={(r) => monthTick(r.date)} format={(v) => `${v.toFixed(1)}%`}
+          series={[{ key: "you", label: "You", color: "var(--bar-hi)" }, { key: "leader", label: "Leader", color: "var(--s-mute)" }, { key: "avg", label: "Average", color: "var(--s1)" }]} />
+      </Stage>
+      <Stage order={12}>
+        <StageKpis items={[
+          { label: "Organic visits / mo", value: fmtN(s.last?.traffic), delta: s.trafficChange, sub: "vs 12 months ago", onClick: openTraffic, testId: "kpi-traffic" },
+          { label: "Ranking keywords", value: fmtN(s.last?.keywords), delta: s.kwChange, sub: "vs 12 months ago", onClick: openKw, testId: "kpi-keywords" },
+          { label: "Share of search", value: `${s.me.share.toFixed(1)}%`, sub: `#${s.me.position} of ${s.mk.length} in this market`, onClick: openShare, testId: "kpi-share" },
+          { label: "Traffic value / mo", value: fmtMoney(s.last?.traffic_cost ?? snap.overview.traffic_cost), sub: "Equivalent paid-search spend", onClick: openValue, testId: "kpi-value" },
+          { label: "Visibility index", value: s.vis.toFixed(1), sub: "0–100: clicks you win vs ranking #1 everywhere", onClick: () => go("keywords") },
+          { label: "Answer boxes held (AEO)", value: `${Math.round(s.answers.pct)}%`, sub: `${s.answers.owned} of ${s.answers.available} snippets, PAA and AI Overviews`, onClick: () => go("ai") },
+          { label: "AI answer share (GEO)", value: s.aiMe ? `${s.aiMe.share}%` : "—", sub: s.aiMe ? `Named in ${s.aiMe.prompts_mentioned} of ${ai.results.length} buyer questions` : "Run an AI answer check", onClick: () => go("ai") },
+          { label: "Authority score", value: snap.overview.authority ?? "—", sub: `${fmtN(snap.overview.ref_domains)} referring domains`, onClick: () => go("competitors") },
+        ]} />
+      </Stage>
 
       <Panel title="What changed and what to do" sub="Generated from this country's data">
         <Insights items={[
@@ -64,40 +75,21 @@ export default function Overview({ snap, ai, go }) {
         ].slice(0, 6)} />
       </Panel>
 
-      <div className="grid gap-6 xl:grid-cols-5">
-        <Panel title="Share of organic traffic" sub="You vs the category leader vs the average competitor" className="xl:col-span-3" action={<button type="button" onClick={openShare} className="text-xs text-teal hover:underline">Table view</button>}>
-          <div className="h-64">
-            <ResponsiveContainer>
-              <LineChart data={share} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="date" {...axis} tickFormatter={monthTick} />
-                <YAxis {...axis} tickFormatter={(v) => `${v.toFixed(0)}%`} width={44} />
-                <Tooltip content={<ChartTip fmtLabel={(d) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })} fmtValue={(v) => `${v.toFixed(1)}%`} />} />
-                <Legend wrapperStyle={{ fontSize: 12, color: "hsl(210 22% 70%)" }} iconType="plainline" />
-                <Line type="monotone" dataKey="you" name="You" stroke={C.you} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                <Line type="monotone" dataKey="leader" name="Leader" stroke={C.rival} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                <Line type="monotone" dataKey="avg" name="Avg competitor" stroke={C.other} strokeWidth={2} strokeDasharray="4 3" dot={false} activeDot={{ r: 4 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-        <Panel title="Traffic by product line" sub="Estimated organic visits / month" className="xl:col-span-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <Panel title="Traffic by product line" sub="Estimated organic visits / month">
           <BarList rows={s.lines} label={(r) => r.name} value={(r) => r.traffic} onPick={(r) => drill({ type: "section", data: r })} />
-        </Panel>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Top-performing pages & assets" sub="By organic visits" action={<button type="button" onClick={() => go("traffic")} className="text-xs text-teal hover:underline">All pages</button>}>
-          <Table rows={s.pages.slice(0, 8)} onRow={(p) => drill({ type: "page", data: p })} initialSort={{ key: "traffic", dir: -1 }} columns={[
-            { key: "url", label: "Page", sort: (r) => r.url, render: (r) => <span className="block max-w-[240px] truncate">{shortUrl(r.url)}</span> },
-            { key: "line", label: "Line", render: (r) => <span className="text-xs text-muted-foreground">{LINE_NAME[r.line]}</span> },
-            { key: "traffic", label: "Visits", render: (r) => fmtN(r.traffic), align: "right" },
-          ]} />
         </Panel>
         <Panel title="Competitive standing" sub="Organic visits / month in this country" action={<button type="button" onClick={() => go("competitors")} className="text-xs text-teal hover:underline">Full comparison</button>}>
           <BarList rows={s.mk.slice(0, 8)} label={(r) => (r.self ? `${r.domain} (you)` : r.name || r.domain)} value={(r) => r.traffic} colorFor={(r) => (r.self ? C.you : C.other)} onPick={(r) => !r.self && drill({ type: "competitor", data: r })} />
         </Panel>
       </div>
+      <Panel title="Top-performing pages & assets" sub="By organic visits" action={<button type="button" onClick={() => go("traffic")} className="text-xs text-teal hover:underline">All pages</button>}>
+          <Table rows={s.pages.slice(0, 8)} onRow={(p) => drill({ type: "page", data: p })} initialSort={{ key: "traffic", dir: -1 }} columns={[
+            { key: "url", label: "Page", sort: (r) => r.url, render: (r) => <span className="block max-w-[240px] truncate">{shortUrl(r.url)}</span> },
+            { key: "line", label: "Line", render: (r) => <span className="text-xs text-muted-foreground">{LINE_NAME[r.line]}</span> },
+            { key: "traffic", label: "Visits", render: (r) => fmtN(r.traffic), align: "right" },
+          ]} />
+      </Panel>
 
       {snap.warnings?.length > 0 && (
         <Panel title="Data notes" sub="Reports that came back incomplete in the last sync">

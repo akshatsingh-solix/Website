@@ -8,7 +8,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Funnel, FunnelChart, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  AlertTriangle, ArrowUpRight, BarChart3, Check, CheckCircle2, Copy, Loader2, MessageSquarePlus, PanelLeft, Save, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X,
+  AlertTriangle, ArrowUpRight, BarChart3, Check, CheckCircle2, Copy, Loader2, MessageSquarePlus, PanelLeft, Save, Send, ThumbsDown, ThumbsUp, Trash2, X,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -195,8 +195,8 @@ const SolChartView = ({ chart }) => {
 const RecordChip = ({ r }) => {
   const bits = [r.name, r.amount != null ? money(r.amount) : null, r.stage_label].filter(Boolean);
   return (
-    <Link to={r.link || "#"} className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-line/15 px-2.5 py-1 text-xs hover:bg-line/5" data-testid="sol-record">
-      <span className="font-mono text-[9px] uppercase text-muted-foreground">{r.obj === "company" ? "account" : r.obj === "organization" ? "company" : r.obj}</span>
+    <Link to={r.link || "#"} className="inline-flex max-w-full items-center gap-2 truncate rounded-lg border border-line/15 px-3 py-1.5 text-sm transition-colors hover:bg-line/5" data-testid="sol-record">
+      <span className="capitalize text-muted-foreground">{r.obj === "company" ? "account" : r.obj === "organization" ? "company" : r.obj}</span>
       <span className="truncate">{bits.join(" · ")}</span>
     </Link>
   );
@@ -228,7 +228,7 @@ const ActionCard = ({ action, threadId, onUpdate }) => {
     } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(""); }
   };
   return (
-    <div className="rounded-xl border border-teal/30 bg-teal/[0.04] p-3" data-testid="sol-action">
+    <div className="rounded-xl border border-line/15 bg-line/[0.03] p-4" data-testid="sol-action">
       <p className="text-sm font-medium">{action.label}</p>
       <div className="mt-1"><Preview value={action.preview} /></div>
       {action.problems?.length > 0 && <ul className="mt-2 list-disc pl-4 text-xs text-amber-500">{action.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
@@ -418,13 +418,13 @@ export const SolChat = ({ focus, compact, inputRef: outerRef, page, contextSugge
               <li key={t.id} className={cn("group flex items-center rounded-lg text-sm", t.id === threadId ? "bg-line/10" : "hover:bg-line/5")}>
                 <button type="button" onClick={() => openThread(t.id)} className="min-w-0 flex-1 truncate px-2 py-1.5 text-left" title={t.title}>
                   <span className="block truncate">{t.title || "Conversation"}</span>
-                  <span className="block text-[10px] text-muted-foreground">{ago(t.updated_at)}</span>
+                  <span className="block text-[13px] text-muted-foreground">{ago(t.updated_at)}</span>
                 </button>
                 <button type="button" onClick={() => removeThread(t.id)} aria-label="Delete conversation" className="mr-1 rounded p-1 text-muted-foreground opacity-0 hover:text-red-400 group-hover:opacity-100 focus:opacity-100"><Trash2 className="h-3.5 w-3.5" /></button>
               </li>
             ))}
       </ul>
-      <p className="mt-2 text-[10px] text-muted-foreground">Your conversations are private to you and kept for 90 days.</p>
+      <p className="mt-2 text-[13px] text-muted-foreground">Your conversations are private to you and kept for 90 days.</p>
     </aside>
   );
 
@@ -451,14 +451,13 @@ export const SolChat = ({ focus, compact, inputRef: outerRef, page, contextSugge
             </div>
           ) : !messages.length ? (
             <div className={cn(dock ? "pt-2" : "pt-6")}>
-              <p className="font-display text-[22px] font-semibold tracking-tight">{greeting()}{user?.name ? `, ${user.name.split(" ")[0]}` : ""}</p>
+              <p className="font-display text-[22px] leading-8">{greeting()}{user?.name ? `, ${user.name.split(" ")[0]}` : ""}</p>
               <p className="mt-1 text-sm text-muted-foreground">Ask about deals, accounts, forecast or quota, or where to find anything in MarkHub. Sol reads the live CRM with your access and asks before it changes anything.</p>
               <div className="mt-5 grid gap-2" data-testid="sol-suggestions">
                 {suggestions.map((s, i) => (
                   <motion.button key={s} type="button" onClick={() => ask(s)}
                     initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                    className="group flex items-center gap-3 rounded-xl border border-line/10 bg-line/[0.02] px-3.5 py-2.5 text-left text-sm transition-colors hover:border-line/20 hover:bg-line/[0.05]">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-teal opacity-70" />
+                    className="group flex items-center gap-3 rounded-lg border border-line/15 px-3.5 py-2.5 text-left text-sm transition-colors hover:border-line/20 hover:bg-line/[0.05]">
                     <span className="flex-1">{s}</span>
                     <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                   </motion.button>
@@ -467,7 +466,7 @@ export const SolChat = ({ focus, compact, inputRef: outerRef, page, contextSugge
             </div>
           ) : messages.map((m) => (m.role === "user" ? (
             <motion.div key={m.id} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-3.5 py-2 text-sm text-background shadow-sm">{m.text}</motion.div>
+              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-3.5 py-2 text-background">{m.text}</motion.div>
           ) : (
             <AssistantMessage key={m.id} m={m} threadId={threadId} compact={compact} onAsk={ask} onUpdate={(patch) => patchMsg(m.id, patch)} />
           )))}
@@ -475,7 +474,7 @@ export const SolChat = ({ focus, compact, inputRef: outerRef, page, contextSugge
         </div>
         <form className="mt-3" onSubmit={(e) => { e.preventDefault(); ask(); }}>
           {focus && useFocus && (
-            <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-line/15 px-2 py-0.5 text-xs text-muted-foreground">
+            <span className="mb-1.5 inline-flex items-center gap-1 rounded-md bg-line/[0.07] px-2 py-0.5 text-[13px] text-muted-foreground">
               About {FOCUS_LABEL[focus.obj] || "this record"}
               <button type="button" aria-label="Ask without this record" onClick={() => setUseFocus(false)}><X className="h-3 w-3" /></button>
             </span>

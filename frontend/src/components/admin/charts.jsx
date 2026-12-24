@@ -109,3 +109,140 @@ export const Key = ({ items, className }) => (
     ))}
   </ul>
 );
+
+/**
+ * Every lead as a dot, stacked over its score, with the line where a lead becomes an MQL. `scores`: [{ score, n }].
+ * When there are more leads than room, one dot stands for several (it says so). Choosing a column calls `onPick(score)`.
+ */
+export const ScoreDots = ({ scores = [], threshold, from, onPick, testId }) => {
+  const [ref, w] = useWidth();
+  const [at, setAt] = useState(null);
+  const rows = 9;
+  const step = 12;
+  const base = 34 + rows * step;
+  const max = Math.max(100, ...scores.map((s) => s.score));
+  const per = Math.max(1, Math.ceil(((max + 1) * step) / Math.max(200, w - 12))); // scores in one column
+  const n = Math.ceil((max + 1) / per);
+  const colW = w / n;
+  const cols = Array.from({ length: n }, (_, i) => ({ from: i * per, to: i * per + per - 1, n: 0 }));
+  scores.forEach((s) => { cols[Math.min(n - 1, Math.floor(Math.max(0, s.score) / per))].n += s.n; });
+  const each = Math.max(1, Math.ceil(Math.max(0, ...cols.map((c) => c.n)) / rows));
+  const lineX = (threshold / per) * colW;
+  const above = scores.reduce((t, s) => t + (s.score >= threshold ? s.n : 0), 0);
+  const total = scores.reduce((t, s) => t + s.n, 0);
+  const right = lineX > w - 150;
+  const cur = at == null ? null : cols[at];
+  return (
+    <div ref={ref} className="relative" data-testid={testId}>
+      <svg width={w} height={base + 30} className="block max-w-full overflow-visible" role="img" aria-label={`${total} leads by score. ${above} are at ${threshold} or above, where a lead becomes an MQL.`}
+        onPointerLeave={() => setAt(null)}>
+        {cols.map((c, i) => c.n > 0 && (
+          <g key={c.from} onPointerEnter={() => setAt(i)} onClick={() => onPick?.(c.from)} className={onPick ? "cursor-pointer" : undefined}
+            opacity={from != null && c.to < from ? 0.3 : at != null && at !== i ? 0.55 : 1} style={{ transition: "opacity .2s" }}>
+            <rect x={i * colW} width={colW} y={20} height={base - 14} fill="transparent" />
+            {Array.from({ length: Math.ceil(c.n / each) }, (_, k) => (
+              <circle key={k} cx={(i + 0.5) * colW} cy={base - 8 - k * step} r={Math.min(5, colW / 2 - 0.5)} className="mh-pop"
+                style={{ "--i": i * 0.35 + k * 0.8, transformBox: "fill-box", transformOrigin: "center" }} fill={c.from >= threshold ? "var(--bar-hi)" : "var(--s1)"} />
+            ))}
+          </g>
+        ))}
+        <line x1="0" x2={w} y1={base} y2={base} stroke="rgb(var(--line) / 0.25)" />
+        <line className="mh-grow-y" x1={lineX} x2={lineX} y1="4" y2={base} stroke="hsl(var(--foreground))" strokeWidth="1.5" />
+        <text x={lineX + (right ? -8 : 8)} y="14" textAnchor={right ? "end" : "start"} fontSize="14" fill="hsl(var(--foreground))">MQL at {threshold}</text>
+        <text x={lineX + (right ? -8 : 8)} y="31" textAnchor={right ? "end" : "start"} fontSize="13" fill="hsl(var(--muted-foreground))">{above.toLocaleString()} at or above</text>
+        {ticks(max, w < 560 ? 3 : 5).filter((t) => t <= max).map((t) => <text key={t} x={Math.min(w, (t / per) * colW)} y={base + 20} fontSize="13" textAnchor={t === 0 ? "start" : t >= max * 0.97 ? "end" : "middle"} fill="hsl(var(--muted-foreground))">{t === 0 ? "Score 0" : t}</text>)}
+      </svg>
+      {each > 1 && <p className="mt-1 text-[13px] text-muted-foreground">Each dot is up to {each} leads</p>}
+      {cur && <Tip x={(at + 0.5) * colW} y={base - 40} width={w}><p className="font-medium">{per > 1 ? `Score ${cur.from} to ${cur.to}` : `Score ${cur.from}`}</p><p>{cur.n.toLocaleString()} lead{cur.n === 1 ? "" : "s"}</p></Tip>}
+    </div>
+  );
+};
+
+const smooth = (list, sign, mid) => list.map(([x, h], i) => {
+  const y = (mid + (sign * h) / 2).toFixed(1);
+  if (!i) return `${x.toFixed(1)} ${y}`;
+  const [px, ph] = list[i - 1];
+  const m = ((px + x) / 2).toFixed(1);
+  return `C${m} ${(mid + (sign * ph) / 2).toFixed(1)} ${m} ${y} ${x.toFixed(1)} ${y}`;
+}).join(" ");
+
+/**
+ * Value flowing through the stages: the outer band is the full value at each stage, the bright band inside it is the
+ * weighted value, both on one scale. `stages`: [{ key, label, value, weighted, count, note }]. It moves when a deal moves.
+ */
+export const StageRiver = ({ stages, format, onSelect, highlight, testId }) => {
+  const [ref, real] = useWidth(1144);
+  const reduce = useReducedMotion();
+  const id = useId().replace(/:/g, "");
+  const w = Math.max(real, stages.length * 112);
+  const col = w / Math.max(1, stages.length);
+  const maxH = 96;
+  const mid = 56 + maxH / 2;
+  const height = 56 + maxH + 58;
+  const max = Math.max(1, ...stages.map((s) => s.value));
+  const shape = (k) => {
+    const hs = stages.map((s) => Math.max(2, ((s[k] || 0) / max) * maxH));
+    const pts = [[0, hs[0]], ...hs.flatMap((h, i) => [[col * i + col * 0.3, h], [col * i + col * 0.7, h]]), [w, hs[hs.length - 1]]];
+    return `M${smooth(pts, -1, mid)}L${smooth([...pts].reverse(), 1, mid)}Z`;
+  };
+  const move = { duration: reduce ? 0 : 0.6, ease: EASE };
+  return (
+    <div ref={ref} className="overflow-x-auto [scrollbar-width:none]" data-testid={testId}>
+      <svg width={w} height={height} className="block" role="img" aria-label={stages.map((s) => `${s.label}: ${s.count} deals, ${format(s.value)}, ${format(s.weighted)} weighted`).join(". ")}>
+        <defs><clipPath id={id}><motion.rect y="0" height={height} x="0" width={w} style={{ transformOrigin: "0 0" }} initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1, ease: EASE }} /></clipPath></defs>
+        {stages.map((s, i) => highlight === s.key && <rect key={s.key} x={i * col} y="0" width={col} height={height} rx="12" fill="rgb(var(--line) / 0.08)" />)}
+        {stages.map((s, i) => i > 0 && <line key={s.key} x1={i * col} x2={i * col} y1="0" y2={height} stroke="rgb(var(--line) / 0.16)" />)}
+        <g clipPath={`url(#${id})`}>
+          <motion.path initial={false} animate={{ d: shape("value") }} transition={move} fill="var(--s-best)" />
+          <motion.path initial={false} animate={{ d: shape("weighted") }} transition={move} fill="var(--bar-hi)" />
+        </g>
+        {stages.map((s, i) => (
+          <foreignObject key={s.key} x={i * col} y="0" width={col} height={height}>
+            <button type="button" onClick={() => onSelect?.(s.key)} className="flex h-full w-full flex-col justify-between rounded-xl px-2 pb-0.5 text-left transition-colors hover:bg-line/[0.06] sm:px-3" title={`${s.label}: ${format(s.weighted)} weighted`}>
+              <span className="line-clamp-2 text-sm leading-[18px]">{s.label}</span>
+              <span className="block"><span className="block font-display text-[18px] leading-6">{format(s.value)}</span><span className="block text-[13px] leading-[18px] text-muted-foreground">{s.count} deal{s.count === 1 ? "" : "s"}{s.note ? `, ${s.note}` : ""}</span></span>
+            </button>
+          </foreignObject>
+        ))}
+      </svg>
+    </div>
+  );
+};
+
+/**
+ * One stacked column a month, with its total above it. `parts`: [{ key, label, color }] from the bottom up;
+ * `marks`: [{ key, label, color, dashed? }] are drawn as a line across each column on the same scale.
+ */
+export const MonthStack = ({ rows = [], parts, marks = [], format, label, height = 220, testId }) => {
+  const [ref, w] = useWidth();
+  const [at, setAt] = useState(null);
+  const total = (r) => parts.reduce((t, p) => t + (r[p.key] || 0), 0);
+  const max = Math.max(1, ...rows.map(total), ...rows.flatMap((r) => marks.map((m) => r[m.key] || 0)));
+  const h = (v) => `${((v || 0) / max) * 100}%`;
+  const cur = at == null ? null : rows[at];
+  return (
+    <div ref={ref} className="relative" role="group" aria-label={label} data-testid={testId}>
+      <ol className="flex items-stretch gap-1 sm:gap-3" onPointerLeave={() => setAt(null)}>
+        {rows.map((r, i) => (
+          <li key={r.month} className="min-w-0 flex-1">
+            <div tabIndex={0} role="img" aria-label={`${r.month}: ${format(total(r))}. ${[...parts, ...marks].map((p) => `${p.label} ${r[p.key] == null ? "none" : format(r[p.key])}`).join(", ")}`} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(null)}
+              className={cn("rounded-lg pt-7 transition-colors", at === i && "bg-line/[0.06]")}>
+              <div className="relative mx-auto flex max-w-[72px] flex-col-reverse gap-0.5" style={{ height }}>
+                {parts.map((p, k) => r[p.key] > 0 && <span key={p.key} className="mh-grow-y w-full rounded-[3px]" style={{ height: h(r[p.key]), background: p.color, "--i": i * 1.6 + k * 2 }} />)}
+                <span className="mh-fade absolute inset-x-[-12px] text-center text-sm tabular-nums" style={{ bottom: `calc(${h(total(r))} + 8px)`, "--i": i * 1.6 + 8 }}>{total(r) ? format(total(r)) : ""}</span>
+                {marks.map((m) => r[m.key] != null && <span key={m.key} className="mh-fade absolute inset-x-[-8px]" style={{ bottom: h(r[m.key]), borderTop: `2px ${m.dashed ? "dashed" : "solid"} ${m.color}`, "--i": 14 }} />)}
+              </div>
+              <span className="block border-t border-line/20 pt-2 text-center text-sm text-muted-foreground">{r.month}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {cur && (
+        <Tip x={((at + 0.5) / rows.length) * w} y={height / 2} width={w}>
+          <p className="font-medium">{cur.month}</p>
+          {[...parts, ...marks].filter((p) => cur[p.key] != null).map((p) => <p key={p.key} className="flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ background: p.color }} />{p.label}<span className="ml-auto pl-4 tabular-nums">{format(cur[p.key])}</span></p>)}
+        </Tip>
+      )}
+    </div>
+  );
+};

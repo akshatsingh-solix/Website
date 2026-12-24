@@ -119,13 +119,13 @@ export const Figures = ({ items, className, size = "text-[28px] leading-9" }) =>
 
 export const Panel = ({ title, sub, action, children, className, testId }) => (
   <Reveal as="section" className={cn("admin-glass min-w-0 rounded-2xl p-5 sm:p-6", className)} data-testid={testId}>
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    {(title || action) && <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="font-display text-lg leading-6 text-foreground">{title}</h2>
         {sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
       </div>
       {action}
-    </div>
+    </div>}
     {children}
   </Reveal>
 );

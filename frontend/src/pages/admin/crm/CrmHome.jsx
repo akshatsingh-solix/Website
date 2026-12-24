@@ -514,17 +514,17 @@ const LeaderView = ({ h, stages, pipelines }) => {
       )}
       {h.pipeline_by_stage?.length > 0 && (
         <Panel title="Open pipeline by stage" sub="Each pipeline on its own; the darker bar is the weighted value">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{h.pipeline_by_stage.map((p) => {
+          <div className={cn("grid gap-x-10 gap-y-6", h.pipeline_by_stage.length > 1 && "md:grid-cols-2", h.pipeline_by_stage.length > 2 && "xl:grid-cols-3")}>{h.pipeline_by_stage.map((p) => {
             const max = Math.max(1, ...p.stages.map((s) => s.amount || 0));
             return (
-              <div key={p.pipeline} className="rounded-xl border border-line/10 p-3">
-                <p className="mb-2 text-sm font-medium">{(pipelines || []).find((x) => x.key === p.pipeline)?.name || p.pipeline}<span className="ml-2 font-mono text-xs text-muted-foreground">{money(sum(p.stages, "amount"))}</span></p>
-                <ul className="space-y-1.5">{p.stages.map((s) => (
-                  <li key={s.stage} className="text-xs">
+              <div key={p.pipeline} >
+                <p className="mb-3 font-medium">{(pipelines || []).find((x) => x.key === p.pipeline)?.name || p.pipeline}<span className="ml-2 font-normal text-muted-foreground">{money(sum(p.stages, "amount"))}</span></p>
+                <ul className={cn("grid gap-x-10 gap-y-3", h.pipeline_by_stage.length === 1 && "md:grid-cols-2")}>{p.stages.map((s) => (
+                  <li key={s.stage} className="text-sm">
                     <div className="flex justify-between gap-2"><span className="truncate text-muted-foreground">{s.stage}</span><span className="font-mono tabular-nums">{money(s.amount)}</span></div>
-                    <div className="relative mt-0.5 h-1.5 rounded-full bg-line/10">
-                      <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--s-best)]" style={{ width: `${(s.amount / max) * 100}%` }} />
-                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(s.weighted / max) * 100}%`, background: "var(--s1)" }} />
+                    <div className="relative mt-1 h-2.5 rounded bg-line/[0.06]">
+                      <span className="absolute inset-y-0 left-0 rounded bg-line/20" style={{ width: `${(s.amount / max) * 100}%` }} />
+                      <span className="mh-grow-x absolute inset-y-0 left-0 rounded" style={{ width: `${(s.weighted / max) * 100}%`, background: "var(--s1)" }} />
                     </div>
                   </li>
                 ))}</ul>

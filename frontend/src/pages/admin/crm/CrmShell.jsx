@@ -224,7 +224,8 @@ export default function CrmShell() {
   }, [fromLead, pipelines]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const seg = location.pathname.replace(/^\/admin\/crm\/?/, "").split("/")[0];
-  const [title, sub] = TITLES[seg] || TITLES[""];
+  const forecast = seg === "pipeline" && params.get("view") === "forecast";
+  const [title, sub] = forecast ? ["Forecast", `${range.label} against target`] : TITLES[seg] || TITLES[""];
   const empty = meta && !meta.counts?.deal;
   const scopeText = meta?.scope?.scope === "own" ? "Your deals" : meta?.scope?.scope === "team" ? "Your team's deals" : "All deals";
   const lastImport = meta?.imports?.find((i) => i.status === "done");
@@ -234,8 +235,8 @@ export default function CrmShell() {
   return (
     <CrmCtx.Provider value={ctx}>
       <div data-testid="admin-crm-page">
-        <Stage order={record ? 30 : 0}>
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <Stage order={record ? -2 : 0}>
+          <div className={cn("flex flex-wrap items-end gap-x-6 gap-y-4", record ? "justify-end" : "justify-between")}>
             {!record && (
               <div className="min-w-0">
                 <motion.h1 key={title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
@@ -268,7 +269,7 @@ export default function CrmShell() {
               )}
             </div>
           </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="crm-header">
+          {!record && <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="crm-header">
             <Segmented layoutId="crm-pipeline" value={pipeline} onChange={setPipeline} options={plOptions} label="Pipeline" testIdPrefix="crm-pl" />
             <select aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value)} className={selectCls} data-testid="crm-period-select">
               {PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
@@ -277,7 +278,7 @@ export default function CrmShell() {
               {scopeText}{lastImport ? ` · Digiprise copy, imported ${fmtDate(lastImport.finished_at)}` : ""}
             </span>
             <Button variant="ghost" size="sm" aria-label="Refresh" onClick={() => setNonce(nonce + 1)}><RefreshCw /></Button>
-          </div>
+          </div>}
         </Stage>
 
         <div key={nonce}>

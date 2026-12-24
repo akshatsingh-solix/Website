@@ -12,13 +12,13 @@ import { auditContent, suggestKeyword } from "@/lib/seo/audit";
 import { fmtN } from "@/lib/seo/model";
 import { PosBadge } from "@/components/admin/seo/ui";
 
-const tone = (s) => (s >= 75 ? "#34d399" : s >= 50 ? "#fab219" : "#f87171");
+const tone = (s) => (s >= 75 ? "var(--t-green)" : s >= 50 ? "var(--t-amber)" : "var(--t-red)");
 const kwKey = (id) => `solix_seo_kw_${id || "new"}`;
 
 const Ring = ({ score, label, sub, active, onClick }) => (
   <button type="button" onClick={onClick} className={cn("flex flex-1 flex-col items-center rounded-xl border p-2 transition-colors", active ? "border-primary/50 bg-primary/5" : "border-line/10 hover:border-line/25")}>
     <svg viewBox="0 0 36 36" className="h-12 w-12" role="img" aria-label={`${label} score ${score} of 100`}>
-      <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3" />
+      <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgb(var(--line) / 0.12)" strokeWidth="3" />
       <circle cx="18" cy="18" r="15.5" fill="none" stroke={tone(score)} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(score / 100) * 97.4} 97.4`} transform="rotate(-90 18 18)" />
       <text x="18" y="21.5" textAnchor="middle" className="fill-foreground font-mono text-[10px]">{score}</text>
     </svg>

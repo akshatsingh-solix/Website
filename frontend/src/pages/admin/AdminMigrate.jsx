@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   cancelMigration, downloadRedirects, fetchMigration, fetchMigrations, formatApiError, previewMigration, startMigration,
 } from "@/lib/adminApi";
-import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
+import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { TYPE_LABELS } from "@/pages/admin/AdminContent";
 import { StageHead } from "@/components/admin/Stage";
@@ -194,9 +194,12 @@ export default function AdminMigrate() {
     }
   };
 
-  // Preview, start and cancel are bulk data changes: the server lets only the owner, or an admin the owner
-  // shared "Bulk data changes" with, run them (Settings > Core controls). Editors can read what ran.
-  const canRun = hasCore(user, "data_admin");
+  // Starting is a bulk data change: the server lets only the owner, or an admin the owner shared "Bulk data changes"
+  // with, do it (Owner console > Admins & hand-over). A preview changes nothing and cancelling only stops one, so
+  // editors can do both.
+  const can = useCan();
+  const canStart = hasCore(user, "data_admin");
+  const canRun = can("editContent");
   const src = SOURCES.find((s) => s.key === source);
   const ready = source === "file" ? !!records : source === "urls" ? urls.trim().length > 0 : url.trim().length > 0;
 
@@ -204,7 +207,7 @@ export default function AdminMigrate() {
     <div data-testid="admin-migrate-page">
       <StageHead title="Migrate" sub="Bring your existing website's content here. Each item keeps its original publish date and address. Nothing is saved until you start; afterwards, download the redirect map so old links keep working." />
 
-      {!canRun && <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can preview, start or cancel a migration. You can still see past migrations and download their redirect maps.</p>}
+      {!canStart && <p className="mb-6 rounded-xl bg-line/[0.05] p-4 text-sm text-muted-foreground" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can start a migration. {canRun ? "You can preview one, cancel one that is running, and download the redirect maps of past ones." : "You can still see past migrations and download their redirect maps."}</p>}
 
       <div className="grid gap-6 xl:grid-cols-12">
         <section className="space-y-6 xl:col-span-7">
@@ -281,7 +284,7 @@ export default function AdminMigrate() {
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button variant="outline" onClick={doPreview} disabled={!ready || !!busy || !canRun} data-testid="migrate-preview">{busy === "preview" ? <Loader2 className="animate-spin" /> : <Search />} Preview</Button>
-              <Button onClick={doStart} disabled={!ready || !!busy || !canRun || ["running", "queued"].includes(active?.status)} data-testid="migrate-start">{busy === "start" ? <Loader2 className="animate-spin" /> : <Play />} Start migration</Button>
+              <Button onClick={doStart} disabled={!ready || !!busy || !canStart || ["running", "queued"].includes(active?.status)} data-testid="migrate-start">{busy === "start" ? <Loader2 className="animate-spin" /> : <Play />} Start migration</Button>
             </div>
           </Panel>
 

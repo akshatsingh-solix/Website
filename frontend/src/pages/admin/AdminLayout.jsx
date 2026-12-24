@@ -25,6 +25,8 @@ import { ConfirmItsYou, TwoStepNotice, TwoStepWall } from "@/components/admin/Tw
 
 export { visibleLinks } from "@/components/admin/nav";
 
+// Records that open from a list: the path shows, and access follows, the list they belong to.
+const RECORD_HOME = [["/admin/crm/deals", "/admin/crm/pipeline"], ["/admin/crm/companies", "/admin/crm/accounts"]];
 const COLLAPSE_KEY = "markhub_sidebar_collapsed";
 const readCollapsed = () => {
   try {
@@ -150,7 +152,7 @@ export default function AdminLayout() {
   const section = location.pathname.split("/").slice(0, 3).join("/");
   const nav = visibleNav(user);
   const links = nav.flatMap((g) => g.items);
-  const here = ALL_LINKS.find((l) => isActive(location.pathname, l));
+  const here = ALL_LINKS.find((l) => isActive(location.pathname, l)) || RECORD_HOME.map(([path, to]) => location.pathname.startsWith(path) && ALL_LINKS.find((l) => l.to === to)).find(Boolean);
   const blocked = here && ((here.feature && !canAccess(user, here.feature)) || (here.show && !here.show(user))) ? here : null;
   const stage = stageFor(location.pathname, location.search);
   const showJourney = stage && !blocked && links.some((l) => l.to === "/admin/radar" || l.to === "/admin/outbound");

@@ -12,14 +12,14 @@ import { fetchNotifications, fetchSettings, formatApiError, saveSettings } from 
 import { SalesPeople } from "@/components/admin/SalesPeople";
 import { PasswordCard, ProfileCard, ScoringCard, SecurityCard, UsersCard } from "@/components/admin/SettingsCards";
 import { hasCore, useCan } from "@/components/admin/kit";
-import { Tabs } from "@/components/admin/motion";
+import { Segmented } from "@/components/admin/motion";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { AccessCard } from "@/components/admin/AccessCard";
 import { StorageCard } from "@/components/admin/StorageCard";
 import { InternalTrafficCard } from "@/components/admin/InternalTraffic";
 import { StageHead } from "@/components/admin/Stage";
 
-const STATUS = { sent: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10", failed: "text-red-300 border-red-500/30 bg-red-500/10", skipped: "text-amber-300 border-amber-500/30 bg-amber-500/10" };
+const STATUS = { sent: "bg-[var(--t-green)]", failed: "bg-[var(--t-red)]", skipped: "bg-[var(--t-amber)]" };
 
 const TABS = [
   { key: "account", label: "My account" },
@@ -85,8 +85,8 @@ function AlertInbox() {
             {log.map((n) => (
               <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm" data-testid="admin-notification-row">
                 <div className="flex items-center gap-3">
-                  <span className={cn("rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]", STATUS[n.status] || STATUS.skipped)}>{n.status}</span>
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{n.type}</span>
+                  <span className="inline-flex w-20 items-center gap-2"><i className={cn("h-2 w-2 rounded-full", STATUS[n.status] || STATUS.skipped)} />{n.status[0].toUpperCase() + n.status.slice(1)}</span>
+                  <span className="capitalize text-muted-foreground">{n.type}</span>
                   <span className="text-muted-foreground">{n.lead_email}</span>
                 </div>
                 <div className="text-right text-xs text-muted-foreground">
@@ -122,11 +122,12 @@ export default function AdminSettings() {
       <StageHead title="Settings" sub="People, access and the sales roster."
         actions={user?.owner && (
           <Button asChild variant="outline" size="sm"><Link to="/admin/owner" data-testid="settings-owner-link"><ShieldCheck strokeWidth={1.5} /> Owner console</Link></Button>
-        )} />
-      {tabs.length > 1 && <Tabs layoutId="settings-tab" label="Settings sections" value={tab} onChange={setTab} tabs={tabs} testIdPrefix="settings" className="mb-6" />}
+        )}>
+        {tabs.length > 1 && <div className="mt-5"><Segmented layoutId="settings-tab" label="Settings sections" value={tab} onChange={setTab} options={tabs} testIdPrefix="settings" /></div>}
+      </StageHead>
 
       {tab === "account" && (
-        <div className="mt-8 space-y-6" data-testid="settings-account">
+        <div className="space-y-6" data-testid="settings-account">
           <ProfileCard />
           <PasswordCard />
           <SecurityCard />
@@ -134,7 +135,7 @@ export default function AdminSettings() {
       )}
 
       {tab === "team" && (
-        <div className="mt-8 space-y-6" data-testid="settings-team">
+        <div className="space-y-6" data-testid="settings-team">
           <UsersCard />
           {hasCore(user, "access") && <AccessCard />}
           <SalesPeople />
@@ -142,7 +143,7 @@ export default function AdminSettings() {
       )}
 
       {tab === "workspace" && (
-        <div className="mt-8 space-y-6" data-testid="settings-workspace">
+        <div className="space-y-6" data-testid="settings-workspace">
           <ScoringCard />
           <AlertInbox />
           <InternalTrafficCard />

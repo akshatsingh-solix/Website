@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { discoverCompetitors, formatApiError, saveSeoConfig } from "@/lib/adminApi";
 
 const lines = (s) => s.split("\n").map((x) => x.trim()).filter(Boolean);
-const Label = ({ children, hint }) => <p className="mb-1.5 text-xs text-muted-foreground">{children}{hint && <span className="ml-2 text-muted-foreground/70">{hint}</span>}</p>;
+const Label = ({ children, hint }) => <p className="mb-1.5 text-xs text-muted-foreground">{children}{hint && <span className="ml-2 text-muted-foreground">{hint}</span>}</p>;
 
 const Conn = ({ ok, label, detail }) => (
   <li className="flex items-start gap-3">

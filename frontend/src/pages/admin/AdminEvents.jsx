@@ -316,7 +316,7 @@ function Settings({ slug, event, onSaved }) {
       </Panel>
 
       {editable ? (
-        <div className="sticky bottom-4 flex justify-end">
+        <div className="sticky bottom-8 flex justify-end pr-20">
           <Button onClick={save} disabled={saving} className="shadow-lg" data-testid="events-save">{saving ? <Loader2 className="animate-spin" /> : <Save />} Save event settings</Button>
         </div>
       ) : <p className="text-sm text-muted-foreground">Only admins and content editors can change event settings.</p>}

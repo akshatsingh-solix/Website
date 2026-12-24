@@ -18,9 +18,10 @@ import {
   createCrmLink, createCrmOrgAccount, fetchCrmCompany, fetchCrmContact, fetchCrmDeals, fetchCrmOrganization, fetchCrmTasks, formatApiError, patchCrmCompany,
   patchCrmContact, patchCrmDeal, patchCrmOrganization, patchCrmTask,
 } from "@/lib/adminApi";
-import { Badge, Panel, ago, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
+import { Stage } from "@/components/admin/Stage";
+import { Badge, Figures, Panel, ago, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
 import { Segmented } from "@/components/admin/motion";
-import { Avatar, Chip, EmptyState, KpiCard, undoToast } from "@/components/admin/ui";
+import { Avatar, Chip, EmptyState, undoToast } from "@/components/admin/ui";
 import { DealStage, money, num, pct } from "@/components/admin/crmKit";
 import { RiskIcons, SyncPill, Warn, useCrm } from "@/components/admin/crm/crmShared";
 import {
@@ -110,16 +111,16 @@ const Details = ({ details }) => (details?.length ? (
 ) : <p className="text-sm text-muted-foreground">No other details recorded.</p>);
 
 const Header = ({ icon: Icon, avatar, title, sub, badges, actions }) => (
-  <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-    <div className="flex min-w-0 items-start gap-3">
+  <Stage order={0}><div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex min-w-0 items-center gap-4">
       {avatar || <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line/10 bg-line/5"><Icon className="h-5 w-5 text-muted-foreground" /></span>}
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-medium tracking-tight sm:text-3xl">{title}</h1>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">{sub}{badges}</div>
+        <h1 className="font-display text-[28px] leading-9 sm:text-[32px] sm:leading-10">{title}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-muted-foreground">{sub}{badges}</div>
       </div>
     </div>
     <div className="flex flex-wrap gap-2">{actions}</div>
-  </div>
+  </div></Stage>
 );
 
 /** A "More" menu: [{ label, icon, onSelect, danger?, divider? }]. */
@@ -227,12 +228,12 @@ const Account = ({ data, reload }) => {
           merge it into the real account, or pick the right account for its deals in <Link className="underline" to="/admin/crm/data?queue=links">Needs linking</Link>.
         </Warn>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Won" value={money(t.won_amount)} sub={`${num(t.won_count)} deals`} accent="var(--s3)" />
-        <KpiCard label="Open" value={money(t.open_amount)} sub={`${num(open.length)} deals · ${money(t.weighted_amount)} weighted`} accent="var(--s1)" />
-        <KpiCard label="Win rate" value={t.win_rate != null ? pct(t.win_rate) : "—"} sub="By number of deals closed" accent="var(--s2)" />
-        <KpiCard label="People" value={num((data.contacts || []).length)} sub={data.siblings?.length ? `${data.siblings.length} other account${data.siblings.length === 1 ? "" : "s"} in the company` : "Only account in its company"} accent="var(--s4)" />
-      </div>
+      <Stage order={10}><Figures items={[
+        { label: "Won", value: money(t.won_amount), sub: `${num(t.won_count)} deals` },
+        { label: "Open", value: money(t.open_amount), sub: `${num(open.length)} deals · ${money(t.weighted_amount)} weighted` },
+        { label: "Win rate", value: t.win_rate != null ? pct(t.win_rate) : "—", sub: "By number of deals closed" },
+        { label: "People", value: num((data.contacts || []).length), sub: data.siblings?.length ? `${data.siblings.length} other account${data.siblings.length === 1 ? "" : "s"} in the company` : "Only account in its company" },
+      ]} /></Stage>
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <Panel>
@@ -410,13 +411,13 @@ const Company = ({ data, reload }) => {
           MarkHub suggested this grouping because the accounts share a name or a website. <button type="button" className="underline" onClick={confirm}>Confirm it</button>, or remove the accounts that don't belong.
         </Warn>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard label="Won" value={money(t.won_amount)} sub={`${num(t.won_count)} deals`} accent="var(--s3)" />
-        <KpiCard label="Open" value={money(t.open_amount)} sub={`${num(t.open_count)} deals`} accent="var(--s1)" />
-        <KpiCard label="Weighted" value={money(t.weighted_amount)} sub="Open deals by stage %" accent="#0ea5a3" />
-        <KpiCard label="Accounts" value={num(t.accounts)} sub={`${(data.by_geography || []).length} countr${(data.by_geography || []).length === 1 ? "y" : "ies"}`} accent="var(--s4)" />
-        <KpiCard label="People" value={num(t.contacts)} sub={t.win_rate != null ? `Win rate ${pct(t.win_rate)}` : "Across all accounts"} accent="var(--s2)" />
-      </div>
+      <Stage order={10}><Figures items={[
+        { label: "Won", value: money(t.won_amount), sub: `${num(t.won_count)} deals` },
+        { label: "Open", value: money(t.open_amount), sub: `${num(t.open_count)} deals` },
+        { label: "Weighted", value: money(t.weighted_amount), sub: "Open deals by stage %" },
+        { label: "Accounts", value: num(t.accounts), sub: `${(data.by_geography || []).length} countr${(data.by_geography || []).length === 1 ? "y" : "ies"}` },
+        { label: "People", value: num(t.contacts), sub: t.win_rate != null ? `Win rate ${pct(t.win_rate)}` : "Across all accounts" },
+      ]} /></Stage>
       <Panel className="mt-6" title="Accounts" sub="One per geography or business unit">
         {!data.accounts?.length ? <EmptyState compact title="No accounts yet" body="Add the company's account in each country it buys from." action={canEdit ? { label: "Add an account", onClick: () => setDlg("geo") } : undefined} /> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="crm-company-accounts">{data.accounts.map((a) => (
