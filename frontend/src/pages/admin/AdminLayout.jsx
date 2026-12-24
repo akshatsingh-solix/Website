@@ -14,6 +14,7 @@ import { INTERNAL_VIEWS, useInternalView } from "@/lib/internalTraffic";
 import { SafePresence } from "@/components/motion/SafePresence";
 import { RouteErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { defaultFilter } from "cmdk";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command";
 import { ALL_LINKS, childHref, isActive, stageFor, visibleNav } from "@/components/admin/nav";
 import { SidebarContents } from "@/components/admin/Sidebar";
@@ -94,6 +95,21 @@ const useBadges = (user) => {
   return badges;
 };
 
+// A page whose own name starts with what was typed comes before one that only sits in a group of that name.
+const jumpFilter = (value, search, keywords) => {
+  const s = search.trim().toLowerCase();
+  const score = defaultFilter(value, search, keywords);
+  return s && value.toLowerCase().startsWith(`go ${s}`) ? score + 1 : score;
+};
+
+/** While typing, the groups that hold such a page come first; the search library leaves groups where they are. */
+const jumpOrder = (groups, search) => {
+  const s = search.trim().toLowerCase();
+  if (!s) return groups;
+  const hit = (g) => g.items.some((l) => l.label.toLowerCase().startsWith(s));
+  return [...groups.filter(hit), ...groups.filter((g) => !hit(g))];
+};
+
 // Journey shortcuts for the command palette: the places a person most often needs to act.
 const JOURNEY_ACTIONS = [
   { label: "Approve drafted openers", to: "/admin/outbound?tab=approvals", feature: "outbound", keywords: "approve drafts review queue compose" },
@@ -112,6 +128,8 @@ export default function AdminLayout() {
   const reduce = useReducedMotion();
   const now = useClock();
   const [palette, setPalette] = useState(false);
+  const [jump, setJump] = useState("");
+  useEffect(() => { if (!palette) setJump(""); }, [palette]);
   const [mobileNav, setMobileNav] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [internalView, setInternalView] = useInternalView();
@@ -278,11 +296,11 @@ export default function AdminLayout() {
 
       <SolDock pageTitle={here?.label} />
 
-      <CommandDialog open={palette} onOpenChange={setPalette} title="Jump to" contentClassName="max-w-xl rounded-2xl border-line/10 bg-popover shadow-[0_24px_64px_-16px_rgba(5,10,20,0.45)]">
-        <CommandInput placeholder="Where to? Type a section or action…" data-testid="admin-command-input" />
+      <CommandDialog open={palette} onOpenChange={setPalette} title="Jump to" filter={jumpFilter} contentClassName="max-w-xl rounded-2xl border-line/10 bg-popover shadow-[0_24px_64px_-16px_rgba(5,10,20,0.45)]">
+        <CommandInput value={jump} onValueChange={setJump} placeholder="Where to? Type a section or action…" data-testid="admin-command-input" />
         <CommandList>
           <CommandEmpty>Nothing matches.</CommandEmpty>
-          {nav.map((g) => (
+          {jumpOrder(nav, jump).map((g) => (
             <CommandGroup key={g.key} heading={g.label || "Go to"}>
               {g.items.map((l) => (
                 <CommandItem key={l.to} value={`go ${l.label} ${g.label || ""}`} onSelect={run(() => navigate(l.to))}>
@@ -291,7 +309,7 @@ export default function AdminLayout() {
                 </CommandItem>
               ))}
               {g.items.flatMap((l) => (l.children || []).filter((c) => c.tab).map((c) => (
-                <CommandItem key={`${l.to}:${c.tab}`} value={`go ${l.label} ${c.label}`} onSelect={run(() => navigate(childHref(l, c)))}>
+                <CommandItem key={`${l.to}:${c.tab}`} value={`tab ${l.label} ${c.label}`} onSelect={run(() => navigate(childHref(l, c)))}>
                   <span className="mr-2 w-4 text-center text-[13px] text-muted-foreground">{c.stage || "·"}</span> {l.label} › {c.label}
                 </CommandItem>
               )))}
