@@ -16,6 +16,7 @@ import {
 import { buildBrief, saveBrief } from "@/lib/radarBrief";
 import { CHANNEL_LABELS, StageBadge, canAccess, fmtDate, fmtDateTime, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { CaseCard } from "@/components/admin/RadarCase";
 import { GradeBadge, OpenerIdeas, WhyNowCard } from "@/components/admin/ProspectKit";
 import { TwinsCard } from "@/components/admin/LookalikeKit";
 import { CommitteeCard, FirstTouchButton, JourneyCard, PitchPlan, QualityCard } from "@/components/admin/RadarIntel";
@@ -145,7 +146,7 @@ export function AccountDrawer({ id, meta, onClose, onChanged, onOpen }) {
                     <p className="text-sm text-muted-foreground">{a.next_action.why}</p>
                   </div>
                 )}
-                <WhyNowCard prospect={a.prospect} stageLabels={meta?.stage_labels} />
+                {a.prospect?.theories ? <CaseCard key={`case-${a.id}`} account={a} stageLabels={meta?.stage_labels} canWork={can("editRadar")} onChanged={async () => { await load(); onChanged?.(); }} /> : <WhyNowCard prospect={a.prospect} stageLabels={meta?.stage_labels} />}
                 <TwinsCard twins={a.twins} onOpen={onOpen} />
                 <OpenerIdeas key={a.id} ideas={data.openers?.ideas} forRole={data.openers?.for} company={a.name} hypothesis={a.prospect?.keys?.[0]} />
                 <ScoreBreakdown account={a} />
