@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Bold, CalendarClock, Check, ExternalLink, Eye, EyeOff, Heading2, History, ImagePlus, Italic, Link2, List, Loader2, Paperclip, Quote, Upload, X } from "lucide-react";
+import { Stage, StageHead } from "@/components/admin/Stage";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { ArticleBody } from "@/components/shared/ArticleBody";
 import { markdownToBlocks } from "@/lib/markdown";
 import {
-  apiFileUrl, createContent, fetchContentItem, fetchContentVersions, fetchLeadsMeta, formatApiError, publishContent,
+  apiFileUrl, createContent, fetchContentItem, fetchContentVersions, fetchContentTags, formatApiError, publishContent,
   restoreContentVersion, unpublishContent, updateContent, uploadFile,
 } from "@/lib/adminApi";
 import { fmtDateTime, inputCls, productName, selectCls, useCan } from "@/components/admin/kit";
@@ -66,7 +67,7 @@ function Editor() {
   const inlineImageInput = useRef(null);
 
   useEffect(() => {
-    fetchLeadsMeta().then(setMeta).catch(() => {});
+    fetchContentTags().then(setMeta).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -212,9 +213,8 @@ function Editor() {
 
   return (
     <div data-testid="admin-content-editor">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="ghost" size="sm"><Link to="/admin/content"><ArrowLeft /> All content</Link></Button>
-        <div className="flex flex-wrap items-center gap-2">
+      <Stage order={-1}><Link to="/admin/content" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} /> All content</Link></Stage>
+      <StageHead title={form.title.trim() || (id ? "Untitled" : "New content")} sub={TYPE_LABELS[form.type]} actions={<>
           {item && <StatusBadge status={item.status} />}
           {item?.status === "scheduled" && <span className="text-xs text-muted-foreground">goes live {fmtDateTime(item.publish_at)}</span>}
           {live && <Button asChild variant="ghost" size="sm"><a href={`${process.env.PUBLIC_URL}${sitePath(saved)}`} target="_blank" rel="noreferrer"><ExternalLink /> View live</a></Button>}
@@ -231,10 +231,9 @@ function Editor() {
               )}
             </>
           )}
-        </div>
-      </div>
+      </>} />
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12">
         <div className="space-y-5 xl:col-span-8">
           <div className="rounded-2xl border border-line/10 bg-card p-5 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-3">

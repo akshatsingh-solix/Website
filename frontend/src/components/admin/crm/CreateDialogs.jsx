@@ -105,11 +105,11 @@ export const AccountPicker = ({ value, onChange, autoFocus, testId = "crm-accoun
 };
 
 /** Pick a contact of an account, or create one inline. `onChange(contact)`. */
-export const ContactPicker = ({ account, value, onChange, testId = "crm-contact-picker" }) => {
+export const ContactPicker = ({ account, value, onChange, start, testId = "crm-contact-picker" }) => {
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", title: "" });
+  const [adding, setAdding] = useState(!!start); // `start`: the person to add (the lead a deal is made from), filled in and ready to check
+  const [form, setForm] = useState({ name: "", email: "", title: "", ...start });
   const [busy, setBusy] = useState(false);
   const [dups, setDups] = useState(null);
   useEffect(() => {

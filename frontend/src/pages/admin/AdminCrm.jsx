@@ -18,12 +18,13 @@ import { useAdmin } from "@/components/admin/AdminAuth";
 import {
   CompanyDrawer, CrmFilters, DealDrawer, DealFlags, DealStage, Delta, PeriodPicker, days, downloadBlob, fmtMeasure, money, num, pct, periodParams,
 } from "@/components/admin/crmKit";
+import { StageHead } from "@/components/admin/Stage";
 
 const TABS = [
   { key: "overview", label: "Overview" }, { key: "deals", label: "Deals" }, { key: "movement", label: "Movement" }, { key: "compare", label: "Compare" },
   { key: "reports", label: "Reports" }, { key: "companies", label: "Companies" }, { key: "contacts", label: "Contacts" }, { key: "quality", label: "Data quality" },
 ];
-const COLORS = { won: "#199e70", lost: "#d0453a", created: SERIES.leads, open: "#3987e5", compare: "#8a94a6", weighted: "#d95926" };
+const COLORS = { won: "var(--s3)", lost: "#d0453a", created: SERIES.leads, open: "var(--s1)", compare: "var(--s-mute)", weighted: "var(--s2)" };
 
 const Empty = ({ children }) => <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>;
 export const Spinner = () => <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>;
@@ -56,7 +57,7 @@ export const Overview = ({ filters, openDeal }) => {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatTile label="Closing this quarter" value={money(k.closing_this_quarter)} sub={`${k.closing_this_quarter_count} open deals`} accent={COLORS.open} />
         <StatTile label="Overdue" value={num(k.overdue_count)} sub={`${money(k.overdue_amount)} past their close date`} accent="#e0a43a" />
-        <StatTile label="Stalled" value={num(k.stalled_count)} sub="Open deals stuck in one stage" accent="#d95926" />
+        <StatTile label="Stalled" value={num(k.stalled_count)} sub="Open deals stuck in one stage" accent="var(--s2)" />
       </div>
       {k.needs_review_count > 0 && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-sm text-amber-100">
@@ -567,16 +568,10 @@ export default function AdminCrm() {
 
   return (
     <div data-testid="admin-crm-page">
-      <p className="eyebrow mb-2">CRM · Digiprise</p>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Deals, revenue and movement.</h1>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>{scopeText}{lastImport ? ` · updated ${fmtDate(lastImport.finished_at)}` : ""}</span>
-          <Button variant="ghost" size="icon" aria-label="Refresh" onClick={() => setNonce(nonce + 1)}><RefreshCw className="h-4 w-4" /></Button>
-        </div>
-      </div>
+      <StageHead title="CRM · Digiprise" sub={<>Deals, revenue and movement. {scopeText}{lastImport ? `, updated ${fmtDate(lastImport.finished_at)}` : ""}</>}
+        actions={<Button variant="outline" size="sm" aria-label="Refresh" onClick={() => setNonce(nonce + 1)}><RefreshCw /></Button>} />
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented layoutId="crm-tabs" value={tab} onChange={(t) => setParam({ tab: t === "overview" ? null : t })} options={TABS} testIdPrefix="crm-tab" />
         {!["companies", "contacts", "quality", "reports"].includes(tab) && <CrmFilters meta={meta} value={filters} onChange={setFilters} />}
       </div>

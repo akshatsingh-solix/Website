@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Download, Eye, FileSpreadsheet, Loader2, Play, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Download, FileSpreadsheet, Loader2, Play, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { exportRadarWorkbook, fetchRadarAccount, fetchRadarAccounts, fetchRadarMeta, fetchRadarReps, fetchRadarSummary, fetchResearchQueue, formatApiError, markRadarSeen, runRadar } from "@/lib/adminApi";
 import { buildBrief, saveBrief } from "@/lib/radarBrief";
-import { Panel, ago, fmtDate, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
-import { AccountStatus, BASIS_LABELS, DiveBadge, FreshTag, NextStep, RepRule, SEGMENT_LABELS, SegmentBadge, SIGNAL_LABELS, Sparkline, STATUS_LABELS, STRENGTH_COLOR, StrengthBadge, STRENGTHS } from "@/components/admin/radarKit";
-import { RadarScope } from "@/components/admin/RadarScope";
+import { Badge, Panel, ago, fmtDate, selectCls, useCan, useLiveRefresh } from "@/components/admin/kit";
+import { BASIS_LABELS, DiveBadge, FreshTag, RepRule, SEGMENT_LABELS, SegmentBadge, SIGNAL_LABELS, Sparkline, STATUS_LABELS, StrengthBadge, STRENGTHS } from "@/components/admin/radarKit";
+import { GRADES, GradeDot, RadarFan, leadReason, topSlices } from "@/components/admin/RadarFan";
+import { Stage, StageHead } from "@/components/admin/Stage";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccountDrawer } from "@/components/admin/AccountDrawer";
 import { RadarSetup } from "@/components/admin/RadarSetup";
 import { TerritoryAtlas } from "@/components/admin/TerritoryAtlas";
-import { DiscoveryPanel, GradeBadge, MaybeInCrm, SCOPE_HINT, ScopeSwitch, WhyNowLine } from "@/components/admin/ProspectKit";
+import { FoundThrough, GRADE_HELP, MaybeInCrm, SCOPE_HINT, ScopeSwitch, WhyNowLine } from "@/components/admin/ProspectKit";
 import { LookalikePanel, LooksLikeBadge, RadarHealthPanel } from "@/components/admin/LookalikeKit";
-import { CountUp, GrowBar, Rise } from "@/components/admin/motion";
+import { CountUp, Rise } from "@/components/admin/motion";
 import { AccuracyPanel, StageChip } from "@/components/admin/RadarIntel";
 
 const PAGE = 40;
+const under = "underline decoration-line/40 underline-offset-4 text-foreground transition-colors hover:decoration-current [@media(pointer:coarse)]:min-h-[44px]";
+const COLS = "grid gap-x-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.7fr)_minmax(0,0.9fr)_44px_56px_60px_minmax(0,1fr)]";
 const FILTERS = ["q", "competitor", "strength", "segment", "country", "state", "territory", "owner", "status", "line", "ready_only", "industry", "verified_only", "stage", "crm", "hypothesis", "grade", "found_by", "looks_like"];
 const MORE_FILTERS = ["country", "state", "territory", "status", "stage", "crm", "looks_like"]; // behind "More filters"
 const TABS = [
@@ -47,14 +51,52 @@ const TAB_HINT = {
 function CrmTag({ crm }) {
   if (!crm) return null;
   const [label, cls, tip] = crm.open_deal_count
-    ? ["Open deal", "border-sky-400/30 bg-sky-400/10 text-sky-200", `${crm.open_deal || "Open deal"}${crm.open_stage ? ` · ${crm.open_stage}` : ""}`]
+    ? ["Open deal", "text-sky-200", `${crm.open_deal || "Open deal"}${crm.open_stage ? ` · ${crm.open_stage}` : ""}`]
     : crm.customer
-      ? ["Customer", "border-emerald-400/30 bg-emerald-400/10 text-emerald-200", `Won ${crm.won_deal_count || 0} deal(s) in the CRM`]
+      ? ["Customer", "text-emerald-200", `Won ${crm.won_deal_count || 0} deal(s) in the CRM`]
       : ["lost", "no_opp"].includes(crm.last_closed_group)
-        ? ["Win back", "border-amber-400/30 bg-amber-400/10 text-amber-200", `Last deal closed ${crm.last_closed_group === "lost" ? "lost" : "with no opportunity"}${crm.last_closed_on ? ` on ${crm.last_closed_on}` : ""}`]
-        : ["In CRM", "border-line/20 bg-line/5 text-muted-foreground", "Account in the CRM"];
-  return <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`} title={tip} data-testid="radar-crm-tag">{label}</span>;
+        ? ["Win back", "text-amber-200", `Last deal closed ${crm.last_closed_group === "lost" ? "lost" : "with no opportunity"}${crm.last_closed_on ? ` on ${crm.last_closed_on}` : ""}`]
+        : ["In CRM", "text-muted-foreground", "Account in the CRM"];
+  return <Badge className={cls} title={tip} testId="radar-crm-tag">{label}</Badge>;
 }
+
+/** One account in the list: who, why now, how good, and what to do next. */
+const AccountRow = ({ a, i, tab, onOpen }) => {
+  const p = a.prospect;
+  return (
+    <li className="mh-rise border-t border-line/10 first:border-0 lg:first:border-t" style={{ "--i": Math.min(i, 12) }}>
+      <button type="button" onClick={() => onOpen(a.id)} className={cn(COLS, "group -mx-2 w-[calc(100%+1rem)] gap-y-1.5 rounded-lg px-2 py-3 text-left transition-colors hover:bg-line/[0.04] lg:items-start")}>
+        <span className="min-w-0">
+          <span className="flex items-center gap-2"><span className="truncate font-medium transition-colors group-hover:text-primary-ink">{a.name}</span><FreshTag fresh={a.fresh} /></span>
+          <span className={cn("block truncate text-sm", a.owner ? "text-muted-foreground" : "text-amber-300")}>{a.owner_name || "Unassigned"}{a.route_basis === "needs_routing" ? ", needs routing" : a.owner_basis && a.owner_basis !== "manual" ? (BASIS_LABELS[a.owner_basis] ? `, ${BASIS_LABELS[a.owner_basis]}` : "") : ""}</span>
+          <span className="mt-1.5 flex flex-wrap gap-1"><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><CrmTag crm={a.crm} /><MaybeInCrm match={a.maybe_in_crm} /><LooksLikeBadge twins={a.twins} /></span>
+        </span>
+        <span className="min-w-0">
+          <WhyNowLine prospect={p} />
+          <span className="flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">
+            {(a.signal_types || []).map((t) => <span key={t}>{SIGNAL_LABELS[t] || t}</span>)}
+            {(a.competitors || []).length > 0 && <span className="text-red-300">{a.competitors.join(", ")}</span>}
+          </span>
+        </span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm lg:block">
+          <span className="flex items-center gap-2" title={GRADE_HELP}><GradeDot grade={p?.grade} />{p ? `${p.grade}, ${GRADES.find(([g]) => g.includes(p.grade))?.[1]}` : "No recent event"}</span>
+          <span className="flex flex-wrap items-center gap-1 lg:mt-1.5"><StrengthBadge strength={a.strength} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[13px] text-red-300">Surging</span>}</span>
+        </span>
+        <span className="hidden text-right tabular-nums lg:block">{p?.fit ?? "—"}</span>
+        <span className="hidden text-right tabular-nums lg:block">{p?.timing ?? "—"}</span>
+        <span className="hidden text-right tabular-nums lg:block">{a.signal_count || 0}</span>
+        <span className="text-sm tabular-nums text-muted-foreground lg:hidden">{p ? `Fit ${p.fit}, Timing ${p.timing}, ` : ""}{a.signal_count || 0} signal{a.signal_count === 1 ? "" : "s"}</span>
+        <span className="min-w-0 text-sm lg:pl-3">
+          <span className="block" title={a.next_action?.why}>{a.next_action?.label || <span className="text-muted-foreground">Nothing waiting</span>}</span>
+          <span className="block truncate text-[13px] text-muted-foreground" title={a.latest_signal_at ? `Latest signal ${fmtDate(a.latest_signal_at)}` : undefined}>{STATUS_LABELS[a.status] || a.status}, score {Math.round(a.score || 0)}{a.latest_signal_at && `, ${new Date(a.latest_signal_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}</span>
+          <span className="mt-1 flex flex-wrap gap-1"><StageChip journey={a.journey} />
+            {a.crm?.match?.level === "check" && <span className="text-[13px] text-amber-200" title={`${a.crm.match.why}. An admin can settle it under Health.`}>Check the CRM match</span>}
+            {tab === "lookalikes" && a.lookalike && <span className="text-[13px] text-violet-200">{a.lookalike.score}% lookalike</span>}</span>
+        </span>
+      </button>
+    </li>
+  );
+};
 
 export default function AdminRadar() {
   const can = useCan();
@@ -69,6 +111,7 @@ export default function AdminRadar() {
   const [reps, setReps] = useState(null);
   const [busy, setBusy] = useState(null);
   const [moreFilters, setMoreFilters] = useState(false);
+  const [other, setOther] = useState(false); // the "Other reasons" slice is open
 
   // Leadership reads Radar as a summary: no work lists (WORK_TABS), unless an admin gave them more.
   const readOnly = !can("editRadar");
@@ -101,7 +144,7 @@ export default function AdminRadar() {
         fetchRadarAccounts({ ...filters, scope: scope === "all" ? "" : scope, tab: listTab, page_size: 500, sort: tab === "dives" ? "dives" : tab === "lookalikes" ? "lookalike" : scope === "prospects" ? "priority" : "strength" }, { fresh: silent }),
       ]);
       setSummary(s);
-      setData(list);
+      setData({ ...list, key: JSON.stringify([scope, tab, { ...filters, grade: "" }]) });
       if (tab === "review") setReview(await fetchResearchQueue("draft"));
       if (tab === "reps") setReps(await fetchRadarReps(30));
     } catch (e) {
@@ -112,6 +155,25 @@ export default function AdminRadar() {
   }, [filters, tab, scope]);
   useEffect(() => { load(); setLimit(PAGE); }, [load]);
   useLiveRefresh(() => load({ silent: true }), 30000);
+
+  // The picture shows what the filters return before the grade filter, so grading dims dots instead of moving them.
+  const NOT_LISTS = ["territory", "reps", "setup", "review", "accuracy", "health"];
+  const listed = !NOT_LISTS.includes(tab) || tab === "review";
+  const pictured = !NOT_LISTS.includes(tab);
+  const key = JSON.stringify([scope, tab, { ...filters, grade: "" }]);
+  const base = useRef({ key: "", items: [] });
+  if (!filters.grade && data.key === key) base.current = { key, items: data.items };
+  const fan = base.current.key === key ? base.current.items : data.items;
+  const labels = useMemo(() => {
+    const out = Object.fromEntries((meta?.playbook || []).map((p) => [p.key, { label: p.label, count: 0 }]));
+    fan.forEach((a) => (a.prospect?.keys || []).forEach((k) => { out[k] = out[k] || { label: a.prospect.reasons?.find((r) => r.key === k)?.label || k, count: 0 }; out[k].count += 1; }));
+    return out;
+  }, [fan, meta]);
+  const topReasons = useMemo(() => topSlices(fan), [fan]);
+  const count = (g) => fan.filter((a) => (["A", "B", "C"].includes(a.prospect?.grade) ? a.prospect.grade === g : g === "D-")).length;
+  const grades = scope === "prospects" && summary?.discovery && !filters.hypothesis ? { A: summary.discovery.grades.A, B: summary.discovery.grades.B, C: summary.discovery.grades.C, "D-": (summary.discovery.grades.D || 0) + (summary.discovery.grades["-"] || 0) } : { A: count("A"), B: count("B"), C: count("C"), "D-": count("D-") };
+  const noEvent = fan.filter((a) => !leadReason(a)).length;
+  const countFor = (k) => (k === "all" || k === "territory" ? summary?.accounts : ["review", "reps", "accuracy", "health", "setup"].includes(k) ? undefined : summary?.tabs?.[k]);
 
   const openAccount = (id) => {
     setParam({ account: id });
@@ -151,14 +213,14 @@ export default function AdminRadar() {
     }
   };
 
-  const items = data.items;
+  const items = useMemo(() => (other ? data.items.filter((a) => !topReasons.includes(leadReason(a)) && leadReason(a)) : data.items), [data.items, other, topReasons]);
   const trendFor = (product) => summary?.trend?.series?.find((x) => x.product === product)?.counts;
   const rep = filters.owner;
   const repName = meta?.team?.find((m) => m.email === rep)?.name || rep;
   const ownerOptions = meta?.team || [];
 
   const sel = (k, label, options) => (
-    <select value={filters[k] || ""} onChange={(e) => setParam({ [k]: e.target.value })} className={cn(selectCls, "h-9 text-xs")} aria-label={label}>
+    <select value={filters[k] || ""} onChange={(e) => setParam({ [k]: e.target.value })} className={cn(selectCls, "w-[calc(50%-4px)] sm:w-auto sm:max-w-[190px]")} aria-label={label}>
       <option value="">{label}</option>
       {options}
     </select>
@@ -166,124 +228,120 @@ export default function AdminRadar() {
 
   return (
     <div data-testid="admin-radar-page">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow mb-2">Radar</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">New companies worth winning, and why now.</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Radar reads official registers, contracts, filings, trade press and job ads every day for companies that are about to leave an old system. It argues each reason both ways, then says what to lead with, who to ask for and how to open.
-            {summary?.last_run && <> Last run {ago(summary.last_run.started_at)} ({summary.last_run.status}).</>}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <StageHead title={(
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-3">Radar
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" id="radar-views" data-testid="radar-views" className="font-sans text-[15px] tracking-normal">{TABS.find(([k]) => k === tab)?.[1] || "All accounts"}{countFor(tab) !== undefined && <span className="tabular-nums text-muted-foreground">{countFor(tab)}</span>}<ChevronDown strokeWidth={1.5} /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" sideOffset={8} aria-label="Radar views" className="grid w-[min(92vw,600px)] gap-x-2 rounded-xl p-3 sm:grid-cols-3">
+              {TABS.filter(([k]) => (!["setup", "health"].includes(k) || can("manage")) && !(readOnly && WORK_TABS.includes(k))).map(([k, label]) => (
+                <DropdownMenuItem key={k} onSelect={() => setParam({ tab: k === "all" ? "" : k })} aria-current={tab === k ? "page" : undefined} data-testid={`radar-view-${k}`}
+                  className={cn("flex min-h-[36px] cursor-pointer justify-between gap-3 rounded-lg px-3 text-sm [@media(pointer:coarse)]:min-h-[44px]", tab === k && "bg-line/10 font-medium")}>
+                  {label}{countFor(k) !== undefined && <span className={cn("tabular-nums", k === "new" && countFor(k) > 0 ? "text-sky-300" : "text-muted-foreground")}>{countFor(k)}</span>}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      )} actions={<>
           {can("manage") && <Button variant="outline" size="sm" onClick={runNow} disabled={busy === "run"}>{busy === "run" ? <Loader2 className="animate-spin" /> : <Play />} Run now</Button>}
-          {can("manage") && (
-            <Button variant="outline" size="sm" data-testid="radar-setup-button" onClick={() => { setParam({ tab: "setup" }); requestAnimationFrame(() => document.getElementById("radar-views")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>
-              <SlidersHorizontal /> Setup
-            </Button>
-          )}
+          {can("manage") && <Button variant="outline" size="sm" data-testid="radar-setup-button" onClick={() => setParam({ tab: "setup" })}><SlidersHorizontal /> Setup</Button>}
           <Button variant="outline" size="sm" onClick={() => exportRadarWorkbook(rep).catch((e) => toast.error(formatApiError(e)))}><FileSpreadsheet /> Excel</Button>
-          <Button variant="ghost" size="sm" onClick={() => load()}><RefreshCw /> Refresh</Button>
-        </div>
-      </div>
+          <Button variant="outline" size="sm" onClick={() => load()}><RefreshCw className={cn(loading && "motion-safe:animate-spin")} /> Refresh</Button>
+        </>} />
 
-      {/* What's new for this viewer */}
-      {summary && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/20 bg-sky-400/5 px-4 py-3 text-sm" data-testid="radar-fresh">
-          <p>
-            {summary.first_visit ? <><b>First time here.</b> Everything is marked new. Open an account or download its brief and it counts as seen.</>
-              : summary.fresh.new + summary.fresh.updated === 0 ? <><b>You're caught up.</b> No new accounts since you last looked.</>
-                : <><b>{summary.fresh.new} new</b>{summary.fresh.updated ? <> and <b>{summary.fresh.updated} updated</b></> : null} since you last looked.{summary.new_today ? ` ${summary.new_today} signals arrived today.` : ""}</>}
-            {summary.last_visit && <span className="ml-2 text-xs text-muted-foreground">Last visit {ago(summary.last_visit)}</span>}
+      {pictured && (
+        <Stage order={5}>
+          <ScopeSwitch scope={scope} onChange={(k) => { setOther(false); setParam({ scope: k, hypothesis: "" }); }} discovery={summary?.discovery} />
+          <p className="mt-2 text-sm text-muted-foreground" data-testid="radar-scope-hint">
+            {SCOPE_HINT[scope] || "Every CRM account Radar follows"}.{summary?.last_run && <> Last run {ago(summary.last_run.started_at)} ({summary.last_run.status}).</>}
+            {summary?.discovery?.not_tracked > 0 && scope !== "prospects" && scope !== "aside" && <> Another {summary.discovery.not_tracked.toLocaleString()} CRM accounts aren't followed by Radar.
+              {" "}<Link to="/admin/crm/accounts" className="text-foreground underline underline-offset-4">See the CRM's accounts</Link>{can("manage") && <> or <Link to="/admin/crm/data?queue=imports" className="text-foreground underline underline-offset-4">choose which ones Radar follows</Link></>}.</>}
           </p>
-          <div className="flex gap-2">
-            <Button size="sm" variant={tab === "new" ? "default" : "outline"} onClick={() => setParam({ tab: tab === "new" ? "" : "new" })}>{tab === "new" ? "Showing only new" : "Show only new"}</Button>
-            <Button size="sm" variant="ghost" onClick={markAll}><Eye /> Mark all as seen</Button>
-          </div>
-        </div>
+        </Stage>
+      )}
+      {pictured && (
+        <Stage order={10} testId="radar-picture">
+          {summary || data.items.length ? (
+            <RadarFan accounts={fan} labels={labels} zoom={other ? "other" : filters.hypothesis || null} grade={filters.grade} counts={grades} selected={openId} scopeKey={`${scope}:${tab}`}
+              onSelect={openAccount} onGrade={(g) => setParam({ grade: filters.grade === g ? "" : g })}
+              onReason={(k) => { setOther(k === "other"); setParam({ hypothesis: k === "other" ? "" : k || "" }); }} />
+          ) : <div className="grid h-[420px] place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
+          {summary && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-center text-sm text-muted-foreground" data-testid="radar-fresh">
+              {noEvent > 0 && <span><button type="button" className={under} aria-pressed={filters.grade === "-"} onClick={() => setParam({ grade: filters.grade === "-" ? "" : "-" })}>{noEvent}</button> with no recent event</span>}
+              <span>
+                {summary.first_visit ? "First time here, so everything is marked new. Open an account or download its brief and it counts as seen."
+                  : summary.fresh.new + summary.fresh.updated === 0 ? "You're caught up. No new accounts since you last looked."
+                    : `${summary.fresh.new} new${summary.fresh.updated ? ` and ${summary.fresh.updated} updated` : ""} since you last looked${summary.last_visit ? `, ${ago(summary.last_visit)}` : ""}.${summary.new_today ? ` ${summary.new_today} signals arrived today.` : ""}`}
+              </span>
+              <span className="flex gap-4"><button type="button" className={under} onClick={() => setParam({ tab: tab === "new" ? "" : "new" })}>{tab === "new" ? "Showing only new" : "Show only new"}</button>
+                <button type="button" className={under} onClick={markAll}>Mark all as seen</button></span>
+            </div>
+          )}
+        </Stage>
       )}
 
-      <div className="mt-6"><ScopeSwitch scope={scope} onChange={(k) => setParam({ scope: k })} discovery={summary?.discovery} />
-        <p className="mt-2 text-xs text-muted-foreground" data-testid="radar-scope-hint">
-          {SCOPE_HINT[scope] || "Every CRM account Radar follows"}.
-          {summary?.discovery?.not_tracked > 0 && scope !== "prospects" && scope !== "aside" && <> Another {summary.discovery.not_tracked.toLocaleString()} CRM accounts aren't followed by Radar.
-            {" "}<Link to="/admin/crm/accounts" className="text-teal hover:underline">See the CRM's accounts</Link>{can("manage") && <> or <Link to="/admin/crm/data?queue=imports" className="text-teal hover:underline">choose which ones Radar follows</Link></>}.</>}
-        </p>
-      </div>
-      {scope === "prospects" && <div className="mt-4"><DiscoveryPanel discovery={summary?.discovery} filters={filters} setParam={setParam} /></div>}
-
-      {/* Rep bar */}
-      <div className={cn("mt-4 flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3", rep ? "border-teal/40 bg-teal/5" : "border-line/10 bg-card/60")} data-testid="radar-repbar">
-        <span className="text-sm font-medium">Pick your rep</span>
-        <select value={rep || ""} onChange={(e) => setParam({ owner: e.target.value })} className={cn(selectCls, "h-9 text-sm")} aria-label="Rep">
-          <option value="">All reps</option>
-          <option value="unassigned">Unassigned</option>
-          {ownerOptions.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
-        </select>
-        <span className="text-xs text-muted-foreground">{rep ? `Showing ${repName}'s accounts and territory${meta?.rep_patch?.[repName] ? ` (${meta.rep_patch[repName]})` : ""}.` : "to see only your accounts and territory"}</span>
-        {rep && rep !== "unassigned" && (
-          <Button size="sm" variant="outline" className="ml-auto" disabled={busy === `brief:${rep}`} onClick={() => repBrief(rep, repName)}>
-            {busy === `brief:${rep}` ? <Loader2 className="animate-spin" /> : <Download />} Download all {items.length} of {String(repName).split(" ")[0]}'s leads in one brief
-          </Button>
-        )}
-      </div>
-
-      {/* Scope + tiles. New prospects have their own panel above. */}
-      {scope !== "prospects" && <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <Panel title="Radar" sub="Rings by strength · size by signals · glow = deep dive 6+ · blue ring = new for you" className="lg:col-span-5">
-          <div className="grid place-items-center">{summary ? <RadarScope points={summary.scope} selected={openId} onSelect={openAccount} /> : <Loader2 className="my-24 h-6 w-6 animate-spin text-primary-ink" />}</div>
-        </Panel>
-        <div className="space-y-6 lg:col-span-7">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {STRENGTHS.slice(0, 3).map((s) => (
-              <button key={s} type="button" onClick={() => setParam({ strength: filters.strength === s ? "" : s })} className={cn("rounded-2xl border bg-card p-4 text-left transition-colors", filters.strength === s ? "border-primary" : "border-line/10 hover:border-line/30")}>
-                <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground"><i className="inline-block h-2 w-2 rounded-full" style={{ background: STRENGTH_COLOR[s] }} />{s} accounts</p>
-                <p className="mt-2 font-display text-3xl tabular-nums"><CountUp value={summary?.by_strength?.[s] ?? "—"} /></p>
-              </button>
-            ))}
-            <button type="button" onClick={() => setParam({ tab: tab === "ready" ? "" : "ready" })} className={cn("rounded-2xl border bg-card p-4 text-left", tab === "ready" ? "border-emerald-400" : "border-line/10 hover:border-line/30")} title="Approved deep dives scoring 6 or higher">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Ready for outreach</p>
-              <p className="mt-2 font-display text-3xl tabular-nums text-emerald-300"><CountUp value={summary?.ready ?? "—"} /><span className="ml-1 text-sm text-muted-foreground">of {summary?.deep_dives ?? 0}</span></p>
-            </button>
-            <button type="button" onClick={() => setParam({ tab: tab === "surge" ? "" : "surge" })} className={cn("rounded-2xl border bg-card p-4 text-left", tab === "surge" ? "border-red-400" : "border-line/10 hover:border-line/30")}>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Surging (3+ in 7 days)</p>
-              <p className="mt-2 font-display text-3xl tabular-nums"><CountUp value={summary?.surging ?? "—"} /></p>
-            </button>
-            <button type="button" onClick={() => setParam({ owner: rep === "unassigned" ? "" : "unassigned" })} className={cn("rounded-2xl border bg-card p-4 text-left", rep === "unassigned" ? "border-amber-400" : "border-line/10 hover:border-line/30")}>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Unassigned</p>
-              <p className="mt-2 font-display text-3xl tabular-nums"><CountUp value={summary?.unassigned ?? "—"} /></p>
-            </button>
-          </div>
-          {summary && (
-            <p className="text-sm text-muted-foreground"><b className="text-foreground">{summary.accounts} accounts</b>, <b className="text-foreground">{summary.signals} signals</b> in all. {summary.crm?.any ? <><b className="text-foreground">{summary.crm.any}</b> in the CRM ({summary.crm.customer} customers, {summary.crm.open} with an open deal, {summary.crm.winback} to win back). </> : null}{summary.multi_signal ? <><b className="text-foreground">{summary.multi_signal}</b> with more than one kind of signal. </> : null}{summary.excluded ? `${summary.excluded} excluded from outreach.` : ""}</p>
-          )}
-          <Panel title="Signals by competitor">
-            <div className="space-y-2">
-              {(summary?.competitors || []).map((c) => {
-                const max = Math.max(1, ...summary.competitors.map((x) => x.signals));
-                const key = meta?.competitors?.find((m) => m.product === c.product)?.key;
-                return (
-                  <button key={c.product} type="button" onClick={() => key && setParam({ competitor: filters.competitor === key ? "" : key })} className={cn("grid w-full grid-cols-[minmax(110px,180px)_1fr_auto] items-center gap-3 text-left text-sm", filters.competitor === key && "text-teal")}>
-                    <span className="truncate">{c.product}</span>
-                    <GrowBar value={(c.signals / max) * 100} />
-                    <span className="flex items-center justify-end gap-2 font-mono text-xs tabular-nums">
-                      {trendFor(c.product) && <Sparkline counts={trendFor(c.product)} className="hidden text-red-300/80 sm:block" />}{c.signals}
-                    </span>
+      {pictured && <>
+        {scope === "prospects" ? <FoundThrough discovery={summary?.discovery} filters={filters} setParam={setParam} /> : (
+          <div className="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <Panel title="These accounts" sub={summary && [`${summary.accounts} accounts, ${summary.signals} signals`, summary.crm?.any ? `${summary.crm.any} in the CRM (${summary.crm.customer} customers, ${summary.crm.open} with an open deal, ${summary.crm.winback} to win back)` : "", summary.multi_signal ? `${summary.multi_signal} with more than one kind of signal` : "", summary.excluded ? `${summary.excluded} excluded from outreach` : ""].filter(Boolean).join(". ")}>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {[...STRENGTHS.slice(0, 3).map((s) => [`${s} accounts`, summary?.by_strength?.[s], filters.strength === s, () => setParam({ strength: filters.strength === s ? "" : s })]),
+                  ["Ready for outreach", summary?.ready, tab === "ready", () => setParam({ tab: tab === "ready" ? "" : "ready" }), `of ${summary?.deep_dives ?? 0}`, "Approved deep dives scoring 6 or higher"],
+                  ["Surging (3+ in 7 days)", summary?.surging, tab === "surge", () => setParam({ tab: tab === "surge" ? "" : "surge" })],
+                  ["Unassigned", summary?.unassigned, rep === "unassigned", () => setParam({ owner: rep === "unassigned" ? "" : "unassigned" })]].map(([label, n, on, go, of, tip]) => (
+                  <button key={label} type="button" aria-pressed={on} title={tip} onClick={go} className={cn("rounded-xl px-4 py-3 text-left transition-colors", on ? "bg-accent" : "bg-line/[0.04] hover:bg-line/[0.08]")}>
+                    <span className="block text-sm text-muted-foreground">{label}</span>
+                    <span className="font-display text-[28px] leading-9"><CountUp value={n ?? "—"} />{of && <span className="ml-1 text-sm font-normal tracking-normal text-muted-foreground">{of}</span>}</span>
                   </button>
-                );
-              })}
-              {summary && !summary.competitors.length && <p className="text-sm text-muted-foreground">Nothing to show for these filters.</p>}
-              {summary?.trend?.series?.length > 0 && <p className="pt-1 text-[11px] text-muted-foreground">Lines show new signals per week over the last 12 weeks.</p>}
-            </div>
-          </Panel>
-        </div>
-      </div>}
+                ))}
+              </div>
+            </Panel>
+            <Panel title="Signals by competitor" sub={summary?.trend?.series?.length > 0 ? "Lines show new signals per week over the last 12 weeks" : undefined}>
+              <ul>
+                {(summary?.competitors || []).map((c, i) => {
+                  const max = Math.max(1, ...summary.competitors.map((x) => x.signals));
+                  const key = meta?.competitors?.find((m) => m.product === c.product)?.key;
+                  return (
+                    <li key={c.product}><button type="button" aria-pressed={filters.competitor === key} onClick={() => key && setParam({ competitor: filters.competitor === key ? "" : key })} className={cn("-mx-2 grid min-h-[36px] w-[calc(100%+1rem)] grid-cols-[minmax(110px,180px)_1fr_auto] items-center gap-3 rounded-lg px-2 text-left text-sm transition-colors hover:bg-line/5", filters.competitor === key && "bg-line/[0.07] font-medium")}>
+                      <span className="truncate">{c.product}</span>
+                      <span className="mh-grow-x h-3 rounded-r bg-[var(--s1)]" style={{ width: `${(c.signals / max) * 100}%`, "--i": i }} />
+                      <span className="flex items-center justify-end gap-2 tabular-nums">{trendFor(c.product) && <Sparkline counts={trendFor(c.product)} className="hidden text-muted-foreground sm:block" />}{c.signals}</span>
+                    </button></li>
+                  );
+                })}
+                {summary && !summary.competitors.length && <li className="text-sm text-muted-foreground">Nothing to show for these filters.</li>}
+              </ul>
+            </Panel>
+          </div>
+        )}
+      </>}
 
+      {listed && <>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h2 className="font-display text-xl">{other ? "Other reasons" : filters.hypothesis ? labels[filters.hypothesis]?.label || "Accounts" : filters.grade ? GRADES.find(([g]) => g === filters.grade)?.[1] || "Accounts" : TABS.find(([k]) => k === tab)?.[1]}
+            <span className="ml-3 text-[15px] font-normal tracking-normal text-muted-foreground tabular-nums">{items.length < data.total && !other ? `${items.length} of ${data.total}` : items.length}</span></h2>
+          <div className="flex flex-wrap items-center gap-3" data-testid="radar-repbar">
+            <span className="hidden text-sm text-muted-foreground sm:block">{rep ? `Showing ${repName}'s accounts and territory${meta?.rep_patch?.[repName] ? ` (${meta.rep_patch[repName]})` : ""}` : "Pick your rep to see only your accounts and territory"}</span>
+            <select value={rep || ""} onChange={(e) => setParam({ owner: e.target.value })} className={selectCls} aria-label="Rep">
+              <option value="">All reps</option>
+              <option value="unassigned">Unassigned</option>
+              {ownerOptions.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+            </select>
+            {rep && rep !== "unassigned" && (
+              <Button size="sm" variant="outline" disabled={busy === `brief:${rep}`} onClick={() => repBrief(rep, repName)}>
+                {busy === `brief:${rep}` ? <Loader2 className="animate-spin" /> : <Download />} Download all {items.length} of {String(repName).split(" ")[0]}'s leads in one brief
+              </Button>
+            )}
+          </div>
+        </div>
       {/* Filters */}
-      <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line/10 bg-card/60 p-3">
-        <div className="relative min-w-[200px] flex-1">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="relative w-full min-w-[200px] sm:w-auto sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, job title, person, place, competitor, rep…" className="h-9 border-line/15 bg-background pl-9 text-sm" data-testid="radar-search" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, job title, person, place, competitor, rep…" className="bg-card pl-9" data-testid="radar-search" />
         </div>
         {sel("competitor", "All competitors", meta?.competitors?.map((c) => <option key={c.key} value={c.key}>{c.product}</option>))}
         {sel("strength", "All strengths", STRENGTHS.map((s) => <option key={s} value={s}>{s}</option>))}
@@ -291,10 +349,10 @@ export default function AdminRadar() {
         {sel("industry", "All industries", meta?.industries?.map((i) => <option key={i.key} value={i.key}>{i.label}</option>))}
         {sel("grade", "All grades", [["AB", "Grades A and B"], ["A", "Grade A"], ["B", "Grade B"], ["C", "Grade C"], ["D", "Grade D"], ["-", "No recent event"], ["D-", "Weak or no recent event"]].map(([k, v]) => <option key={k} value={k}>{v}</option>))}
         {sel("hypothesis", "Any reason", meta?.playbook?.map((p) => <option key={p.key} value={p.key}>{p.label}</option>))}
-        <Button size="sm" variant="outline" className="h-9" aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)} data-testid="radar-more-filters"><SlidersHorizontal /> {moreFilters ? "Fewer filters" : "More filters"}{hiddenOn > 0 && !moreFilters && ` (${hiddenOn} on)`}</Button>
+        <Button size="sm" variant="outline" aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)} data-testid="radar-more-filters"><SlidersHorizontal /> {moreFilters ? "Fewer filters" : "More filters"}{hiddenOn > 0 && !moreFilters && ` (${hiddenOn} on)`}</Button>
         {filters.found_by && <Button size="sm" variant="outline" onClick={() => setParam({ found_by: "" })}>{meta?.found_by?.[filters.found_by] || filters.found_by} ×</Button>}
-        <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-line/15 px-3 text-xs text-muted-foreground" title="Only accounts whose industry, HQ country, website and size are all verified">
-          <input type="checkbox" className="h-3.5 w-3.5 accent-[#0088cf]" checked={filters.verified_only === "true"} onChange={(e) => setParam({ verified_only: e.target.checked ? "true" : "" })} /> Verified data only
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line/15 bg-card px-3 text-sm [@media(pointer:coarse)]:h-11" title="Only accounts whose industry, HQ country, website and size are all verified">
+          <input type="checkbox" className="h-4 w-4 accent-[var(--s1)]" checked={filters.verified_only === "true"} onChange={(e) => setParam({ verified_only: e.target.checked ? "true" : "" })} /> Verified data only
         </label>
         {Object.keys(filters).length > 0 && <Button size="sm" variant="ghost" onClick={() => { setSearch(""); setParams(new URLSearchParams({ scope, ...(tab !== "all" ? { tab } : {}) })); }}>Clear filters</Button>}
         {moreFilters && (
@@ -309,21 +367,9 @@ export default function AdminRadar() {
           </Rise>
         )}
       </div>
+      </>}
 
-      {/* Tabs */}
-      {/* Wraps on wider screens so no view (Setup is last) hides off the right edge; scrolls sideways on phones. */}
-      <nav id="radar-views" className="mt-4 flex scroll-mt-20 gap-1 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible" aria-label="Radar views">
-        {TABS.filter(([k]) => (!["setup", "health"].includes(k) || can("manage")) && !(readOnly && WORK_TABS.includes(k))).map(([k, label]) => {
-          const count = k === "all" || k === "territory" ? summary?.accounts : ["review", "reps", "accuracy", "health"].includes(k) ? undefined : summary?.tabs?.[k];
-          return (
-            <button key={k} type="button" onClick={() => setParam({ tab: k === "all" ? "" : k })} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs", tab === k ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")}>
-              {label}{count !== undefined && <span className={cn("font-mono tabular-nums", k === "new" && count > 0 && tab !== k ? "text-sky-300" : "opacity-70")}>{count}</span>}
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="mt-4">
+      <div className={pictured ? "mt-3" : undefined}>
         {tab === "setup" ? <RadarSetup meta={meta} onChanged={() => load({ silent: true })} />
           : tab === "accuracy" ? <AccuracyPanel onOpen={openAccount} />
           : tab === "health" ? <RadarHealthPanel />
@@ -333,7 +379,7 @@ export default function AdminRadar() {
               <h3 className="pt-2 font-display text-lg text-foreground">Accounts by territory</h3>
               {summary?.territories?.map((t) => (
                 <Panel key={t.territory} title={t.territory} sub={`${t.accounts} accounts, ${t.strong} strong`}>
-                  <ul className="divide-y divide-line/5">
+                  <ul className="divide-y divide-line/10">
                     {t.reps.map((r) => (
                       <li key={r.rep} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                         <button type="button" className="text-left hover:text-teal" onClick={() => r.owner && setParam({ owner: r.owner, tab: "" })}>{r.rep}</button>
@@ -351,7 +397,7 @@ export default function AdminRadar() {
           ) : tab === "review" ? (
             <Panel title="Deep dives waiting for review" sub="Drafts never mark an account ready. Open one, check the sources, then approve, edit or reject.">
               {review.length ? (
-                <ul className="divide-y divide-line/5">
+                <ul className="divide-y divide-line/10">
                   {review.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openAccount(r.company_id)}>
@@ -367,32 +413,16 @@ export default function AdminRadar() {
           ) : (
             <>
               {tab === "lookalikes" && <div className="mb-6"><LookalikePanel looksLike={filters.looks_like} setParam={setParam} onOpen={openAccount} /></div>}
-              {TAB_HINT[tab] && <p className="mb-3 text-xs text-muted-foreground">{TAB_HINT[tab]}</p>}
+              {TAB_HINT[tab] && <p className="mb-3 text-sm text-muted-foreground">{TAB_HINT[tab]}</p>}
               {loading ? <div className="grid place-items-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>
-                : items.length === 0 ? <p className="rounded-2xl border border-line/10 bg-card p-6 text-sm text-muted-foreground">{tab === "new" ? "You're caught up. Nothing new since you last looked." : scope === "prospects" && !Object.keys(filters).length ? "No new prospects here yet. They arrive with the daily run." : "No accounts match these filters."}</p>
+                : items.length === 0 ? <p className="rounded-2xl bg-card p-6 text-muted-foreground">{tab === "new" ? "You're caught up. Nothing new since you last looked." : scope === "prospects" && !Object.keys(filters).length ? "No new prospects here yet. They arrive with the daily run." : "No accounts match these filters."}</p>
                   : (
-                    <ul className="space-y-2" data-testid="radar-accounts">
-                      {items.slice(0, limit).map((a, i) => (
-                        <Rise as="li" key={a.id} index={i}>
-                          <button type="button" onClick={() => openAccount(a.id)} className={cn("grid w-full gap-2 rounded-2xl border bg-card p-4 text-left transition-[border-color,transform] duration-200 hover:border-line/30 motion-safe:hover:-translate-y-0.5 sm:grid-cols-[1fr_auto]", a.fresh !== "seen" ? "border-sky-400/25" : "border-line/10")}>
-                            <div className="min-w-0">
-                              <p className="flex flex-wrap items-center gap-2"><span className="font-medium text-foreground">{a.name}</span><GradeBadge prospect={a.prospect} /><LooksLikeBadge twins={a.twins} /><MaybeInCrm match={a.maybe_in_crm} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><FreshTag fresh={a.fresh} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}<NextStep action={a.next_action} /><StageChip journey={a.journey} /><CrmTag crm={a.crm} />{a.crm?.match?.level === "check" && <span className="text-[11px] text-amber-200" title={`${a.crm.match.why}. An admin can settle it under Health.`}>Check the CRM match</span>}{tab === "lookalikes" && a.lookalike && <span className="text-[11px] text-violet-200">{a.lookalike.score}% lookalike</span>}</p>
-                              <WhyNowLine prospect={a.prospect} />
-                              <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                {(a.signal_types || []).map((t) => <span key={t}>{SIGNAL_LABELS[t] || t}</span>)}
-                                {(a.competitors || []).length > 0 && <span className="text-red-300/90">{a.competitors.join(", ")}</span>}
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground sm:justify-end">
-                              <span>Latest {a.latest_signal_at ? fmtDate(a.latest_signal_at) : "—"}</span>
-                              <span className={cn(!a.owner && "text-amber-300")}>{a.owner_name || "Unassigned"}{a.route_basis === "needs_routing" ? " · needs routing" : a.owner_basis && a.owner_basis !== "manual" ? ` · ${BASIS_LABELS[a.owner_basis] || ""}` : ""}</span>
-                              <span className="font-mono tabular-nums text-foreground">{Math.round(a.score || 0)}</span>
-                              <AccountStatus status={a.status} />
-                            </div>
-                          </button>
-                        </Rise>
-                      ))}
-                    </ul>
+                    <div className="rounded-2xl bg-card px-4 pb-2 pt-1 shadow-[0_1px_2px_rgb(16_28_48/0.06)] sm:px-6">
+                      <div className={cn(COLS, "hidden min-h-[44px] items-center text-[13px] text-muted-foreground lg:grid")} aria-hidden="true"><span>Account</span><span>Why now</span><span>Grade</span><span className="text-right">Fit</span><span className="text-right">Timing</span><span className="text-right">Signals</span><span className="pl-3">Next</span></div>
+                      <ul data-testid="radar-accounts">
+                        {items.slice(0, limit).map((a, i) => <AccountRow key={a.id} a={a} i={i} tab={tab} onOpen={openAccount} />)}
+                      </ul>
+                    </div>
                   )}
               {items.length > limit && <div className="mt-3 text-center"><Button variant="outline" size="sm" onClick={() => setLimit((l) => l + PAGE)}>Show {Math.min(PAGE, items.length - limit)} more of {items.length} accounts</Button></div>}
               <RepRule className="mt-6" />
@@ -400,7 +430,7 @@ export default function AdminRadar() {
           )}
       </div>
 
-      <AccountDrawer id={openId} meta={meta} onClose={() => setParam({ account: "" })} onChanged={() => load({ silent: true })} onOpen={openAccount} />
+      <AccountDrawer id={openId} meta={meta} accounts={items} fan={fan} labels={labels} onClose={() => setParam({ account: "" })} onChanged={() => load({ silent: true })} onOpen={openAccount} />
     </div>
   );
 }
@@ -414,7 +444,7 @@ function RepScorecard({ rows, patch, onPick }) {
     <Panel title="Rep scorecard" sub="Accounts each rep owns from the Radar, what's waiting on them, and how far their accounts have got. Funnel columns count accounts that reached that status or beyond.">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm" data-testid="rep-scorecard">
-          <thead className="text-left text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
+          <thead className="text-left">
             <tr><th className="py-2 pr-3 font-normal">Rep</th>{cols.map(([k, l]) => <th key={k} className="px-2 py-2 text-right font-normal">{l}</th>)}</tr>
           </thead>
           <tbody>
@@ -424,7 +454,7 @@ function RepScorecard({ rows, patch, onPick }) {
                   <button type="button" className="text-left hover:text-teal" onClick={() => onPick(r.owner || "unassigned")}>{r.rep}</button>
                   {(patch?.[r.rep] || r.patch) && <p className="text-[11px] text-muted-foreground">{patch?.[r.rep] || r.patch}</p>}
                 </td>
-                {cols.map(([k]) => <td key={k} className={cn("px-2 py-2 text-right font-mono text-xs tabular-nums", k === "to_do" && r[k] > 0 && "text-amber-200", r[k] === 0 && "text-muted-foreground/60")}>{r[k]}</td>)}
+                {cols.map(([k]) => <td key={k} className={cn("px-2 py-2 text-right tabular-nums", k === "to_do" && r[k] > 0 && "text-amber-200", r[k] === 0 && "text-muted-foreground/60")}>{r[k]}</td>)}
               </tr>
             ))}
           </tbody>

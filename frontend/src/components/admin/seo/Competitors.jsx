@@ -47,7 +47,7 @@ export default function Competitors({ snap, go }) {
               <CartesianGrid stroke={GRID} horizontal={false} />
               <XAxis type="number" {...axis} tickFormatter={fmt} />
               <YAxis type="category" dataKey="label" {...axis} width={120} />
-              <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTip fmtValue={(v) => fmt(v)} />} />
+              <Tooltip cursor={{ fill: "rgb(var(--line) / 0.05)" }} content={<ChartTip fmtValue={(v) => fmt(v)} />} />
               <Bar dataKey="value" name={METRICS.find((m) => m[0] === metric)[1]} radius={[0, 4, 4, 0]} className="cursor-pointer" onClick={(d) => { if (!d.self) { setFocus(d.domain); drill({ type: "competitor", data: d }); } }}>
                 {chart.map((d) => <Cell key={d.domain} fill={d.self ? C.you : d.domain === focus ? C.rival : C.faint} />)}
               </Bar>

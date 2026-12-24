@@ -97,12 +97,12 @@ export const syncState = (d) => {
   return { label: "Digiprise copy", tone: "blue", tip: "Copied from the Digiprise export" };
 };
 const PILL_TONE = {
-  violet: "border-violet-400/40 bg-violet-400/10 text-violet-200", amber: "border-amber-400/40 bg-amber-400/10 text-amber-200",
-  green: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200", blue: "border-sky-400/40 bg-sky-400/10 text-sky-200",
+  violet: "border-transparent bg-line/[0.07] text-violet-200", amber: "border-transparent bg-line/[0.07] text-amber-200",
+  green: "border-transparent bg-line/[0.07] text-emerald-200", blue: "border-transparent bg-line/[0.07] text-sky-200",
 };
 export const SyncPill = ({ deal, className }) => {
   const s = syncState(deal);
-  return <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[11px]", PILL_TONE[s.tone], className)} title={s.tip} data-testid="crm-sync-pill">{s.label}</span>;
+  return <span className={cn("inline-flex items-center rounded-md border px-2 py-0.5 text-[13px]", PILL_TONE[s.tone], className)} title={s.tip} data-testid="crm-sync-pill">{s.label}</span>;
 };
 
 /** Risk icons on a deal card: overdue, stalled, missing product values, unconfirmed lines, approval waiting. */

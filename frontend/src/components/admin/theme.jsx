@@ -3,14 +3,15 @@
 // follow the same theme. Removed again when the admin unmounts.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-const KEY = "solix_admin_theme";
-const ThemeContext = createContext({ theme: "dark", toggle: () => {} });
+// Day is the default: a navy stage with a light sheet. (A new key, so everyone starts on it.)
+const KEY = "markhub_theme";
+const ThemeContext = createContext({ theme: "light", toggle: () => {} });
 
 const readTheme = () => {
   try {
-    return localStorage.getItem(KEY) === "light" ? "light" : "dark";
+    return localStorage.getItem(KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 };
 
@@ -41,10 +42,13 @@ export const AdminThemeProvider = ({ children }) => {
 
 export const useAdminTheme = () => useContext(ThemeContext);
 
+/** Chart ink for the navy stage, which looks the same in both themes. */
+export const STAGE_INK = { ink: "#a3b3c8", grid: "rgba(163,179,200,0.16)", cursor: "rgba(214,226,242,0.4)", ring: "#0d192d" };
+
 // Chart ink that reads on either ground; recharts takes literal colors.
 export const useChartInk = () => {
   const { theme } = useAdminTheme();
   return theme === "dark"
-    ? { ink: "hsl(210 22% 70%)", grid: "rgba(255,255,255,0.06)", cursor: "rgba(255,255,255,0.22)", ring: "#0b1424" }
-    : { ink: "hsl(210 30% 38%)", grid: "rgba(13,25,45,0.07)", cursor: "rgba(13,25,45,0.25)", ring: "#ffffff" };
+    ? STAGE_INK
+    : { ink: "#4a5a70", grid: "rgba(16,28,48,0.08)", cursor: "rgba(16,28,48,0.3)", ring: "#ffffff" };
 };

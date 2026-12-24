@@ -2,18 +2,18 @@
 // and Forecast (commit, best case, weighted and what is left to target, by month, rep and product line).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Download, Keyboard, Loader2, Trophy, XCircle } from "lucide-react";
+import { Download, Loader2, Trophy, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { crmExport, fetchCrmAnalytics, fetchCrmDeals, fetchCrmForecast, fetchCrmQuotas, fetchTeam, formatApiError, patchCrmDeal, putCrmForecastCall } from "@/lib/adminApi";
-import { Panel, SERIES, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
-import { CountUp, GrowBar, Rise, Segmented } from "@/components/admin/motion";
-import { useChartInk } from "@/components/admin/theme";
-import { Avatar, AvatarStack, EmptyState, KpiCard, PaceBar, undoToast } from "@/components/admin/ui";
+import { Figures, Panel, fmtDate, inputCls, selectCls } from "@/components/admin/kit";
+import { Key, MonthStack, StageRiver } from "@/components/admin/charts";
+import { Stage } from "@/components/admin/Stage";
+import { CountUp, Rise, Segmented } from "@/components/admin/motion";
+import { Avatar, AvatarStack, EmptyState, PaceBar, undoToast } from "@/components/admin/ui";
 import { DealFlags, downloadBlob, money, num, pct } from "@/components/admin/crmKit";
 import {
   RiskIcons, dealPath, emailFor, fetchAllDeals, openStages, quotaTarget, stagesOf, sum, todayIso, addDays, useCrm,
@@ -22,7 +22,8 @@ import { QualityNote } from "@/components/admin/crm/QualityNote";
 import { useDealMover } from "@/components/admin/crm/dealMover";
 
 const VIEWS = [{ key: "board", label: "Board" }, { key: "list", label: "List" }, { key: "forecast", label: "Forecast" }];
-const C = { won: "#199e70", commit: SERIES.leads, best: "#8b7cf6", pipeline: "#8a94a6", weighted: "#d95926", target: "#e0a43a" };
+// From the bottom of each month up: what is won, what is promised, what could come in, and the rest.
+const FC_PARTS = [{ key: "won", label: "Won", color: "var(--bar-hi)" }, { key: "commit", label: "Commit", color: "var(--s1)" }, { key: "best", label: "Best case", color: "var(--s-best)" }, { key: "pipeline", label: "Pipeline", color: "var(--s-mute)" }];
 const Spinner = () => <div className="grid h-40 place-items-center"><Loader2 className="animate-spin text-muted-foreground" /></div>;
 
 // --- Filters shared by the board and the list ---------------------------------------------------------------------------
@@ -105,31 +106,24 @@ const Card = ({ d, focused, landed, held, onOpen, onFocus, onDragStart, onDragEn
       onDragEnd={onDragEnd}
       onClick={() => onOpen(d)}
       onFocus={() => onFocus(d.id)}
-      onKeyDown={(e) => { if (e.key === "Enter") onOpen(d); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(d); } }} // or the same press closes the drawer it opened
       tabIndex={0}
       role="button"
       aria-label={`${d.name}, ${money(d.amount)}`}
       data-deal={d.id}
       data-testid={`crm-card-${d.id}`}
-      className={cn("group cursor-grab rounded-xl border bg-background/70 p-3 text-left shadow-sm outline-none transition-colors active:cursor-grabbing",
-        focused ? "border-teal/60 ring-2 ring-teal/30" : "border-line/10 hover:border-line/30", held && "border-dashed opacity-40", landed && "admin-landed")}
+      className={cn("group cursor-grab rounded-xl bg-card p-4 text-left shadow-[0_1px_2px_rgb(16_28_48/0.08)] outline-none transition-[box-shadow,opacity] duration-200 active:cursor-grabbing",
+        focused ? "ring-2 ring-[var(--s1)]" : "hover:shadow-[0_6px_18px_rgb(16_28_48/0.12)]", held && "opacity-40", landed && "admin-landed")}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-sm font-medium leading-snug">{d.name}</p>
-        {d.owner && <Avatar name={d.owner} size={22} />}
-      </div>
-      <p className="mt-0.5 truncate text-xs text-muted-foreground">{d.company_name || "No account"}{d.country ? ` · ${d.country}` : ""}</p>
-      {lines.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">{lines.slice(0, 3).map((p) => <span key={p} className="max-w-full truncate rounded-full border border-line/10 bg-line/5 px-2 py-0.5 text-[10px]">{p}</span>)}
-          {lines.length > 3 && <span className="text-[10px] text-muted-foreground">+{lines.length - 3}</span>}</div>
-      )}
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-        <span className="font-mono tabular-nums">{money(d.amount)}<span className="text-muted-foreground"> · {money(d.weighted_amount)} w</span></span>
+      <p className="font-medium leading-snug">{d.name}</p>
+      <p className="mt-0.5 truncate text-sm text-muted-foreground">{d.company_name || "No account"}{d.country ? `, ${d.country}` : ""}</p>
+      <p className="mt-2 flex items-baseline justify-between gap-2"><span className="font-display text-[20px] leading-7">{money(d.amount)}</span><span className="text-[13px] tabular-nums text-muted-foreground">{money(d.weighted_amount)} weighted</span></p>
+      {lines.length > 0 && <p className="mt-1 truncate text-[13px] text-muted-foreground" title={lines.join(", ")}>{lines.slice(0, 2).join(", ")}{lines.length > 2 ? ` +${lines.length - 2}` : ""}</p>}
+      <div className="mt-3 flex items-center gap-2 text-[13px] text-muted-foreground">
+        {d.owner && <Avatar name={d.owner} size={24} />}
+        <span className="min-w-0 flex-1 truncate">{d.owner || "No owner"}</span>
         <RiskIcons deal={d} />
-      </div>
-      <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
-        <span className={cn(d.overdue && "text-red-300")}>{d.close_date ? fmtDate(d.close_date) : "No close date"}</span>
-        {d.days_in_stage != null && <span>{d.days_in_stage} d in stage</span>}
+        <span className={cn("shrink-0", d.overdue && "text-red-300")} title={d.days_in_stage != null ? `${d.days_in_stage} days in this stage` : undefined}>{d.close_date ? fmtDate(d.close_date) : "No close date"}</span>
       </div>
     </div>
     </motion.div>
@@ -216,16 +210,21 @@ const Board = () => {
 
   if (!deals) return <Spinner />;
   const totalW = sum(shown, "weighted_amount");
-  const biggest = Math.max(1, ...cols.map((s) => sum(byStage[s.key] || [], "amount")));
   return (
     <div ref={boardRef}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterBar f={f} people={people} meta={meta} me={meta?.scope?.me} />
-        <p className="text-xs text-muted-foreground">
-          {num(shown.length)} open deals · <CountUp value={money(sum(shown, "amount"))} className="font-medium text-foreground" /> · weighted <CountUp value={money(totalW)} className="font-medium text-foreground" />
-          <span className="ml-2 hidden items-center gap-1 lg:inline-flex" title="J/K move between cards, ←/→ between columns, Shift+←/→ moves the deal, Enter opens it"><Keyboard className="h-3.5 w-3.5" /> J K ← → Shift</span>
-        </p>
-      </div>
+      <Stage order={6}><FilterBar f={f} people={people} meta={meta} me={meta?.scope?.me} /></Stage>
+      {shown.length > 0 && (
+        <Stage order={10}>
+          <ul className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+            <li className="text-foreground">{num(shown.length)} open deals</li>
+            <li className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-[3px] bg-[var(--s-best)]" />Value <CountUp value={money(sum(shown, "amount"))} className="font-medium text-foreground" /></li>
+            <li className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-[3px] bg-[var(--bar-hi)]" />Weighted <CountUp value={money(totalW)} className="font-medium text-foreground" /></li>
+          </ul>
+          <StageRiver testId="crm-river" format={money} highlight={over} onSelect={(k) => boardRef.current?.querySelector(`[data-testid="crm-col-${k}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })}
+            stages={cols.map((s) => ({ key: s.key, label: s.label, note: pct(s.pct), count: (byStage[s.key] || []).length, value: sum(byStage[s.key] || [], "amount"), weighted: sum(byStage[s.key] || [], "weighted_amount") }))} />
+        </Stage>
+      )}
+      {canEdit && shown.length > 0 && <p className="text-sm text-muted-foreground"><span className="hidden lg:inline">Drag a deal to move it. Shift with the left or right arrow does the same, J and K go through the cards, Enter opens one.</span><span className="lg:hidden">Open a deal to move it to another stage.</span></p>}
       {pipeline === "all" && <p className="mt-2 text-xs text-muted-foreground">Showing every pipeline on Commercial's stages. Pick a pipeline above to see its own stage percentages.</p>}
       {capped && <p className="mt-2 text-xs text-amber-300">Only the biggest 3,000 deals are on the board. Narrow it with the filters.</p>}
       {offBoard > 0 && <p className="mt-2 text-xs text-muted-foreground">{offBoard} deal{offBoard > 1 ? "s are" : " is"} at a stage this pipeline doesn't use (see the List view).</p>}
@@ -235,15 +234,14 @@ const Board = () => {
             const ds = byStage[s.key] || [];
             const limit = more[s.key] ? ds.length : 40;
             return (
-              <Rise as="section" index={ci} key={s.key} {...zone(s.key)} className={cn("flex w-[272px] shrink-0 flex-col rounded-2xl border p-2 transition-[background-color,border-color,box-shadow] duration-200",
-                over === s.key ? "border-teal/60 bg-teal/[0.08] shadow-[0_0_0_4px_rgb(20_184_166/0.12)]" : "border-line/[0.07] bg-line/[0.025]")} data-testid={`crm-col-${s.key}`}>
+              <Rise as="section" index={ci} key={s.key} {...zone(s.key)} className={cn("flex w-[264px] shrink-0 flex-col rounded-2xl p-2 transition-colors duration-200",
+                over === s.key ? "bg-line/[0.12]" : "bg-line/[0.035]")} data-testid={`crm-col-${s.key}`}>
                 <header className="px-1.5 pb-2 pt-1">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="truncate text-sm font-medium">{s.label}</h3>
-                    <span className="rounded-full border border-line/15 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground" title="Share of the value counted as weighted at this stage">{pct(s.pct)}</span>
+                    <span className="text-sm tabular-nums text-muted-foreground" title="Share of the value counted as weighted at this stage">{pct(s.pct)}</span>
                   </div>
-                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">{ds.length} · {money(sum(ds, "amount"))} · <span className="text-foreground/80">{money(sum(ds, "weighted_amount"))} w</span></p>
-                  <GrowBar className="mt-2 h-1" value={(100 * sum(ds, "amount")) / biggest} color={C.commit} delay={ci * 0.05} />
+                  <p className="mt-0.5 text-[13px] tabular-nums text-muted-foreground">{ds.length} deal{ds.length === 1 ? "" : "s"}, {money(sum(ds, "weighted_amount"))} weighted</p>
                 </header>
                 <div className="flex min-h-[80px] flex-col gap-2">
                   {ds.slice(0, limit).map((d) => (
@@ -337,7 +335,7 @@ const List = () => {
 
   return (
     <div className="space-y-4">
-      <FilterBar f={f} people={(meta?.owners || []).map((name) => ({ name }))} meta={meta} me={meta?.scope?.me} />
+      <Stage order={6}><FilterBar f={f} people={(meta?.owners || []).map((name) => ({ name }))} meta={meta} me={meta?.scope?.me} /></Stage>
       <div className="flex flex-wrap items-center gap-2">
         <form onSubmit={(e) => { e.preventDefault(); setTerm(q); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Deal or account" className={cn(inputCls, "w-[220px]")} data-testid="crm-list-search" /></form>
         <Segmented layoutId="crm-list-outcome" value={outcome} onChange={setOutcome} options={[{ key: "open", label: "Open" }, { key: "won", label: "Won" }, { key: "lost", label: "Lost" }, ...(outcome === "review" ? [{ key: "review", label: "No stage" }] : []), { key: "", label: "All" }]} />
@@ -373,7 +371,7 @@ const List = () => {
                 <th className="py-2">Deal</th><th>Stage</th><th className="text-right">Amount</th><th className="text-right">Weighted</th><th>Close date</th><th>Forecast</th><th>Next step</th><th>Owner</th><th />
               </tr></thead>
               <tbody>{rows.map((d) => (
-                <tr key={d.id} className={cn("border-t border-line/5 hover:bg-line/[0.03]", sel.has(d.id) && "bg-teal/[0.05]")}>
+                <tr key={d.id} className={cn("border-t border-line/10 hover:bg-line/[0.03]", sel.has(d.id) && "bg-teal/[0.05]")}>
                   {canEdit && <td className="py-2"><input type="checkbox" aria-label={`Select ${d.name}`} checked={sel.has(d.id)} onChange={() => { const n = new Set(sel); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); setSel(n); }} /></td>}
                   <td className="max-w-[260px] py-2">
                     <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={() => openDeal(d.id)}>{d.name}</button>
@@ -456,7 +454,6 @@ const CallCell = ({ row, period, onSaved }) => {
 export const Forecast = () => {
   const { meta, pipelineFilter, pipeline, period, range, nonce, openDeal } = useCrm();
   const [calls, setCalls] = useState({});
-  const ink = useChartInk();
   const [data, setData] = useState(null);
   useEffect(() => {
     setData(null);
@@ -512,54 +509,45 @@ export const Forecast = () => {
   // Calls are per rep and quarter, set by the rep's manager or an admin, once the server has the forecast endpoint.
   const callable = !!data.server && /^\d{4}-Q[1-4]$/.test(range.quotaKey || "") && meta?.scope?.scope !== "own";
   const saveCall = (owner, amount) => setCalls((c) => ({ ...c, [owner]: { ...(c[owner] || {}), call: amount } }));
+  const fcMarks = [{ key: "weighted", label: "Weighted", color: "var(--s2)" }, ...(v.target != null ? [{ key: "target", label: "Target", color: "hsl(var(--foreground))", dashed: true }] : [])];
   const left = v.target != null ? Math.max(0, v.target - v.wonAmt) : null;
   return (
     <div className="space-y-6" data-testid="crm-forecast">
       {data.server?.quality && <QualityNote quality={data.server.quality} testId="crm-forecast-quality" />}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Commit" value={money(v.wonAmt + v.commit)} sub={`Won ${money(v.wonAmt)} + commit ${money(v.commit)}`} accent={C.commit} testId="crm-fc-commit" />
-        <KpiCard label="Best case" value={money(v.wonAmt + v.commit + v.best)} sub={`Adds best case ${money(v.best)}`} accent={C.best} />
-        <KpiCard label="Weighted" value={money(v.wonAmt + v.weighted)} sub={`Won + ${money(v.weighted)} weighted open`} accent={C.weighted} />
-        <KpiCard label="Left to target" value={left != null ? money(left) : "No target"} sub={v.target != null ? `Target ${money(v.target)} · ${range.daysLeft} days left` : "Set quotas in Settings > CRM"} accent={C.target} />
-      </div>
+      <Stage order={8}>
+        <Figures items={[
+          { label: "Commit", value: money(v.wonAmt + v.commit), sub: `Won ${money(v.wonAmt)} + commit ${money(v.commit)}`, testId: "crm-fc-commit" },
+          { label: "Best case", value: money(v.wonAmt + v.commit + v.best), sub: `Adds best case ${money(v.best)}` },
+          { label: "Weighted", value: money(v.wonAmt + v.weighted), sub: `Won + ${money(v.weighted)} weighted open` },
+          { label: "Left to target", value: left != null ? money(left) : "No target", sub: v.target != null ? `Target ${money(v.target)}, ${range.daysLeft} days left` : "Set quotas in CRM settings" },
+        ]} />
+      </Stage>
+      <Stage order={10}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-display text-lg">What closes when</h2><p className="text-sm text-muted-foreground">Open deals by expected close month; won by the month it closed</p></div>
+          <Key items={[...FC_PARTS, ...fcMarks]} />
+        </div>
+        <MonthStack rows={v.months} parts={FC_PARTS} marks={fcMarks} format={(x) => money(x)} label="What closes when, by month" height={v.months.length > 6 ? 200 : 180} testId="crm-fc-months" />
+      </Stage>
       {v.target != null && (
         <Panel title={`${range.label} against target`}>
           <PaceBar target={v.target} won={v.wonAmt} commit={v.commit} best={v.best} pace={range.elapsed} format={(x) => money(x)} label="Target" />
         </Panel>
       )}
-      <Panel title="What closes when" sub="Open deals by expected close month, stacked by forecast category; won by the month it closed.">
-        <div className="h-72">
-          <ResponsiveContainer>
-            <ComposedChart data={v.months} margin={{ left: 8, right: 8, top: 8 }}>
-              <CartesianGrid stroke={ink.grid} vertical={false} />
-              <XAxis dataKey="month" tick={{ fill: ink.ink, fontSize: 11 }} tickLine={false} axisLine={false} />
-              <YAxis tickFormatter={(x) => money(x)} tick={{ fill: ink.ink, fontSize: 11 }} tickLine={false} axisLine={false} width={60} />
-              <Tooltip formatter={(x) => money(x, { short: false })} contentStyle={{ background: ink.ring, border: "none", borderRadius: 12 }} cursor={{ fill: ink.grid }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="won" name="Won" stackId="f" fill={C.won} />
-              <Bar dataKey="commit" name="Commit" stackId="f" fill={C.commit} />
-              <Bar dataKey="best" name="Best case" stackId="f" fill={C.best} />
-              <Bar dataKey="pipeline" name="Pipeline" stackId="f" fill={C.pipeline} radius={[4, 4, 0, 0]} />
-              <Line dataKey="weighted" name="Weighted" stroke={C.weighted} strokeWidth={2} dot={false} />
-              {v.target != null && <Line dataKey="target" name="Target" stroke={C.target} strokeDasharray="5 4" strokeWidth={2} dot={false} />}
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </Panel>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 ">
         <Panel title="By rep" sub={`Quota from Settings > CRM; coverage is open pipeline over what is left to win.${callable ? " Call is your own number for the rep this quarter." : ""}`}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm" data-testid="crm-fc-reps">
               <thead><tr className="text-left font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                <th className="py-2">Rep</th><th className="text-right">Quota</th><th className="text-right">Won</th><th className="w-28">Attainment</th><th className="text-right">Commit</th><th className="text-right">Best case</th><th className="text-right">Weighted</th><th className="text-right">Coverage</th>{callable && <th className="text-right">Call</th>}
+                <th className="py-2">Rep</th><th className="text-right">Quota</th><th className="text-right">Won</th><th className="w-[26%] px-3">Attainment</th><th className="text-right">Commit</th><th className="text-right">Best case</th><th className="text-right">Weighted</th><th className="text-right">Coverage</th>{callable && <th className="text-right">Call</th>}
               </tr></thead>
-              <tbody>{v.repRows.map((r) => (
-                <tr key={r.owner} className="border-t border-line/5">
-                  <td className="py-2"><span className="inline-flex items-center gap-2"><Avatar name={r.owner} size={22} />{r.owner}</span></td>
+              <tbody>{v.repRows.map((r, i) => (
+                <tr key={r.owner} className="border-t border-line/10">
+                  <td className="py-2.5"><span className="inline-flex items-center gap-2"><Avatar name={r.owner} size={22} />{r.owner}</span></td>
                   <td className="text-right font-mono tabular-nums">{r.quota != null ? money(r.quota) : "—"}</td>
                   <td className="text-right font-mono tabular-nums">{money(r.won)}</td>
                   <td>{r.attainment != null ? (
-                    <span className="flex items-center gap-2"><span className="h-1.5 flex-1 rounded-full bg-line/10"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, r.attainment * 100)}%`, background: r.attainment >= range.elapsed ? C.won : C.target }} /></span><span className="font-mono text-xs">{pct(r.attainment)}</span></span>
+                    <span className="flex items-center gap-3 px-3"><span className="relative h-2.5 flex-1 rounded bg-line/10"><span className="mh-grow-x block h-full rounded" style={{ width: `${Math.min(100, r.attainment * 100)}%`, background: r.attainment >= range.elapsed ? "var(--s1)" : "var(--s2)", "--i": i * 1.5 }} /><span className="absolute inset-y-[-4px] w-0.5 bg-foreground/70" style={{ left: `${Math.min(100, range.elapsed * 100)}%` }} title="Where the period is today" /></span><span className="w-10 text-right text-sm tabular-nums">{pct(r.attainment)}</span></span>
                   ) : <span className="text-xs text-muted-foreground">No quota</span>}</td>
                   <td className="text-right font-mono tabular-nums">{money(r.commit)}</td>
                   <td className="text-right font-mono tabular-nums">{money(r.best)}</td>
@@ -571,7 +559,7 @@ export const Forecast = () => {
             </table>
           </div>
         </Panel>
-        <div className="space-y-6">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <Panel title="By product line" sub="Weighted open value from the deals' product lines.">
             {!data.fam?.rows?.length ? <p className="text-sm text-muted-foreground">No open deals in this period.</p> : (
               <ul className="space-y-2">{data.fam.rows.map((r) => {
@@ -579,9 +567,9 @@ export const Forecast = () => {
                 return (
                   <li key={r.label} className="text-sm">
                     <div className="flex justify-between gap-2"><span className="truncate">{r.label}</span><span className="font-mono text-xs tabular-nums">{money(r.weighted_amount)} <span className="text-muted-foreground">of {money(r.open_amount)}</span></span></div>
-                    <div className="relative mt-1 h-1.5 rounded-full bg-line/10">
-                      <span className="absolute inset-y-0 left-0 rounded-full bg-line/25" style={{ width: `${((r.open_amount || 0) / max) * 100}%` }} />
-                      <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${((r.weighted_amount || 0) / max) * 100}%`, background: C.weighted }} />
+                    <div className="relative mt-1.5 h-2.5 rounded bg-line/[0.06]">
+                      <span className="absolute inset-y-0 left-0 rounded bg-line/20" style={{ width: `${((r.open_amount || 0) / max) * 100}%` }} />
+                      <span className="mh-grow-x absolute inset-y-0 left-0 rounded" style={{ width: `${((r.weighted_amount || 0) / max) * 100}%`, background: "var(--s1)" }} />
                     </div>
                   </li>
                 );
@@ -611,8 +599,8 @@ export default function CrmPipeline() {
   const view = params.get("view") || "board";
   return (
     <div>
-      <Segmented layoutId="crm-pipeline-view" value={view} size="md" onChange={(v) => { const n = new URLSearchParams(params); if (v === "board") n.delete("view"); else n.set("view", v); setParams(n, { replace: true }); }} options={VIEWS} testIdPrefix="crm-view" />
-      <div className="mt-5">
+      <Stage order={5}><Segmented layoutId="crm-pipeline-view" value={view} size="md" onChange={(v) => { const n = new URLSearchParams(params); if (v === "board") n.delete("view"); else n.set("view", v); setParams(n, { replace: true }); }} options={VIEWS} label="Pipeline view" testIdPrefix="crm-view" /></Stage>
+      <div>
         {view === "board" && <Board />}
         {view === "list" && <List />}
         {view === "forecast" && <Forecast />}

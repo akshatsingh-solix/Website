@@ -194,8 +194,16 @@ export const fetchSolProfile = (sessionId) => adminApi.get(`/admin/sol/profile/$
 // --- Leads, reports, views, scoring, users ---------------------------------
 const clean = (params) => Object.fromEntries(Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== "all"));
 export const fetchPeople = (params, opts = {}) => adminApi.get("/admin/leads", { params: clean(params), ...opts }).then((r) => r.data);
+/** How many leads sit at each score, under the same filters (the picture on the Leads page). */
+export const fetchLeadScores = (params, opts = {}) => adminApi.get("/admin/leads/scores", { params: clean(params), ...opts }).then((r) => r.data);
+// An older server has no /content/tags: fall back to the Leads list, which editors may be refused.
+export const fetchContentTags = () => adminApi.get("/admin/content/tags").then((r) => r.data).catch(() => adminApi.get("/admin/leads/meta").then((r) => r.data));
 export const fetchLeadsMeta = () => adminApi.get("/admin/leads/meta").then((r) => r.data);
 export const fetchLead = (id) => adminApi.get(`/admin/leads/${id}`).then((r) => r.data);
+/** The CRM account and contact a deal made from this lead starts with (or what to create them with). Writes nothing. */
+export const fetchLeadDealPrefill = (id) => adminApi.get(`/admin/leads/${id}/deal-prefill`, { fresh: true }).then((r) => r.data);
+/** The lead behind a form: { lead: {id, stage, owner, product} | null }. */
+export const fetchSubmissionLead = (id) => adminApi.get(`/admin/submissions/${id}/lead`, { fresh: true }).then((r) => r.data.lead);
 export const patchLead = (id, body) => adminApi.patch(`/admin/leads/${id}`, body).then((r) => r.data);
 export const bulkPatchLeads = (body) => adminApi.post("/admin/leads/bulk", body).then((r) => r.data);
 export const rescoreLead = (id) => adminApi.post(`/admin/leads/${id}/rescore`).then((r) => r.data);

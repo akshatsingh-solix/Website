@@ -48,7 +48,7 @@ export const CountUp = ({ value, duration = 1.1, className }) => {
 };
 
 /** Tiny area sparkline that draws itself in. */
-export const Sparkline = ({ data = [], color = "#3987e5", height = 36, className }) => {
+export const Sparkline = ({ data = [], color = "var(--s1)", height = 36, className }) => {
   const id = useId().replace(/:/g, "");
   const reduce = useReducedMotion();
   if (data.length < 2) return <div style={{ height }} className={className} />;
@@ -69,7 +69,7 @@ export const Sparkline = ({ data = [], color = "#3987e5", height = 36, className
     <svg viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" className={cn("w-full overflow-visible", className)} style={{ height }} aria-hidden="true">
       <defs>
         <linearGradient id={`sg${id}`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.35" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.16" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
@@ -88,10 +88,10 @@ export const Reveal = ({ as = "div", delay = 0, className, children, ...rest }) 
   return (
     <Tag
       className={className}
-      initial={reduce ? false : { opacity: 0, y: 18 }}
+      initial={reduce ? false : { opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.65, ease: EASE, delay }}
+      transition={{ duration: 0.5, ease: EASE, delay }}
       {...rest}
     >
       {children}
@@ -99,9 +99,9 @@ export const Reveal = ({ as = "div", delay = 0, className, children, ...rest }) 
   );
 };
 
-/** Pill radio group whose active pill slides between options. */
+/** Radio group whose active step slides between options. */
 export const Segmented = ({ options, value, onChange, layoutId, label, size = "sm", testIdPrefix }) => (
-  <div role="radiogroup" aria-label={label} className="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border [scrollbar-width:none] border-line/10 bg-line/[0.04] p-1">
+  <div role="radiogroup" aria-label={label} className="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] border border-line/15 p-[3px] [scrollbar-width:none]">
     {options.map((o) => {
       const active = o.key === value;
       return (
@@ -113,14 +113,12 @@ export const Segmented = ({ options, value, onChange, layoutId, label, size = "s
           onClick={() => onChange(o.key)}
           data-testid={testIdPrefix ? `${testIdPrefix}-${o.key}` : undefined}
           className={cn(
-            "relative shrink-0 whitespace-nowrap rounded-full font-medium transition-colors",
-            size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm",
-            active ? "text-white" : "text-muted-foreground hover:text-foreground",
+            "relative shrink-0 whitespace-nowrap rounded-[7px] text-sm transition-colors [@media(pointer:coarse)]:min-h-[40px]",
+            size === "sm" ? "h-[30px] px-3" : "h-9 px-4",
+            active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {active && (
-            <motion.span layoutId={layoutId} className="absolute inset-0 rounded-full bg-gradient-to-b from-[#ff4d4d] to-[#d81e1e] shadow-[0_6px_20px_-6px_rgba(238,36,36,0.7)]" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
-          )}
+          {active && <motion.span layoutId={layoutId} className="absolute inset-0 rounded-[7px] bg-line/[0.11]" transition={{ duration: 0.35, ease: EASE }} />}
           <span className="relative">{o.label}</span>
         </button>
       );
@@ -128,10 +126,38 @@ export const Segmented = ({ options, value, onChange, layoutId, label, size = "s
   </div>
 );
 
-/** Breathing dot for anything live. */
+/** A page's tabs. `tabs`: [{ key, label, n?, count? }]; the underline slides to the open one. */
+export const Tabs = ({ tabs, value, onChange, layoutId, label, className, testIdPrefix }) => {
+  const box = useRef(null);
+  // On a narrow screen the row scrolls sideways: keep the open tab in view.
+  useEffect(() => {
+    const row = box.current;
+    const on = row?.querySelector("[aria-current=page]");
+    if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.clientWidth) / 2;
+  }, [value]);
+  return (
+    <nav ref={box} aria-label={label} className={cn("relative flex gap-6 overflow-x-auto border-b border-line/15 [scrollbar-width:none]", className)}>
+      {tabs.map((t) => {
+        const on = t.key === value;
+        return (
+          <button key={t.key} type="button" onClick={() => onChange(t.key)} aria-current={on ? "page" : undefined} data-testid={testIdPrefix ? `${testIdPrefix}-${t.key}` : undefined}
+            className={cn("relative inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap text-[15px] transition-colors", on ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            {t.icon && <t.icon className="h-4 w-4" strokeWidth={1.5} />}
+            {t.n && <span className="text-[13px] tabular-nums text-muted-foreground">{t.n}</span>}
+            {t.label}
+            {t.count > 0 && <span className="rounded-full bg-line/10 px-2 text-[13px] leading-5 tabular-nums">{t.count}</span>}
+            {on && <motion.span layoutId={layoutId} className="absolute inset-x-0 -bottom-px h-0.5 bg-foreground" transition={{ duration: 0.35, ease: EASE }} />}
+          </button>
+        );
+      })}
+    </nav>
+  );
+};
+
+/** Dot for anything live. It breathes three times when it appears, then rests. */
 export const LiveDot = ({ className, color = "bg-emerald-400" }) => (
   <span className={cn("relative inline-flex h-2 w-2", className)} aria-hidden="true">
-    <span className={cn("absolute inset-0 animate-ping rounded-full opacity-60", color)} />
+    <span className={cn("absolute inset-0 animate-ping rounded-full opacity-60 [animation-fill-mode:forwards] [animation-iteration-count:3] motion-reduce:hidden", color)} />
     <span className={cn("relative inline-flex h-2 w-2 rounded-full", color)} />
   </span>
 );
@@ -148,7 +174,7 @@ export const GrowBar = ({ value = 0, color = "hsl(var(--primary))", delay = 0, c
 };
 
 /** A 0-100 score as a ring that draws itself round, with the number counting up inside. */
-export const Ring = ({ value, size = 64, stroke = 6, color = "#199e70", label, className, numClassName = "text-base" }) => {
+export const Ring = ({ value, size = 64, stroke = 6, color = "var(--s3)", label, className, numClassName = "text-base" }) => {
   const reduce = useReducedMotion();
   const known = typeof value === "number";
   return (
@@ -174,7 +200,7 @@ export const Rise = ({ index = 0, as = "div", className, children, ...rest }) =>
 };
 
 /** Share of a goal as a fan of ticks that light up one after another. `value` is 0-1 and may pass 1. */
-export const TickGauge = ({ value, label, size = 168, color = "#199e70", marker, className }) => {
+export const TickGauge = ({ value, label, size = 168, color = "var(--s3)", marker, className }) => {
   const reduce = useReducedMotion();
   const TICKS = 41;
   const share = Math.max(0, value || 0);
@@ -205,31 +231,32 @@ export const TickGauge = ({ value, label, size = 168, color = "#199e70", marker,
 };
 
 /** Months as bars in tall tracks. The latest month is lit; hover or tab to a month for its numbers. `rows`: [{ key, label, value, target }] */
-export const MonthBars = ({ rows = [], format = (v) => v, color = "#3987e5", valueLabel = "Won", targetLabel = "Target", height = 240, testId = "month-bars" }) => {
+export const MonthBars = ({ rows = [], format = (v) => v, color = "var(--s-best)", valueLabel = "Won", targetLabel = "Target", height = 240, lit, litLabel = "This month so far", testId = "month-bars" }) => {
   const reduce = useReducedMotion();
   const [hot, setHot] = useState(null);
-  const top = Math.max(1, ...rows.map((r) => Math.max(r.value || 0, r.target || 0))) * 1.08;
+  const top = Math.max(1, ...rows.map((r) => Math.max(r.value || 0, r.target || 0))) * 1.14;
   const share = (v) => `${Math.max(0, ((v || 0) / top) * 100)}%`;
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">Nothing to show for these months yet.</p>;
   return (
     <div data-testid={testId}>
       <ol className="flex items-end gap-1 sm:gap-2" onMouseLeave={() => setHot(null)}>
         {rows.map((r, i) => {
-          const now = i === rows.length - 1;
+          const now = lit ? lit(r) : i === rows.length - 1;
           const open = hot === i;
           return (
             <li key={r.key} className="relative min-w-0 flex-1">
               <button type="button" onMouseEnter={() => setHot(i)} onFocus={() => setHot(i)} onBlur={() => setHot(null)} onClick={() => setHot(i)}
                 aria-label={`${r.label}: ${valueLabel} ${format(r.value || 0)}${r.target ? `, ${targetLabel} ${format(r.target)}` : ""}`}
-                className="relative block w-full overflow-hidden rounded-lg bg-line/[0.05] transition-colors hover:bg-line/[0.09]" style={{ height }}>
-                <motion.span className="absolute inset-x-0 bottom-0 block rounded-lg" style={{ height: share(r.value), transformOrigin: "bottom", background: now ? "linear-gradient(180deg, #ff5a5a, #d81e1e)" : color, opacity: hot == null || open || now ? 1 : 0.55 }}
-                  initial={reduce ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ type: "spring", stiffness: 120, damping: 18, delay: i * 0.035 }} />
+                className="relative block w-full rounded-lg transition-colors hover:bg-line/[0.05]" style={{ height }}>
+                {r.value > 0 && <span className="mh-fade absolute inset-x-0 z-10 hidden text-center text-sm tabular-nums lg:block" style={{ bottom: `calc(${share(r.value)} + 6px)`, "--i": 6 + i }}>{format(r.value)}</span>}
+                <motion.span className="absolute inset-x-[8%] bottom-0 block rounded" style={{ height: share(r.value), transformOrigin: "bottom", background: now ? "var(--bar-hi)" : color, opacity: hot == null || open || now ? 1 : 0.55 }}
+                  initial={reduce ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.7, ease: EASE, delay: i * 0.035 }} />
                 {r.target > 0 && <span className="absolute inset-x-0 border-t-2 border-dashed border-foreground/40" style={{ bottom: share(r.target) }} />}
               </button>
-              <p className={cn("mt-1.5 truncate text-center text-[11px]", now ? "font-medium text-foreground" : "text-muted-foreground")}>{r.label}</p>
+              <p className={cn("mt-1.5 truncate text-center text-[13px]", now ? "font-medium text-foreground" : "text-muted-foreground")}>{r.label}</p>
               {open && (
                 <motion.div initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}
-                  className={cn("admin-tip pointer-events-none absolute top-2 z-20 whitespace-nowrap rounded-xl px-3 py-2 text-xs", i < 2 ? "left-0" : i > rows.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2")}>
+                  className={cn("admin-tip pointer-events-none absolute top-2 z-20 whitespace-nowrap rounded-lg px-3 py-2 text-xs", i < 2 ? "left-0" : i > rows.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2")}>
                   <p className="font-medium">{r.label}</p>
                   <p className="mt-0.5 flex justify-between gap-4"><span className="opacity-70">{valueLabel}</span><span className="tabular-nums">{format(r.value || 0)}</span></p>
                   {r.target > 0 && <p className="flex justify-between gap-4"><span className="opacity-70">{targetLabel}</span><span className="tabular-nums">{format(r.target)}</span></p>}
@@ -239,9 +266,9 @@ export const MonthBars = ({ rows = [], format = (v) => v, color = "#3987e5", val
           );
         })}
       </ol>
-      <p className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: color }} />{valueLabel}</span>
-        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#e63030]" />This month so far</span>
+      <p className="mt-4 flex flex-wrap gap-6 text-sm text-muted-foreground">
+        <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px]" style={{ background: color }} />{valueLabel}</span>
+        <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-[var(--bar-hi)]" />{litLabel}</span>
         {rows.some((r) => r.target > 0) && <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed border-foreground/40" />{targetLabel}</span>}
       </p>
     </div>

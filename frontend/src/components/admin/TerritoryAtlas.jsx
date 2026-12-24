@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Info, Loader2, Mail, MailWarning, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Stage } from "@/components/admin/Stage";
 import { fetchTerritoryAtlas, formatApiError } from "@/lib/adminApi";
 import { Panel } from "@/components/admin/kit";
 
 // Who covers where, from the live territory table (Radar → Setup → Territories edits it).
 // The US is a tile map colored by the rep who owns each state; every other region is a card of its people.
 
-const COLORS = ["#2F6DB5", "#C2410C", "#0F8A6A", "#7C3AED", "#B7791F", "#DB2777", "#0E7490", "#4D7C0F", "#8A6D3B", "#475569"];
+// White or navy letters, whichever reads better on the tile.
+const ink = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.183 ? "#0d192d" : "#fff";
+};
+const COLORS = ["#2F6DB5", "#C2410C", "#0d7d60", "#7C3AED", "#B7791F", "#DB2777", "#0E7490", "#4D7C0F", "#8A6D3B", "#475569"];
 const OPEN = "#8A94A3";
 
 // 12 x 8 tile grid: [state, row, col]
@@ -50,14 +56,14 @@ function UsMap({ usa, focus, setFocus }) {
     if (s === "CA") {
       const n = owner["N. CA"], so = owner["S. CA"];
       const hit = !focus || focus === n?.name || focus === so?.name;
-      cells.push(<div key={s} title={`California: north ${n?.name || "?"}, south ${so?.name || "?"}`} className="grid aspect-square place-items-center rounded-md font-mono text-[10px] text-white transition-opacity sm:text-xs"
+      cells.push(<div key={s} title={`California: north ${n?.name || "?"}, south ${so?.name || "?"}`} className="grid aspect-square place-items-center rounded-md text-xs font-medium text-white transition-opacity sm:text-[13px]"
         style={{ background: `linear-gradient(135deg, ${color[n?.name] || OPEN} 0 50%, ${color[so?.name] || OPEN} 50% 100%)`, opacity: hit ? 1 : 0.18 }}>{s}</div>);
       continue;
     }
     const p = owner[s];
     const hit = !focus || focus === p?.name;
-    cells.push(<div key={s} title={`${s}: ${p?.name || "nobody"}${p?.role === "vp" ? " (open seat, interim cover)" : ""}`} className="grid aspect-square place-items-center rounded-md font-mono text-[10px] text-white transition-opacity sm:text-xs"
-      style={{ background: color[p?.name] || OPEN, opacity: hit ? 1 : 0.18 }}>{s}</div>);
+    cells.push(<div key={s} title={`${s}: ${p?.name || "nobody"}${p?.role === "vp" ? " (open seat, interim cover)" : ""}`} className="grid aspect-square place-items-center rounded-md text-xs font-medium text-white transition-opacity sm:text-[13px]"
+      style={{ background: color[p?.name] || OPEN, color: ink(color[p?.name] || OPEN), opacity: hit ? 1 : 0.18 }}>{s}</div>);
   }
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -84,7 +90,7 @@ function Person({ p, onPickOwner }) {
         <span className="flex flex-wrap items-center gap-2">
           <b className="text-sm font-medium">{p.name}</b>
           <span className="rounded-full border border-line/15 px-1.5 py-px text-[10.5px] uppercase tracking-wide text-muted-foreground">{p.title || ROLE[p.role] || p.role}</span>
-          {p.product && <span className="rounded-full bg-teal/15 px-1.5 py-px text-[10.5px] text-teal">{p.product} only</span>}
+          {p.product && <span className="rounded-full bg-teal/15 px-1.5 py-px text-[13px] text-foreground">{p.product} only</span>}
         </span>
         {p.role !== "bdr" && p.role !== "overlay" && (
           p.email
@@ -112,6 +118,26 @@ function Person({ p, onPickOwner }) {
   );
 }
 
+/** What needs fixing in the table: problems first, a few at a time, so the map stays the page. */
+const Warnings = ({ items }) => {
+  const [all, setAll] = useState(false);
+  const sorted = [...items].sort((a, b) => (a.level === "info") - (b.level === "info"));
+  const todo = items.filter((w) => w.level !== "info").length;
+  return (
+    <Panel title={todo ? `${todo} thing${todo === 1 ? "" : "s"} to fix` : "Worth knowing"} sub="Accounts still route while these are open"
+      action={items.length > 3 && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-sm text-primary-ink hover:underline">{all ? "Show fewer" : `Show all ${items.length}`}</button>}>
+      <ul className="grid gap-2">
+        {(all ? sorted : sorted.slice(0, 3)).map((w, i) => (
+          <li key={i} className="flex gap-2">
+            {w.level === "info" ? <Info className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" /> : <AlertTriangle className={cn("mt-1 h-4 w-4 shrink-0", w.level === "fail" ? "text-[var(--t-amber)]" : "text-muted-foreground")} />}
+            <span className={w.level === "info" ? "text-muted-foreground" : ""}>{w.text}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+};
+
 export function TerritoryAtlas({ onPickOwner }) {
   const [atlas, setAtlas] = useState(null);
   const [error, setError] = useState(null);
@@ -123,53 +149,50 @@ export function TerritoryAtlas({ onPickOwner }) {
   const usa = atlas.regions.find((r) => r.key === "USA");
   const others = atlas.regions.filter((r) => r.key !== "USA");
   const usaOthers = (usa?.people || []).filter((p) => !p.states?.length || p.role === "vp");
-  const fails = atlas.warnings.filter((w) => w.level === "fail");
 
   return (
     <div className="space-y-5" data-testid="territory-atlas">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-red-300">Territory atlas</p>
-          <h2 className="font-display text-xl text-foreground">Who covers where, worldwide</h2>
-        </div>
-        <p className="max-w-md text-xs text-muted-foreground">
-          {atlas.as_of ? <>Current as of <b className="text-foreground">{new Date(`${atlas.as_of}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</b>. </> : null}
-          Routing uses exactly this table: named account first, then US state, then country, then the region lead.
-          {atlas.gvp ? <> Questions on an account or state: {atlas.gvp.name}, {atlas.gvp.title}.</> : null}
-        </p>
-      </div>
-
-      {atlas.warnings.length > 0 && (
-        <ul className={cn("grid gap-1 rounded-2xl border p-4 text-sm", fails.length ? "border-amber-400/40 bg-amber-400/[0.06]" : "border-line/10 bg-card")}>
-          {atlas.warnings.map((w, i) => (
-            <li key={i} className="flex gap-2">
-              {w.level === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> : <AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", w.level === "fail" ? "text-amber-300" : "text-muted-foreground")} />}
-              <span className={w.level === "info" ? "text-muted-foreground" : ""}>{w.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        {atlas.regions.map((r) => (
-          <div key={r.key} className="grid content-start gap-0.5 rounded-xl border border-line/10 bg-card px-3.5 py-3">
-            <span className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">{r.label}</span>
-            <span className="font-display text-base text-foreground">{r.lead || "No lead"}</span>
-            <span className="text-xs text-muted-foreground">{r.people.filter((p) => ["vp", "ae", "named"].includes(p.role)).length} carrying accounts{r.open_seats.length ? `, ${r.open_seats.length} open` : ""}</span>
+      <Stage testId="territory-stage" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <div>
+            <p className="text-sm text-muted-foreground">Territory atlas</p>
+            <h2 className="font-display text-2xl leading-8">Who covers where, worldwide</h2>
           </div>
-        ))}
-      </div>
+          <p className="max-w-lg text-sm text-muted-foreground">
+            {atlas.as_of ? <>Current as of <b className="font-medium text-foreground">{new Date(`${atlas.as_of}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</b>. </> : null}
+            Routing uses exactly this table: named account first, then US state, then country, then the region lead.
+            {atlas.gvp ? <> Questions on an account or state: {atlas.gvp.name}, {atlas.gvp.title}.</> : null}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
+          {atlas.regions.map((r) => (
+            <div key={r.key} className="grid content-start border-t border-line/15 pt-3">
+              <span className="text-sm text-muted-foreground">{r.label}</span>
+              <span className="font-display text-lg leading-6">{r.lead || "No lead"}</span>
+              <span className="text-sm text-muted-foreground">{r.people.filter((p) => ["vp", "ae", "named"].includes(p.role)).length} carrying accounts{r.open_seats.length ? `, ${r.open_seats.length} open` : ""}</span>
+            </div>
+          ))}
+        </div>
+        {usa && (
+          <div>
+            <h3 className="font-display text-lg leading-6">United States by state</h3>
+            <p className="mb-4 mt-0.5 text-sm text-muted-foreground">Each tile is a state, colored by the rep who owns it. Grey is an open seat covered for now. Click a rep to light up their states.</p>
+            <UsMap usa={usa} focus={focus} setFocus={setFocus} />
+          </div>
+        )}
+      </Stage>
+
+      {atlas.warnings.length > 0 && <Warnings items={atlas.warnings} />}
 
       {usa && (
-        <Panel title="United States by state" sub="Each tile is a state, colored by the rep who owns it. Grey is an open seat covered for now. Click a rep to light up their states.">
-          <UsMap usa={usa} focus={focus} setFocus={setFocus} />
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-dashed border-line/15 p-3.5">
-              <p className="mb-2 font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">Leads, named accounts and overlay</p>
+        <Panel title="United States" sub={usa.lead ? `Lead: ${usa.lead}` : "No lead"}>
+          <div className="grid gap-8 md:grid-cols-2">
+            <div className="min-w-0">
+              <p className="mb-2 font-medium">Leads, named accounts and overlay</p>
               <ul className="grid gap-3">{usaOthers.filter((p) => p.role !== "bdr").map((p) => <Person key={p.name} p={p} onPickOwner={onPickOwner} />)}</ul>
             </div>
-            <div className="rounded-xl border border-dashed border-line/15 p-3.5">
-              <p className="mb-2 font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">BDR coverage</p>
+            <div className="min-w-0">
+              <p className="mb-2 font-medium">BDR coverage</p>
               <ul className="grid gap-2 text-sm">
                 {atlas.bdrs.map((b) => (
                   <li key={b.name}><UserRound className="mr-1.5 inline h-3.5 w-3.5 text-muted-foreground" /><b className="font-medium">{b.name}</b>{b.title ? ` (${b.title.toLowerCase()})` : ""}: {b.supports?.length ? b.supports.join(", ") : [b.region, ...(b.also || [])].join(" and ")}</li>

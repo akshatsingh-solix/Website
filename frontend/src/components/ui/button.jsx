@@ -44,6 +44,8 @@ const Button = React.forwardRef(({ className, variant, size, asChild = false, ..
   const Comp = asChild ? Slot : "button"
   return (
     <Comp
+      // Lets MarkHub (html.admin-ui) give the same buttons its own shape; the public site doesn't read these.
+      data-btn={variant || "default"} data-size={size || "default"}
       className={cn(buttonVariants({ variant, size, className }))}
       ref={ref}
       {...props} />

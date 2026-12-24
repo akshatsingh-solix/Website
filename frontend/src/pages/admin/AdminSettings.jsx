@@ -17,19 +17,15 @@ import { useAdmin } from "@/components/admin/AdminAuth";
 import { AccessCard } from "@/components/admin/AccessCard";
 import { StorageCard } from "@/components/admin/StorageCard";
 import { InternalTrafficCard } from "@/components/admin/InternalTraffic";
+import { StageHead } from "@/components/admin/Stage";
 
-const STATUS = { sent: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10", failed: "text-red-300 border-red-500/30 bg-red-500/10", skipped: "text-amber-300 border-amber-500/30 bg-amber-500/10" };
+const STATUS = { sent: "bg-[var(--t-green)]", failed: "bg-[var(--t-red)]", skipped: "bg-[var(--t-amber)]" };
 
 const TABS = [
   { key: "account", label: "My account" },
   { key: "team", label: "Team" },
   { key: "workspace", label: "Workspace" },
 ];
-const TITLES = {
-  account: "Your profile, password and sign-in.",
-  team: "People, access and the sales roster.",
-  workspace: "Lead scoring, lead alerts and internal traffic.",
-};
 
 /** The sales alert inbox and its recent deliveries. */
 function AlertInbox() {
@@ -89,8 +85,8 @@ function AlertInbox() {
             {log.map((n) => (
               <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm" data-testid="admin-notification-row">
                 <div className="flex items-center gap-3">
-                  <span className={cn("rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]", STATUS[n.status] || STATUS.skipped)}>{n.status}</span>
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{n.type}</span>
+                  <span className="inline-flex w-20 items-center gap-2"><i className={cn("h-2 w-2 rounded-full", STATUS[n.status] || STATUS.skipped)} />{n.status[0].toUpperCase() + n.status.slice(1)}</span>
+                  <span className="capitalize text-muted-foreground">{n.type}</span>
                   <span className="text-muted-foreground">{n.lead_email}</span>
                 </div>
                 <div className="text-right text-xs text-muted-foreground">
@@ -123,20 +119,15 @@ export default function AdminSettings() {
 
   return (
     <div data-testid="admin-settings-page">
-      <p className="eyebrow mb-2">Settings</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">{TITLES[tab]}</h1>
-
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        {tabs.length > 1 && <Segmented layoutId="settings-tab" value={tab} onChange={setTab} options={tabs} testIdPrefix="settings" />}
-        {user?.owner && (
-          <Link to="/admin/owner" className="inline-flex items-center gap-1.5 text-sm text-primary-ink hover:underline" data-testid="settings-owner-link">
-            <ShieldCheck className="h-4 w-4" strokeWidth={1.5} /> Owner console
-          </Link>
-        )}
-      </div>
+      <StageHead title="Settings" sub="People, access and the sales roster."
+        actions={user?.owner && (
+          <Button asChild variant="outline" size="sm"><Link to="/admin/owner" data-testid="settings-owner-link"><ShieldCheck strokeWidth={1.5} /> Owner console</Link></Button>
+        )}>
+        {tabs.length > 1 && <div className="mt-5"><Segmented layoutId="settings-tab" label="Settings sections" value={tab} onChange={setTab} options={tabs} testIdPrefix="settings" /></div>}
+      </StageHead>
 
       {tab === "account" && (
-        <div className="mt-8 space-y-6" data-testid="settings-account">
+        <div className="space-y-6" data-testid="settings-account">
           <ProfileCard />
           <PasswordCard />
           <SecurityCard />
@@ -144,7 +135,7 @@ export default function AdminSettings() {
       )}
 
       {tab === "team" && (
-        <div className="mt-8 space-y-6" data-testid="settings-team">
+        <div className="space-y-6" data-testid="settings-team">
           <UsersCard />
           {hasCore(user, "access") && <AccessCard />}
           <SalesPeople />
@@ -152,7 +143,7 @@ export default function AdminSettings() {
       )}
 
       {tab === "workspace" && (
-        <div className="mt-8 space-y-6" data-testid="settings-workspace">
+        <div className="space-y-6" data-testid="settings-workspace">
           <ScoringCard />
           <AlertInbox />
           <InternalTrafficCard />

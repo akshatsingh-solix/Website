@@ -364,7 +364,7 @@ const Quotas = () => {
 const RULES = [
   ["approval_discount_pct", "Discount that needs approval (%)", 0, 100, 15, "A deal whose lines are discounted by more than this asks a manager to approve."],
   ["no_touch_days", "No activity for (days)", 1, 365, 14, "An open deal with nothing logged for this long shows as untouched."],
-  ["stalled_days", "Stuck in a stage for (days)", 7, 1000, 30, "An open deal in the same stage for this long shows as stalled."],
+  ["stalled_days", "Stuck in a stage for (days)", 7, 1000, 120, "An open deal in the same stage for this long shows as stalled."],
 ];
 
 const Rules = () => {

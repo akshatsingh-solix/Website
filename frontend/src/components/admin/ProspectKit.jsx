@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { addOpenerExample, deleteOpenerExample, fetchOpenerStyle, formatApiError, saveOpenerStyle } from "@/lib/adminApi";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { Badge, Panel, canAccess, fmtDate } from "@/components/admin/kit";
-import { CountUp, GrowBar } from "@/components/admin/motion";
+import { CountUp, EASE } from "@/components/admin/motion";
 import { cn } from "@/lib/utils";
 
 const GRADE_TONE = {
@@ -28,10 +28,10 @@ export const MaybeInCrm = ({ match }) => (match ? <Badge className="border-amber
 export function WhyNowLine({ prospect }) {
   if (!prospect) return null;
   return (
-    <p className="mt-1.5 text-sm" data-testid="why-now">
+    <span className="block text-sm" data-testid="why-now">
       <span className="text-foreground">{prospect.why_now}</span>
       <span className="text-muted-foreground">{prospect.product_label && <> · Lead with {prospect.product_label}</>}{prospect.who?.[0] && <> · Ask for the {prospect.who[0]}</>}</span>
-    </p>
+    </span>
   );
 }
 
@@ -45,57 +45,31 @@ export function ScopeSwitch({ scope, onChange, discovery }) {
   // "known" is the older name for every CRM account; links that use it still work.
   const shown = [...SCOPES.filter(([k]) => k !== "aside" || counts.aside > 0 || scope === "aside"), ...(scope === "known" ? [["known", "In the CRM", "In both, and CRM only"]] : [])];
   return (
-    <div className="inline-flex flex-wrap rounded-2xl border border-line/15 bg-card p-1" role="group" aria-label="Which accounts" data-testid="radar-scope">
+    <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line/15 p-1" role="group" aria-label="Which accounts" data-testid="radar-scope-switch">
       {shown.map(([k, label, tip]) => (
-        <button key={k} type="button" title={tip} aria-pressed={scope === k} onClick={() => onChange(k)} className={cn("relative rounded-xl px-4 py-2 text-sm transition-colors", scope === k ? "text-white" : "text-muted-foreground hover:text-foreground")}>
-          {scope === k && <motion.span layoutId={reduce ? undefined : "radar-scope-pill"} className="absolute inset-0 rounded-xl bg-primary" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
-          <span className="relative">{label}{counts[k] != null && <CountUp value={counts[k]} className="ml-2 font-mono text-xs opacity-80" />}</span>
+        <button key={k} type="button" title={tip} aria-pressed={scope === k} onClick={() => onChange(k)} className={cn("relative min-h-[28px] shrink-0 whitespace-nowrap rounded-lg px-3 text-sm transition-colors [@media(pointer:coarse)]:min-h-[40px]", scope === k ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          {scope === k && <motion.span layoutId={reduce ? undefined : "radar-scope-pill"} className="absolute inset-0 rounded-lg bg-line/15" transition={{ duration: 0.35, ease: EASE }} />}
+          <span className="relative">{label}{counts[k] != null && <CountUp value={counts[k]} className="ml-2 text-[13px] opacity-70" />}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/** What Radar found, by quality, reason and source. Every number filters the list below. */
-export function DiscoveryPanel({ discovery, filters, setParam }) {
+/** Where the new prospects came from, and how many sizes are known. Each source filters the list. */
+export function FoundThrough({ discovery, filters, setParam }) {
   if (!discovery) return null;
-  const toggle = (k, v) => setParam({ [k]: filters[k] === v ? "" : v });
-  const tile = "rounded-2xl border bg-card p-4 text-left transition-colors";
-  const max = Math.max(1, ...discovery.hypotheses.map((h) => h.count));
   return (
-    <div className="grid gap-6 lg:grid-cols-12" data-testid="radar-discovery">
-      <div className="grid content-start gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-        {[["A", "Contact now", "A named system and a fresh source"], ["B", "Check one thing first", "Promising, something still open"], ["C", "Watch", "Early or thin evidence"], ["D-", "Weak or no recent event", "Found by Radar, nothing fresh to call about"]].map(([g, label, sub]) => (
-          <button key={g} type="button" onClick={() => toggle("grade", g)} className={cn(tile, "flex items-center justify-between gap-3", filters.grade === g ? "border-primary" : "border-line/10 hover:border-line/30")}>
-            <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">{g.length === 1 ? `Grade ${g} · ` : ""}{sub}</span></span>
-            <CountUp value={[...g].reduce((n, x) => n + (discovery.grades[x] || 0), 0)} className="font-display text-3xl" />
-          </button>
-        ))}
-        <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-1">
-          {discovery.new_7d} found in the last 7 days. Size known for {discovery.size_known} of {discovery.prospects}: {discovery.segments.enterprise} enterprise, {discovery.segments.mid_market} mid-market, {discovery.segments.smb} small. The daily run looks up the rest.
-        </p>
-      </div>
-      <Panel title="Why now" sub="The event that makes each company worth a call. Click one to see its companies." className="lg:col-span-7">
-        <ul className="space-y-2">
-          {discovery.hypotheses.slice(0, 10).map((h) => (
-            <li key={h.key}>
-              <button type="button" onClick={() => toggle("hypothesis", h.key)} aria-pressed={filters.hypothesis === h.key} className={cn("grid w-full grid-cols-[minmax(130px,240px)_1fr_auto] items-center gap-3 text-left text-sm", filters.hypothesis === h.key && "text-teal")}>
-                <span className="truncate" title={h.label}>{h.label}</span>
-                <GrowBar value={(h.count / max) * 100} />
-                <span className="font-mono text-xs tabular-nums">{h.count}</span>
-              </button>
-            </li>
+    <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground" data-testid="radar-discovery">
+      <p>{discovery.new_7d} found in the last 7 days. Size known for {discovery.size_known} of {discovery.prospects}: {discovery.segments.enterprise} enterprise, {discovery.segments.mid_market} mid-market, {discovery.segments.smb} small. The daily run looks up the rest.</p>
+      {discovery.sources.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2">Found through
+          {discovery.sources.slice(0, 6).map((s) => (
+            <button key={s.key} type="button" aria-pressed={filters.found_by === s.key} onClick={() => setParam({ found_by: filters.found_by === s.key ? "" : s.key })} title={`${s.good} of them are grade A or B`} className={cn("rounded-md px-2 py-0.5 transition-colors [@media(pointer:coarse)]:min-h-[44px]", filters.found_by === s.key ? "bg-foreground text-background" : "bg-line/[0.06] text-foreground hover:bg-line/10")}>{s.label} <span className="tabular-nums opacity-70">{s.found}</span></button>
           ))}
-          {!discovery.hypotheses.length && <li className="text-sm text-muted-foreground">{discovery.prospects ? "None of these companies has a recent event yet. They are listed below, and the daily run keeps checking them." : "Nothing found yet. New companies arrive with the daily run; an admin can also press Run now."}</li>}
-        </ul>
-        {discovery.sources.length > 0 && (
-          <p className="mt-4 flex flex-wrap gap-2 border-t border-line/10 pt-3 text-xs text-muted-foreground">Found through
-            {discovery.sources.slice(0, 6).map((s) => (
-              <button key={s.key} type="button" onClick={() => toggle("found_by", s.key)} title={`${s.good} of them are grade A or B`} className={cn("rounded-full border px-2 py-0.5", filters.found_by === s.key ? "border-primary text-foreground" : "border-line/15 hover:text-foreground")}>{s.label} {s.found}</button>
-            ))}
-          </p>
-        )}
-      </Panel>
+        </p>
+      )}
+      {!discovery.hypotheses.length && <p>{discovery.prospects ? "None of these companies has a recent event yet. They are listed below, and the daily run keeps checking them." : "Nothing found yet. New companies arrive with the daily run; an admin can also press Run now."}</p>}
     </div>
   );
 }

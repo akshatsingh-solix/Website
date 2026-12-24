@@ -6,7 +6,8 @@ import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MarkHubLockup, useMarkHubChrome } from "@/components/admin/MarkHubBrand";
+import { SignInFrame } from "@/components/admin/SignInFrame";
+import { useMarkHubChrome } from "@/components/admin/MarkHubBrand";
 import { formatApiError, resetPassword } from "@/lib/adminApi";
 
 export default function AdminResetPassword() {
@@ -26,43 +27,38 @@ export default function AdminResetPassword() {
     setBusy(true);
     try { setDone(await resetPassword(token, pw)); } catch (err) { setError(formatApiError(err)); } finally { setBusy(false); }
   };
-  const cls = "h-11 rounded-xl border-line/15 bg-background/60 px-4";
+  const cls = "h-11 text-[15px]";
   return (
-    <div className="relative grid min-h-screen place-items-center px-4 text-foreground" data-testid="admin-reset-page">
-      <div className="w-full max-w-md">
-        <div className="mb-8"><MarkHubLockup /></div>
-        <div className="admin-glass rounded-3xl p-8 sm:p-10">
+    <SignInFrame testId="admin-reset-page">
           {done ? (
             <div className="space-y-4" data-testid="admin-reset-done">
-              <p className="flex items-center gap-2 text-lg font-medium"><CheckCircle2 className="h-5 w-5 text-teal" /> Password changed</p>
+              <p className="flex items-center gap-2 text-lg font-medium"><CheckCircle2 className="h-5 w-5 text-[var(--t-green)]" /> Password changed</p>
               <p className="text-sm text-muted-foreground">Every device that was signed in has been signed out.{done.two_step ? " You'll still need a code from your authenticator app." : ""}</p>
-              <Button asChild className="w-full rounded-full"><Link to="/admin/login">Sign in <ArrowRight /></Link></Button>
+              <Button asChild className="h-11 w-full"><Link to="/admin/login">Sign in <ArrowRight /></Link></Button>
             </div>
           ) : !token ? (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">This page needs the link from your reset email. Ask for a new one on the sign-in page.</p>
-              <Button asChild variant="outline" className="w-full rounded-full"><Link to="/admin/login">Back to sign in</Link></Button>
+              <Button asChild variant="outline" className="h-11 w-full"><Link to="/admin/login">Back to sign in</Link></Button>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-5">
-              <h1 className="font-display text-2xl font-medium">Choose a new password</h1>
+              <h1 className="font-display text-[28px] leading-9">Choose a new password</h1>
               <div className="space-y-2">
-                <Label htmlFor="new-pw" className="text-xs uppercase tracking-[0.12em] text-muted-foreground">New password</Label>
+                <Label htmlFor="new-pw" className="text-sm font-normal text-foreground">New password</Label>
                 <Input id="new-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className={cls} required data-testid="admin-reset-password" />
-                <p className={`text-xs ${strong ? "text-teal" : "text-muted-foreground"}`}>At least 10 characters, with letters and numbers.</p>
+                <p className={`text-sm ${strong ? "text-[var(--t-green)]" : "text-muted-foreground"}`}>At least 10 characters, with letters and numbers.</p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="new-pw2" className="text-xs uppercase tracking-[0.12em] text-muted-foreground">Type it again</Label>
+                <Label htmlFor="new-pw2" className="text-sm font-normal text-foreground">Type it again</Label>
                 <Input id="new-pw2" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} className={cls} required data-testid="admin-reset-password2" />
               </div>
               {error && <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-              <Button type="submit" className="w-full rounded-full" disabled={busy || !strong} data-testid="admin-reset-submit">
+              <Button type="submit" className="h-11 w-full" disabled={busy || !strong} data-testid="admin-reset-submit">
                 {busy ? <Loader2 className="animate-spin" /> : <>Set new password <ArrowRight /></>}
               </Button>
             </form>
           )}
-        </div>
-      </div>
-    </div>
+    </SignInFrame>
   );
 }

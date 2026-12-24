@@ -55,10 +55,9 @@ export const FreshTag = ({ fresh }) =>
   fresh === "new" ? <Badge className="border-sky-400/50 bg-sky-400/15 text-sky-200">New</Badge> : fresh === "updated" ? <Badge className="border-violet-400/50 bg-violet-400/15 text-violet-200">Updated</Badge> : null;
 export const DiveBadge = ({ score, verdictClass }) =>
   score === null || score === undefined ? null : (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px]", verdictClass === "ready" ? "border-emerald-400/40 text-emerald-200" : verdictClass === "more" ? "border-amber-400/40 text-amber-200" : "border-line/15 text-muted-foreground")}
-      title="Master Prospector deep dive score (6+ is ready for outreach)">
-      <b className="font-mono tabular-nums">{score}</b>/10 deep dive
-    </span>
+    <Badge className={verdictClass === "ready" ? "text-emerald-200" : verdictClass === "more" ? "text-amber-200" : "text-muted-foreground"} title="Master Prospector deep dive score (6+ is ready for outreach)">
+      Deep dive {score}/10
+    </Badge>
   );
 
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -101,11 +100,7 @@ export const SCORE_PART_LABELS = {
 };
 
 // The one thing to do next on an account (radar_model.next_action).
-export const NextStep = ({ action, className }) => (action ? (
-  <span className={`inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200 ${className || ""}`} title={action.why}>
-    Next: {action.label}
-  </span>
-) : null);
+export const NextStep = ({ action, className }) => (action ? <Badge className={cn("text-amber-200", className)} title={action.why}>Next: {action.label}</Badge> : null);
 
 // Twelve weekly counts as a tiny line (competitor trend).
 export const Sparkline = ({ counts, className }) => {

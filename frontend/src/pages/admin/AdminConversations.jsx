@@ -5,12 +5,13 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Badge, ago, fmtDateTime, hasCore, inputCls, useCan, useLiveRefresh } from "@/components/admin/kit";
+import { Badge, ago, fmtDateTime, hasCore, inputCls, useCan, useLiveRefresh, readsChats } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { InternalBadge, InternalToggle, InternalViewNote } from "@/components/admin/InternalTraffic";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Segmented } from "@/components/admin/motion";
 import { SolControlTab, SolKnowledgeTab, SolQualityTab } from "@/components/admin/SolControl";
 import { fetchChat, fetchChats, fetchSolConfig, fetchSolProfile, formatApiError, setChatInternal } from "@/lib/adminApi";
+import { StageHead } from "@/components/admin/Stage";
 
 const PAGE_SIZE = 25;
 const LEAD_LABEL = { demo: "Demo booked", contact: "Expert question", chat: "Contact shared" };
@@ -169,27 +170,23 @@ export default function AdminConversations() {
   const { user } = useAdmin();
   // Sol's AI models are the owner's (or an admin's the owner shared AI tools with): others don't see Control.
   const control = user?.role === "admin" && hasCore(user, "ai_tools");
+  const chats = readsChats(user);
   // ?tab=control opens a tab directly (the "Sol for CRM is not ready" card links here).
   const [tab, setTab] = useState(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    return ["conversations", "knowledge", "quality", ...(control ? ["control"] : [])].includes(t) ? t : "conversations";
+    const mine = [...(chats ? ["conversations"] : []), "knowledge", "quality", ...(control ? ["control"] : [])];
+    return mine.includes(t) ? t : mine[0];
   });
   return (
     <div data-testid="admin-conversations-page">
-      <p className="eyebrow mb-2">Sol concierge</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">What visitors ask Sol, and how it answers.</h1>
-      <Tabs value={tab} onValueChange={setTab} className="mt-6">
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="conversations">Conversations</TabsTrigger>
-          {control && <TabsTrigger value="control" data-testid="sol-tab-control">Control</TabsTrigger>}
-          <TabsTrigger value="knowledge" data-testid="sol-tab-knowledge">Knowledge</TabsTrigger>
-          <TabsTrigger value="quality" data-testid="sol-tab-quality">Quality</TabsTrigger>
-        </TabsList>
-        <TabsContent value="conversations"><ConversationsTab /></TabsContent>
-        <TabsContent value="control" className="mt-4">{tab === "control" && control && <SolControlTab />}</TabsContent>
-        <TabsContent value="knowledge" className="mt-4">{tab === "knowledge" && <SolKnowledgeTab />}</TabsContent>
-        <TabsContent value="quality" className="mt-4">{tab === "quality" && <SolQualityTab />}</TabsContent>
-      </Tabs>
+      <StageHead title="Sol chats" sub="What visitors ask Sol, and how it answers.">
+        <div className="mt-5"><Segmented layoutId="sol-tab" label="Sol sections" value={tab} onChange={setTab} testIdPrefix="sol-tab"
+          options={[chats && { key: "conversations", label: "Conversations" }, control && { key: "control", label: "Control" }, { key: "knowledge", label: "Knowledge" }, { key: "quality", label: "Quality" }].filter(Boolean)} /></div>
+      </StageHead>
+      {tab === "conversations" && chats && <ConversationsTab />}
+      {tab === "control" && control && <SolControlTab />}
+      {tab === "knowledge" && <SolKnowledgeTab />}
+      {tab === "quality" && <SolQualityTab />}
     </div>
   );
 }

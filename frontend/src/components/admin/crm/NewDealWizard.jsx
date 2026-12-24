@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createCrmCompany, createCrmDeal, fetchCrmDeals, fetchCrmSearch, formatApiError } from "@/lib/adminApi";
-import { inputCls, selectCls } from "@/components/admin/kit";
+import { inputCls, productName, selectCls } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { money, pct } from "@/components/admin/crmKit";
 import {
@@ -32,8 +32,8 @@ const findLikeDeals = async (account, name) => {
     && (norm(d.name) === norm(name) || (key.length && key.filter((w) => norm(d.name).includes(w)).length >= Math.min(2, key.length)))).slice(0, 5);
 };
 
-const InlineAccount = ({ onCreated }) => {
-  const [f, setF] = useState({ name: "", country: "", domain: "" });
+const InlineAccount = ({ onCreated, start }) => {
+  const [f, setF] = useState({ name: "", country: "", domain: "", ...start });
   const [dups, setDups] = useState(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -46,7 +46,7 @@ const InlineAccount = ({ onCreated }) => {
   };
   return (
     <div className="mt-3 grid gap-2 rounded-xl border border-line/10 p-3">
-      <p className="text-xs text-muted-foreground">Not in the list? Add the account.</p>
+      <p className="text-xs text-muted-foreground">{start ? "Not in the Sales CRM yet. Check these details, then add the account." : "Not in the list? Add the account."}</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <Input className={inputCls} placeholder="Account name" value={f.name} onChange={(e) => { setF({ ...f, name: e.target.value }); setDups(null); }} />
         <Input className={inputCls} placeholder="Country" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} />
@@ -78,7 +78,7 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
 
   useEffect(() => {
     if (!open) return;
-    setStep(prefill?.account ? 1 : 0);
+    setStep(prefill?.account ? (prefill.contact ? 2 : 1) : 0);
     setAccount(prefill?.account || null);
     setContact(prefill?.contact || null);
     setLines([]);
@@ -117,6 +117,7 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
     setBusy(true);
     try {
       const body = {
+        ...(prefill?.lead ? { lead_id: prefill.lead.id } : {}),
         name: f.name.trim(), company_id: account.id, primary_contact_id: contact.id, pipeline: f.pipeline, stage: f.stage, lines: lines.map(fromDraft),
         ...(f.close_date ? { close_date: f.close_date } : {}), ...(f.owner ? { owner: f.owner } : {}), ...(f.next_step.trim() ? { next_step: f.next_step.trim() } : {}),
         ...(f.notes.trim() ? { note: f.notes.trim() } : {}), ...(f.forecast_category ? { forecast_category: f.forecast_category } : {}),
@@ -140,6 +141,11 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
           <DialogTitle className="font-display">New deal</DialogTitle>
           <DialogDescription>On an account, with the person you are talking to and a value for each product.</DialogDescription>
         </DialogHeader>
+        {prefill?.lead && (
+          <p className="rounded-xl border border-line/10 bg-card px-3 py-2 text-sm" data-testid="crm-wizard-lead">
+            From the lead {prefill.lead.name || prefill.lead.email}{prefill.lead.product ? `, interested in ${productName(prefill.lead.product)}` : ""}. The lead's stage will follow this deal.
+          </p>
+        )}
         <ol className="flex flex-wrap gap-1" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li key={s}>
@@ -157,13 +163,13 @@ export const NewDealWizard = ({ open, onOpenChange, prefill }) => {
             <div>
               <p className="mb-2 text-sm">Which account is the deal with?</p>
               <AccountPicker value={account} onChange={(a) => { setAccount(a); setContact(null); if (a) setStep(1); }} autoFocus testId="crm-wizard-account" />
-              {!account && <InlineAccount onCreated={(a) => { setAccount(a); setStep(1); }} />}
+              {!account && <InlineAccount key={prefill?.lead?.id || "new"} start={prefill?.newAccount} onCreated={(a) => { setAccount(a); setStep(1); }} />}
             </div>
           )}
           {step === 1 && account && (
             <div>
               <p className="mb-2 text-sm">Who is the primary contact at {account.name}?</p>
-              <ContactPicker account={account} value={contact} onChange={(c) => { setContact(c); if (c) setStep(2); }} testId="crm-wizard-contact" />
+              <ContactPicker account={account} value={contact} start={contact ? undefined : prefill?.newContact} onChange={(c) => { setContact(c); if (c) setStep(2); }} testId="crm-wizard-contact" />
             </div>
           )}
           {step === 2 && (

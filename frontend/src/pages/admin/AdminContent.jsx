@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { archiveContent, fetchContentList, formatApiError, importBuiltin, publishContent, publishImported, restoreImportedDates, unpublishContent } from "@/lib/adminApi";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Badge, ago, fmtDate, fmtDateTime, selectCls, useCan } from "@/components/admin/kit";
+import { ago, fmtDate, fmtDateTime, selectCls, useCan } from "@/components/admin/kit";
+import { Segmented } from "@/components/admin/motion";
+import { Stage, StageHead } from "@/components/admin/Stage";
 
 export const TYPE_LABELS = {
   blog: "Blog", whitepaper: "White paper", datasheet: "Datasheet", casestudy: "Case study", ebook: "eBook", webinar: "Webinar",
@@ -59,12 +61,12 @@ function BuiltinDialog({ open, onOpenChange, onDone }) {
           <div className="max-h-[42vh] space-y-4 overflow-y-auto pr-1 text-sm">
             {[["Resources and articles", data.resources], ["Press releases", data.press]].map(([label, rows]) => (
               <div key={label}>
-                <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{label} · {rows.length}</p>
+                <p className="mb-2 font-mono text-[13px] uppercase tracking-[0.16em] text-muted-foreground">{label} · {rows.length}</p>
                 <ul className="divide-y divide-line/5 rounded-xl border border-line/10">
                   {rows.map((r) => (
                     <li key={r.slug} className="flex items-center justify-between gap-3 px-3 py-2">
                       <span className="truncate">{r.title}</span>
-                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{TYPE_LABELS[r.type] || r.type} · {r.date || "—"}</span>
+                      <span className="shrink-0 font-mono text-[13px] text-muted-foreground">{TYPE_LABELS[r.type] || r.type} · {r.date || "—"}</span>
                     </li>
                   ))}
                 </ul>
@@ -88,18 +90,41 @@ function BuiltinDialog({ open, onOpenChange, onDone }) {
 // status still says "scheduled": show it as published.
 const liveStatus = (c) => (c.status === "scheduled" && c.publish_at && new Date(c.publish_at).getTime() <= Date.now() ? "published" : c.status);
 
-const STATUS_TONE = {
-  draft: "border-line/15 bg-line/5 text-muted-foreground",
-  scheduled: "border-amber-400/40 bg-amber-400/10 text-amber-200",
-  published: "border-emerald-400/40 bg-emerald-400/10 text-emerald-200",
-  archived: "border-line/15 bg-line/5 text-muted-foreground",
-};
+const STATUS_DOT = { draft: "bg-[var(--t-amber)]", scheduled: "bg-[var(--s1)]", published: "bg-[var(--t-green)]", archived: "bg-[var(--s-mute)]" };
+const STATUS_NAME = { draft: "Draft", scheduled: "Scheduled", published: "Published", archived: "Archived" };
 const TABS = [
   { key: "all", label: "All" }, { key: "published", label: "Published" }, { key: "scheduled", label: "Scheduled" },
   { key: "draft", label: "Drafts" }, { key: "archived", label: "Archived" },
 ];
 
-export const StatusBadge = ({ status }) => <Badge className={STATUS_TONE[status] || STATUS_TONE.draft} testId={`content-status-${status}`}>{status}</Badge>;
+export const StatusBadge = ({ status }) => (
+  <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm" data-testid={`content-status-${status}`}><i className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[status] || STATUS_DOT.draft)} />{STATUS_NAME[status] || status}</span>
+);
+
+/** What goes live next, soonest first: the one thing a content editor checks on opening the page. */
+const GoingLive = ({ items }) => {
+  const [first, ...rest] = items;
+  if (!first) return null;
+  const line = (c) => `${TYPE_LABELS[c.type] || c.type}, ${fmtDateTime(c.publish_at)}`;
+  return (
+    <Stage testId="content-going-live" className="border-t border-line/10 pt-5">
+      <div className="flex flex-wrap items-start gap-x-16 gap-y-5">
+        <Link to={`/admin/content/${first.id}`} className="group min-w-0 max-w-2xl">
+          <span className="text-sm text-muted-foreground">Scheduled</span>
+          <span className="block font-display text-2xl leading-8 underline-offset-4 group-hover:underline">{first.title}</span>
+          <span className="text-sm text-muted-foreground">{line(first)}</span>
+        </Link>
+        {rest.slice(0, 2).map((c, i) => (
+          <Link key={c.id} to={`/admin/content/${c.id}`} className="group min-w-0 max-w-sm">
+            <span className="text-sm text-muted-foreground">{i ? "After that" : "Then"}</span>
+            <span className="block leading-6 underline-offset-4 group-hover:underline">{c.title}</span>
+            <span className="text-sm text-muted-foreground">{line(c)}</span>
+          </Link>
+        ))}
+      </div>
+    </Stage>
+  );
+};
 
 const PAGE_SIZE = 25;
 
@@ -139,6 +164,10 @@ export default function AdminContent() {
   }, [status, type, origin, query, page]);
 
   useEffect(() => { load(); }, [load]);
+  const [next, setNext] = useState([]);
+  useEffect(() => { // again after every change to the list, so the stage never shows something already moved
+    fetchContentList({ status: "scheduled", page_size: 100 }).then((d) => setNext((d.items || []).filter((c) => new Date(c.publish_at).getTime() > Date.now()).sort((a, b) => new Date(a.publish_at) - new Date(b.publish_at)))).catch(() => {});
+  }, [data]);
 
   // Publish / unpublish / archive update the row in place instead of reloading the list.
   const act = async (item, fn, msg) => {
@@ -180,35 +209,24 @@ export default function AdminContent() {
 
   return (
     <div data-testid="admin-content-page">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="eyebrow mb-2">Content</p>
-          <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Publish straight to the website.</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Blogs, white papers, datasheets, case studies, webinars, press releases and marketing material, including the site's original content and anything migrated from your old website. Published items appear on the site within about a minute, and each item's product tags feed lead scoring.</p>
-        </div>
-        {can("editContent") && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setBuiltinOpen(true)} data-testid="content-builtin"><History /> Manage original site content</Button>
-            <Button asChild variant="outline"><Link to="/admin/migrate"><Globe2 /> Migrate a website</Link></Button>
-            <Button onClick={() => navigate("/admin/content/new")} data-testid="content-new"><Plus /> New content</Button>
-          </div>
-        )}
-      </div>
+      <StageHead title="Content" sub="Publish straight to the website. Published items appear on the site within about a minute, and each item's product tags feed lead scoring."
+        actions={can("editContent") && <>
+          <Button variant="outline" onClick={() => setBuiltinOpen(true)} data-testid="content-builtin"><History /> Manage original site content</Button>
+          <Button asChild variant="outline"><Link to="/admin/migrate"><Globe2 /> Migrate a website</Link></Button>
+          <Button className="mh-lime" onClick={() => navigate("/admin/content/new")} data-testid="content-new"><Plus /> New content</Button>
+        </>} />
+      <GoingLive items={next} />
 
-      <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line/10 bg-card/60 p-3">
-        <div className="flex flex-wrap gap-1" role="tablist">
-          {TABS.map((t) => (
-            <button key={t.key} role="tab" aria-selected={status === t.key} onClick={() => filter(setStatus)(t.key)} className={cn("rounded-full border px-3 py-1.5 text-xs transition-colors", status === t.key ? "border-primary bg-primary text-white" : "border-line/15 text-muted-foreground hover:text-foreground")} data-testid={`content-tab-${t.key}`}>{t.label}</button>
-          ))}
-        </div>
-        <select value={type} onChange={(e) => filter(setType)(e.target.value)} className={cn(selectCls, "h-9 text-xs")} aria-label="Type">
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented layoutId="content-status-tab" label="Status" value={status} onChange={filter(setStatus)} options={TABS} testIdPrefix="content-tab" />
+        <select value={type} onChange={(e) => filter(setType)(e.target.value)} className={selectCls} aria-label="Type">
           <option value="all">All types</option>
           {Object.entries(TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select value={origin} onChange={(e) => filter(setOrigin)(e.target.value)} className={cn(selectCls, "h-9 text-xs")} aria-label="Source" data-testid="content-origin">
+        <select value={origin} onChange={(e) => filter(setOrigin)(e.target.value)} className={selectCls} aria-label="Source" data-testid="content-origin">
           {ORIGINS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
         </select>
-        <div className="relative ml-auto min-w-[220px]">
+        <div className="relative min-w-[220px] max-sm:w-full sm:ml-auto">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles…" className="h-9 border-line/15 bg-background pl-9 text-sm" />
         </div>
@@ -216,13 +234,13 @@ export default function AdminContent() {
 
       <div className="mt-4 overflow-x-auto rounded-2xl border border-line/10 bg-card">
         <table className="w-full min-w-[860px] text-sm" data-testid="content-table">
-          <thead className="border-b border-line/10 text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+          <thead className="border-b border-line/10 text-left text-sm text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-normal">Title</th>
               <th className="px-2 py-3 font-normal">Type</th>
               <th className="px-2 py-3 font-normal">Status</th>
-              <th className="px-2 py-3 font-normal">Views (30d)</th>
-              <th className="px-2 py-3 font-normal">Downloads (30d)</th>
+              <th className="px-2 py-3 text-right font-normal">Views (30d)</th>
+              <th className="px-2 py-3 text-right font-normal">Downloads (30d)</th>
               <th className="px-2 py-3 font-normal" title="Date shown on the website. Migrated drafts show their original date.">Published</th>
               <th className="px-2 py-3 font-normal">Updated</th>
               <th className="px-4 py-3 text-right font-normal">Actions</th>
@@ -239,24 +257,24 @@ export default function AdminContent() {
               <tr key={c.id} className="border-b border-line/5 hover:bg-line/5" data-testid="content-row">
                 <td className="max-w-[360px] px-4 py-3">
                   <Link to={`/admin/content/${c.id}`} className="block truncate font-medium text-foreground hover:text-teal">{c.title}</Link>
-                  <p className="truncate font-mono text-[11px] text-muted-foreground">
+                  <p className="truncate text-[13px] text-muted-foreground">
                     {sitePath(c)}{c.gated ? " · gated" : ""}
-                    {ORIGIN_BADGE[c.origin] && <span className="ml-2 rounded-full border border-teal/30 px-1.5 py-px text-[9px] uppercase tracking-[0.12em] text-teal" title={c.source_url || "Shipped with the website"}>{ORIGIN_BADGE[c.origin]}</span>}
+                    {ORIGIN_BADGE[c.origin] && <span className="ml-2 rounded bg-line/[0.07] px-1.5 py-px" title={c.source_url || "Shipped with the website"}>{ORIGIN_BADGE[c.origin]}</span>}
                   </p>
                 </td>
-                <td className="px-2 py-3 text-xs text-muted-foreground">{TYPE_LABELS[c.type] || c.type}</td>
+                <td className="px-2 py-3 text-sm text-muted-foreground">{TYPE_LABELS[c.type] || c.type}</td>
                 <td className="px-2 py-3">
                   <StatusBadge status={liveStatus(c)} />
                   {liveStatus(c) === "scheduled" && <p className="mt-1 text-[11px] text-muted-foreground">{fmtDateTime(c.publish_at)}</p>}
                 </td>
-                <td className="px-2 py-3 font-mono text-xs">{c.views_30d}</td>
-                <td className="px-2 py-3 font-mono text-xs">{c.downloads_30d}</td>
-                <td className="px-2 py-3 text-xs text-muted-foreground" data-testid="content-published-date">
+                <td className="px-2 py-3 text-right tabular-nums">{c.views_30d}</td>
+                <td className="px-2 py-3 text-right tabular-nums">{c.downloads_30d}</td>
+                <td className="px-2 py-3 text-sm text-muted-foreground" data-testid="content-published-date">
                   {c.status === "draft" || c.status === "archived"
-                    ? (c.original_date ? <span title="Original date on the old website; used when you publish">{fmtDate(c.original_date)}<br /><span className="text-[10px]">original</span></span> : "—")
+                    ? (c.original_date ? <span title="Original date on the old website; used when you publish">{fmtDate(c.original_date)}<br /><span className="text-[13px]">original</span></span> : "—")
                     : fmtDate(c.publish_at)}
                 </td>
-                <td className="px-2 py-3 text-xs text-muted-foreground" title={fmtDateTime(c.updated_at)}>{ago(c.updated_at)}<br /><span className="text-[10px]">{c.updated_by}</span></td>
+                <td className="px-2 py-3 text-sm text-muted-foreground" title={fmtDateTime(c.updated_at)}>{ago(c.updated_at)}<br /><span className="text-[13px]">{c.updated_by}</span></td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
                     {c.live && (
@@ -280,7 +298,7 @@ export default function AdminContent() {
           </tbody>
         </table>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
         <p>
           {data ? <>{data.total ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, data.total)} of ` : ""}{data.total} item{data.total === 1 ? "" : "s"}</> : "Loading…"}
           {data?.origin_counts && ` · ${data.origin_counts.builtin} from the original site · ${data.origin_counts.import} migrated`}

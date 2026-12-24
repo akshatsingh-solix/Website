@@ -8,11 +8,12 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Maximize2, MessageSquarePlus, Minus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { EASE } from "@/components/admin/motion";
 import { canAccess } from "@/components/admin/kit";
 import { SolChat, focusFromPath } from "@/components/admin/crm/SolChat";
 
 const SEEN_KEY = "solix_sol_greeted";
-const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.8 };
+const SPRING = { duration: 0.3, ease: EASE };
 
 /** Questions that fit where the person is. */
 export const suggestionsFor = (path, focus) => {
@@ -33,12 +34,11 @@ export const suggestionsFor = (path, focus) => {
   return ["What needs my attention today?", "How is the quarter tracking against quota?", "Where do I find the forecast?"];
 };
 
-/** The Sol mark: a soft orb with a slow-turning rim. */
-const Orb = ({ size = 40, busy }) => (
-  <span className="relative grid shrink-0 place-items-center rounded-full" style={{ width: size, height: size }} aria-hidden="true">
-    <span className={cn("absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,#0088cf,#14b8a6,#8b7cf6,#ee2424,#0088cf)]", busy ? "animate-[spin_1.6s_linear_infinite]" : "animate-[spin_9s_linear_infinite]")} />
-    <span className="absolute inset-[2px] rounded-full bg-[radial-gradient(120%_120%_at_30%_20%,#1c2b45,#0b1220_70%)]" />
-    <span className="absolute inset-[30%] rounded-full bg-[radial-gradient(circle_at_40%_35%,#ffffff,#9fe8ff_45%,#0088cf_100%)] opacity-90 blur-[0.5px]" />
+/** The Sol mark: a navy disc with a bright core. The rim turns only while Sol is working on an answer. */
+export const Orb = ({ size = 40, busy }) => (
+  <span className="relative grid shrink-0 place-items-center rounded-full bg-[#0d192d] ring-1 ring-inset ring-[#a3b3c8]/40" style={{ width: size, height: size }} aria-hidden="true">
+    {busy && <svg viewBox="0 0 40 40" className="absolute inset-0 motion-safe:animate-spin"><circle cx="20" cy="20" r="18.5" fill="none" stroke="#beee33" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="34 90" /></svg>}
+    <span className="h-[38%] w-[38%] rounded-full bg-[radial-gradient(circle_at_38%_32%,#ffffff,#a9e0fa_45%,#4aa8dc_100%)]" />
   </span>
 );
 
@@ -98,7 +98,7 @@ export const SolDock = ({ pageTitle }) => {
     try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch { /* private mode */ }
     if (seen) return undefined;
     const t1 = setTimeout(() => setGreet(true), 2200);
-    const t2 = setTimeout(() => setGreet(false), 14000);
+    const t2 = setTimeout(() => setGreet(false), 9000);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [allowed, onFullPage]);
   useEffect(() => { if (onFullPage) setOpen(false); }, [onFullPage]);
@@ -116,17 +116,14 @@ export const SolDock = ({ pageTitle }) => {
           animate={open ? { opacity: 1, scale: 1, y: 0, pointerEvents: "auto" } : { opacity: 0, scale: reduce ? 1 : 0.94, y: reduce ? 0 : 16, pointerEvents: "none" }}
           transition={reduce ? { duration: 0.12 } : SPRING}
           style={{ transformOrigin: "bottom right", visibility: open ? "visible" : "hidden" }}
-          className="sol-dock-panel absolute bottom-0 right-0 flex h-full w-full flex-col overflow-hidden border-line/10 bg-background/95 shadow-[0_40px_120px_-30px_rgba(2,8,23,0.55)] backdrop-blur-2xl sm:bottom-[92px] sm:right-6 sm:h-[min(700px,calc(100vh-8.5rem))] sm:w-[440px] sm:rounded-[22px] sm:border"
+          className="sol-dock-panel absolute bottom-0 right-0 flex h-full w-full flex-col overflow-hidden border-line/10 bg-card shadow-[0_24px_64px_-20px_rgb(5_10_20/0.45)] sm:bottom-[92px] sm:right-6 sm:h-[min(700px,calc(100vh-8.5rem))] sm:w-[440px] sm:rounded-[20px] sm:border"
           data-testid="sol-panel"
         >
           <header className="flex items-center gap-3 border-b border-line/[0.07] px-4 py-3">
             <Orb size={30} busy={busy} />
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold leading-tight tracking-tight">Sol</p>
-              <p className="flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
-                <span className="relative inline-flex h-1.5 w-1.5"><span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/60" /><span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400" /></span>
-                Live CRM · {pageTitle || "MarkHub"}
-              </p>
+              <p className="text-[15px] font-medium leading-tight">Sol</p>
+              <p className="truncate text-[13px] leading-[18px] text-muted-foreground">Live CRM, {pageTitle || "MarkHub"}</p>
             </div>
             <button type="button" onClick={() => { setPrompt(null); setChatKey((k) => k + 1); setTimeout(() => inputRef.current?.focus(), 60); }} className="sol-icon-btn" aria-label="New conversation" title="New conversation"><MessageSquarePlus className="h-4 w-4" /></button>
             <Link to="/admin/crm/copilot" onClick={() => setOpen(false)} className="sol-icon-btn" aria-label="Open full page" title="Open full page"><Maximize2 className="h-4 w-4" /></Link>
@@ -143,18 +140,12 @@ export const SolDock = ({ pageTitle }) => {
       <AnimatePresence>
         {greet && !open && (
           <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.98 }} transition={SPRING}
-            className="pointer-events-auto absolute bottom-[96px] right-6 w-[300px] rounded-2xl border border-line/10 bg-background/95 p-4 shadow-[0_24px_70px_-28px_rgba(2,8,23,0.55)] backdrop-blur-xl"
-            style={{ transformOrigin: "bottom right" }} data-testid="sol-greeting"
+            initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={SPRING}
+            className="pointer-events-auto absolute bottom-7 right-[92px] flex items-center gap-1 rounded-xl bg-[#0d192d] py-1 pl-4 pr-1 text-white ring-1 ring-white/15 shadow-[0_12px_32px_-10px_rgb(5_10_20/0.5)] max-sm:max-w-[calc(100vw-116px)]"
+            style={{ transformOrigin: "right center" }} data-testid="sol-greeting"
           >
-            <button type="button" onClick={() => { setGreet(false); try { sessionStorage.setItem(SEEN_KEY, "1"); } catch { /* */ } }} className="absolute right-2.5 top-2.5 rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss"><X className="h-3.5 w-3.5" /></button>
-            <p className="pr-5 text-sm font-medium">Hi{first ? ` ${first}` : ""}, I'm Sol.</p>
-            <p className="mt-1 text-[13px] leading-snug text-muted-foreground">Ask me about your deals, accounts and forecast, or where to find anything in MarkHub.</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {suggestions.slice(0, 2).map((s) => (
-                <button key={s} type="button" onClick={() => show(s)} className="rounded-full border border-line/10 bg-line/[0.03] px-2.5 py-1 text-left text-xs transition-colors hover:bg-line/[0.07]">{s}</button>
-              ))}
-            </div>
+            <button type="button" onClick={() => show()} className="min-h-[40px] min-w-0 truncate text-left text-sm">Hi{first ? ` ${first}` : ""}, I'm Sol. Ask me anything.</button>
+            <button type="button" onClick={() => { setGreet(false); try { sessionStorage.setItem(SEEN_KEY, "1"); } catch { /* */ } }} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#a3b3c8] hover:bg-white/10 hover:text-white" aria-label="Dismiss"><X className="h-3.5 w-3.5" /></button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -172,17 +163,17 @@ export const SolDock = ({ pageTitle }) => {
         <AnimatePresence mode="wait" initial={false}>
           {open ? (
             <motion.span key="x" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.18 }}
-              className="grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-[0_18px_40px_-12px_rgba(2,8,23,0.55)]">
+              className="grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-[0_8px_24px_-6px_rgb(5_10_20/0.45)]">
               <X className="h-5 w-5" />
             </motion.span>
           ) : (
             <motion.span key="orb" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.2 }}
-              className="grid place-items-center rounded-full shadow-[0_18px_44px_-10px_rgba(0,136,207,0.55)]">
+              className="grid place-items-center rounded-full ring-1 ring-white/20 shadow-[0_8px_24px_-6px_rgb(5_10_20/0.45)]">
               <Orb size={56} busy={busy} />
             </motion.span>
           )}
         </AnimatePresence>
-        {unread && !open && <span className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-background bg-primary" aria-label="New answer" />}
+        {unread && !open && <span className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-background bg-[#beee33]" aria-label="New answer" />}
       </motion.button>
     </div>
   );

@@ -20,18 +20,18 @@ export const MarkHubMark = ({ className }) => (
 
 // compact: in the admin header the client's name hides on phones and beside the md-width search box.
 const ClientLogo = ({ compact }) => (
-  <span className="inline-flex items-center gap-2" aria-label="Solix">
-    <SolixMark className="h-7 w-7 shrink-0" />
-    <span className={cn("font-display text-base font-semibold tracking-[0.15em]", compact && "hidden sm:inline md:hidden lg:inline")}>SOLIX</span>
+  <span className="inline-flex items-center gap-1.5" aria-label="Solix">
+    <SolixMark className="h-5 w-5 shrink-0" />
+    <span className={cn("font-display text-[13px] font-semibold tracking-[0.1em]", compact && "hidden sm:inline md:hidden lg:inline")}>SOLIX</span>
   </span>
 );
 
 // Proportions follow the approved lockup: name at 0.78x the symbol, divider at 0.8x.
 export const MarkHubLockup = ({ className, compact = false }) => (
   <span className={cn("flex items-center gap-2.5", className)} data-testid="markhub-lockup">
-    <MarkHubMark className="h-8 w-8 shrink-0" />
-    <span className="font-markhub text-[25px] font-semibold leading-none">MarkHub</span>
-    <span className="h-[26px] w-px bg-current opacity-25" aria-hidden="true" />
+    <MarkHubMark className="h-7 w-7 shrink-0" />
+    <span className="font-markhub text-xl font-semibold leading-none">MarkHub</span>
+    <span className="h-6 w-px bg-current opacity-25" aria-hidden="true" />
     <ClientLogo compact={compact} />
   </span>
 );

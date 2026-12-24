@@ -1,0 +1,266 @@
+/* ---------------------------------------------------------------------------
+ * MarkHub, "stage and sheet": a navy stage holds each screen's one strong
+ * picture, a paper sheet below holds the work. Everything is scoped to
+ * html.admin-ui (set by theme.jsx), and this file loads with the admin code,
+ * so none of it reaches the public site.
+ *
+ * Day (the default) has a light sheet. Night darkens the sheet too. The stage,
+ * the rail and the top bar carry the `dark` class and look the same in both.
+ * ------------------------------------------------------------------------- */
+@import "@fontsource-variable/instrument-sans/wght.css";
+
+html.admin-ui {
+  --face: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --background: 216 33% 97%;
+  --foreground: 218 50% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 218 50% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 218 50% 13%;
+  --primary: 218 50% 13%;
+  --primary-ink: 201 100% 34%;
+  --muted: 212 33% 93%;
+  --muted-foreground: 215 20% 36%;
+  --secondary: 212 33% 93%;
+  --accent: 207 45% 91%;
+  --brand-blue: 201 100% 34%;
+  --border: 213 24% 88%;
+  --input: 213 18% 72%;
+  --ring: 201 100% 34%;
+  --line: 16 28 48;
+  --lime: 78 81% 56%;
+  /* chart series, checked for colour-blind readers on this surface */
+  --s1: #0072ad;
+  --s2: #c96a12;
+  --s3: #0f8a72;
+  --s4: #7a5bc4;
+  --s-mute: #7b8ba0;
+  --s-best: #8fbcd8;
+  --bar-hi: #0072ad;
+  --pace-won: #0072ad;
+  --pace-commit: #5aa9d6;
+  /* tones for text that says good, careful, bad */
+  --t-red: #b02a22;
+  --t-amber: #8f4700;
+  --t-green: #3d6400;
+  --t-sky: #00618f;
+  --t-violet: #5b3fa6;
+  --t-orange: #a1430b;
+  --t-indigo: #3f46a8;
+  color-scheme: light;
+}
+html.admin-ui.dark,
+html.admin-ui .dark {
+  --background: 218 55% 10%;
+  --foreground: 210 40% 97%;
+  --card: 217 44% 15%;
+  --card-foreground: 210 40% 97%;
+  --popover: 217 44% 15%;
+  --popover-foreground: 210 40% 97%;
+  --primary: 201 88% 38%;
+  --primary-ink: 201 78% 68%;
+  --muted: 217 40% 18%;
+  --muted-foreground: 214 25% 71%;
+  --secondary: 217 40% 18%;
+  --accent: 215 38% 24%;
+  --brand-blue: 201 68% 58%;
+  --border: 215 32% 24%;
+  --input: 215 26% 36%;
+  --ring: 78 81% 56%;
+  --line: 214 226 242;
+  --s1: #4aa8dc;
+  --s2: #d98232;
+  --s3: #1ba58a;
+  --s4: #9a7fe0;
+  --s-mute: #8494ab;
+  --s-best: #2f6f98;
+  --bar-hi: #beee33;
+  --pace-won: #beee33;
+  --pace-commit: #4aa8dc;
+  --t-red: #ff9a92;
+  --t-amber: #ffb45c;
+  --t-green: #c9ef63;
+  --t-sky: #8fd0f2;
+  --t-violet: #c4b0fb;
+  --t-orange: #ffa877;
+  --t-indigo: #b3baff;
+  color: hsl(var(--foreground));
+  color-scheme: dark;
+}
+html.admin-ui :is(.mh-stage, .mh-top) { --background: 218 55% 11%; --card: 218 45% 16%; }
+html.admin-ui .mh-rail { --background: 218 57% 8%; }
+
+/* ---- Type ---------------------------------------------------------------- */
+html.admin-ui body {
+  background: hsl(218 55% 11%);
+  font-family: var(--face);
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+html.admin-ui .font-display { font-family: var(--face); font-weight: 500; letter-spacing: -0.012em; }
+html.admin-ui :is(b, strong, .font-semibold, .font-bold) { font-weight: 600; }
+html.admin-ui :is(.tabular-nums, td) { font-variant-numeric: tabular-nums; }
+html.admin-ui dl .font-display, html.admin-ui .font-display .tabular-nums, html.admin-ui .font-display.tabular-nums { font-variant-numeric: normal; }
+html.admin-ui .font-mono:not(kbd):not(code):not(pre) { font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+html.admin-ui .uppercase:not(input) { text-transform: none; letter-spacing: 0; }
+html.admin-ui .eyebrow { font-family: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: hsl(var(--muted-foreground)); }
+/* Nothing smaller than 12px, and small text is never tightened. */
+html.admin-ui .text-xs { font-size: 13px; line-height: 18px; }
+html.admin-ui :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\]) { font-size: 12px; line-height: 16px; }
+html.admin-ui ::selection { background: rgb(74 168 220 / 0.3); color: inherit; }
+
+/* Any tone class a page uses lands on the one step of that tone that reads on this surface. */
+html.admin-ui :is([class*=" text-red-"], [class^="text-red-"], [class*=" text-rose-"], [class^="text-rose-"]) { color: var(--t-red); }
+html.admin-ui :is([class*=" text-amber-"], [class^="text-amber-"], [class*=" text-yellow-"], [class^="text-yellow-"]) { color: var(--t-amber); }
+html.admin-ui :is([class*=" text-emerald-"], [class^="text-emerald-"], [class*=" text-green-"], [class^="text-green-"], [class*=" text-lime-"], [class^="text-lime-"]) { color: var(--t-green); }
+html.admin-ui :is([class*=" text-sky-"], [class^="text-sky-"], [class*=" text-blue-"], [class^="text-blue-"], [class*=" text-cyan-"], [class^="text-cyan-"]) { color: var(--t-sky); }
+html.admin-ui :is([class*=" text-indigo-"], [class^="text-indigo-"]) { color: var(--t-indigo); }
+html.admin-ui :is([class*=" text-orange-"], [class^="text-orange-"]) { color: var(--t-orange); }
+html.admin-ui :is([class*=" text-violet-"], [class^="text-violet-"], [class*=" text-purple-"], [class^="text-purple-"], [class*=" text-fuchsia-"], [class^="text-fuchsia-"]) { color: var(--t-violet); }
+.markhub-signal { fill: #beee33; }
+html.admin-ui:not(.dark) .mh-sheet .markhub-signal { fill: #5f8f00; }
+
+/* ---- Shell --------------------------------------------------------------- */
+html.admin-ui .mh-col { background: hsl(218 55% 11%); }
+html.admin-ui .mh-top { background: hsl(218 55% 11%); }
+html.admin-ui .mh-rail { background: hsl(218 57% 8%); }
+html.admin-ui .mh-stage { background: hsl(218 55% 11%); color: hsl(var(--foreground)); }
+html.admin-ui .mh-sheet { position: relative; background: hsl(var(--background)); color: hsl(var(--foreground)); border-radius: 24px 24px 0 0; padding-bottom: 104px; }
+/* While the sheet glides to a new height, its own paper covers the gap below. */
+html.admin-ui .mh-sheet.is-gliding { box-shadow: 0 80vh 0 0 hsl(var(--background)); }
+html.admin-ui.dark ::-webkit-scrollbar-track { background: hsl(var(--background)); }
+html.admin-ui ::-webkit-scrollbar-thumb { background: rgb(123 139 160 / 0.45); border-color: transparent; background-clip: padding-box; }
+
+html.admin-ui .mh-press { transition: transform 0.16s var(--ease); }
+html.admin-ui .mh-press:active { transform: scale(0.98); }
+
+/* ---- Surfaces ------------------------------------------------------------ */
+html.admin-ui .admin-glass {
+  position: relative;
+  background: hsl(var(--card));
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgb(16 28 48 / 0.06);
+}
+html.admin-ui.dark .admin-glass, html.admin-ui .dark .admin-glass { box-shadow: none; border-color: rgb(var(--line) / 0.07); }
+html.admin-ui .rounded-2xl { border-radius: 16px; }
+html.admin-ui .rounded-xl { border-radius: 12px; }
+html.admin-ui .rounded-lg { border-radius: 10px; }
+html.admin-ui .spot::before, html.admin-ui .spot::after { content: none; }
+html.admin-ui :is(a, button).admin-lift, html.admin-ui a > .admin-lift { transition: box-shadow 0.2s var(--ease), transform 0.2s var(--ease); }
+html.admin-ui :is(a, button).admin-lift:hover, html.admin-ui a:hover > .admin-lift { transform: translateY(-1px); box-shadow: 0 8px 24px rgb(16 28 48 / 0.12); }
+html.admin-ui .dark :is(a, button).admin-lift:hover, html.admin-ui .dark a:hover > .admin-lift,
+html.admin-ui.dark :is(a, button).admin-lift:hover, html.admin-ui.dark a:hover > .admin-lift { box-shadow: none; border-color: rgb(var(--line) / 0.22); }
+html.admin-ui .admin-tip { background: #0d192d; color: #fff; box-shadow: 0 12px 32px -8px rgb(5 10 20 / 0.5), 0 0 0 1px rgb(163 179 200 / 0.18); }
+
+/* ---- Controls ------------------------------------------------------------ */
+html.admin-ui [data-btn] { border-radius: 8px; font-weight: 500; box-shadow: none; transition: background-color 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease), transform 0.16s var(--ease); }
+html.admin-ui [data-btn]:hover { transform: none; box-shadow: none; }
+html.admin-ui [data-btn]:active { transform: scale(0.98); }
+html.admin-ui [data-btn]::before, html.admin-ui [data-btn]::after { content: none; }
+html.admin-ui [data-size="sm"] { height: 36px; padding-inline: 12px; font-size: 14px; }
+html.admin-ui [data-btn="default"] { background: hsl(218 50% 13%); color: #fff; }
+html.admin-ui [data-btn="default"]:hover { background: hsl(217 44% 22%); }
+html.admin-ui.dark [data-btn="default"], html.admin-ui .dark [data-btn="default"] { background: #fff; color: #101c30; }
+html.admin-ui.dark [data-btn="default"]:hover, html.admin-ui .dark [data-btn="default"]:hover { background: #dfe7ef; }
+html.admin-ui [data-btn="outline"] { background: hsl(var(--card)); border-color: rgb(var(--line) / 0.14); }
+html.admin-ui [data-btn="outline"]:hover { background: rgb(var(--line) / 0.05); border-color: rgb(var(--line) / 0.24); }
+html.admin-ui .dark [data-btn="outline"], html.admin-ui.dark [data-btn="outline"] { background: transparent; }
+html.admin-ui .dark [data-btn="outline"]:hover, html.admin-ui.dark [data-btn="outline"]:hover { background: rgb(var(--line) / 0.08); }
+html.admin-ui [data-btn].mh-lime, html.admin-ui .mh-lime { background: #beee33; color: #1b2400; border-color: transparent; }
+html.admin-ui [data-btn].mh-lime:hover, html.admin-ui a.mh-lime:hover, html.admin-ui button.mh-lime:hover { background: #b1df2c; color: #1b2400; }
+/* Page-made buttons and filter pills follow the same shape as the real buttons. */
+html.admin-ui :is(main, [role="dialog"]) :is(a, button).rounded-full.border:not(.grid) { border-radius: 8px; }
+html.admin-ui :is(input, select, textarea) { font-family: inherit; }
+html.admin-ui main select, html.admin-ui [role="dialog"] select { cursor: pointer; }
+html.admin-ui :is(button, a, [role="button"], input, select, textarea, [tabindex]):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+
+/* ---- Tables -------------------------------------------------------------- */
+html.admin-ui main thead th { font-size: 13px; font-weight: 400; letter-spacing: 0; color: hsl(var(--muted-foreground)); }
+html.admin-ui main tbody tr { transition: background-color 0.16s var(--ease); }
+html.admin-ui main tbody tr:hover { background-color: rgb(var(--line) / 0.035); }
+html.admin-ui main tbody tr:nth-child(-n + 12) { animation: admin-row 0.4s var(--ease) backwards; }
+html.admin-ui main tbody tr:nth-child(2) { animation-delay: 0.03s; }
+html.admin-ui main tbody tr:nth-child(3) { animation-delay: 0.06s; }
+html.admin-ui main tbody tr:nth-child(4) { animation-delay: 0.09s; }
+html.admin-ui main tbody tr:nth-child(5) { animation-delay: 0.12s; }
+html.admin-ui main tbody tr:nth-child(6) { animation-delay: 0.15s; }
+html.admin-ui main tbody tr:nth-child(n + 7):nth-child(-n + 12) { animation-delay: 0.18s; }
+@keyframes admin-row { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---- Pictures ------------------------------------------------------------ */
+/* Bars that grow from their baseline. Only transforms move. */
+.mh-grow-x { transform-origin: left; animation: mh-grow-x 0.7s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.mh-grow-y { transform-origin: bottom; transform-box: fill-box; animation: mh-grow-y 0.7s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.mh-rise { animation: mh-rise 0.5s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.mh-fade { animation: mh-fade 0.6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.mh-pop { transform-box: fill-box; transform-origin: center; animation: mh-pop 0.5s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 1ms); }
+@keyframes mh-grow-x { from { transform: scaleX(0); } }
+@keyframes mh-grow-y { from { transform: scaleY(0); } }
+@keyframes mh-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes mh-fade { from { opacity: 0; } }
+@keyframes mh-pop { from { opacity: 0; transform: scale(0.2); } }
+
+/* A finished task is struck through from left to right. */
+.admin-strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px; transition: background-size 0.4s var(--ease), color 0.3s var(--ease); }
+.admin-strike.is-done { background-size: 100% 1px; }
+/* Deals: the copy under the pointer tilts, and the card is outlined where it lands. */
+.admin-drag-copy { transform: rotate(-2deg); background: hsl(var(--card)) !important; box-shadow: 0 18px 28px -10px rgb(5 10 20 / 0.4); }
+.admin-landed { animation: admin-land 1.2s var(--ease); }
+@keyframes admin-land { 0% { outline: 2px solid hsl(var(--brand-blue)); outline-offset: 0; } 100% { outline: 2px solid transparent; outline-offset: 8px; } }
+
+/* ---- Sol ----------------------------------------------------------------- */
+.sol-icon-btn { display: grid; place-items: center; height: 36px; width: 36px; border-radius: 8px; color: hsl(var(--muted-foreground)); transition: background-color 0.16s var(--ease), color 0.16s var(--ease); }
+.sol-icon-btn:hover { background: rgb(var(--line) / 0.07); color: hsl(var(--foreground)); }
+
+/* ---- Notices and overlays ------------------------------------------------ */
+html.admin-ui [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="default"], [data-type="info"]) { background: #0d192d; color: #fff; border: 1px solid rgb(163 179 200 / 0.2); border-radius: 12px; box-shadow: 0 12px 32px -10px rgb(5 10 20 / 0.5); }
+html.admin-ui [data-sonner-toast] { font-family: var(--face); }
+html.admin-ui [data-sonner-toast][data-type="success"] [data-icon] { color: #beee33; }
+html.admin-ui [data-sonner-toast]:is([data-type="success"], [data-type="default"], [data-type="info"]) :is([data-title], [data-description]) { color: #fff; }
+html.admin-ui [data-sonner-toast]:is([data-type="success"], [data-type="default"], [data-type="info"]) [data-description] { opacity: 0.75; }
+html.admin-ui [data-sonner-toast] [data-button] { background: #beee33; color: #1b2400; border-radius: 8px; padding: 0 12px; font-weight: 500; }
+html.admin-ui .fixed.inset-0[data-state][class*="bg-black"] { background: rgb(8 16 30 / 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* ---- Fit ----------------------------------------------------------------- */
+/* Nothing in the admin pushes its card or column wider than the screen: grid and flex children may shrink below their
+   content (a long URL, email or id truncates or wraps instead), and long unbroken values wrap. Tables and code blocks
+   that need their width scroll inside their own box. Every rule sits in :where(), so it has no specificity: it only
+   replaces the browser's defaults, and a width a component sets for itself (min-w-[96px]) still wins. */
+:where(html.admin-ui main, html.admin-ui [role="dialog"]) :where(.grid > *, .flex > .truncate, .flex > .flex-1) { min-width: 0; }
+:where(html.admin-ui main) :where(p, li, dd, label, h1, h2, h3, h4, code, a) { overflow-wrap: break-word; }
+:where(html.admin-ui main) :where(pre) { max-width: 100%; overflow-x: auto; }
+:where(html.admin-ui main) :where(input, select, textarea) { max-width: 100%; }
+@media (pointer: coarse) {
+  html.admin-ui [data-btn] { min-height: 44px; }
+  html.admin-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.admin-ui main tbody tr:nth-child(n), .admin-landed, .mh-grow-x, .mh-grow-y, .mh-rise, .mh-fade, .mh-pop { animation: none; }
+  .admin-strike { transition: none; }
+}
+
+/* ---- Radar --------------------------------------------------------------- */
+html.admin-ui { --lime-dot: #beee33; --lime-edge: #6f8f00; }
+html.admin-ui.dark, html.admin-ui .dark { --lime-edge: transparent; }
+.mh-fan .dot { transition: transform 0.7s var(--ease), opacity 0.3s var(--ease); }
+.mh-fan .dot .in { transform-box: fill-box; transform-origin: center; animation: mh-pop 0.5s var(--ease) backwards; }
+.mh-fan text { font: 400 13px/1 var(--face); fill: #e6edf5; }
+.mh-fan text.ax { font-size: 12px; fill: #a3b3c8; }
+.mh-fan .name { animation: mh-fade 0.5s var(--ease) 0.9s backwards; transition: opacity 0.2s var(--ease); }
+.mh-fan .name.hush { opacity: 0.35; }
+.mh-fan .halo { transition: transform 0.22s var(--ease); }
+.mh-fan .sweep { opacity: 0; animation: mh-sweep 1.4s cubic-bezier(0.4, 0, 0.3, 1); }
+@keyframes mh-sweep { 0% { transform: rotate(-180deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: rotate(0deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mh-fan .dot, .mh-fan .halo { transition: none; } .mh-fan :is(.sweep, .name, .in) { animation: none; } }
+
+/* Three points of light run down the journey once, to show which way it flows. */
+.mh-flow { opacity: 0; animation: mh-flow 2.4s cubic-bezier(0.4, 0, 0.4, 1); }
+@keyframes mh-flow { 0% { transform: translateX(0); opacity: 0; } 12%, 85% { opacity: 1; } 100% { transform: translateX(var(--w)); opacity: 0; } }
+
+/* Chart keys read in ink: the mark beside each word carries the colour. */
+html.admin-ui .recharts-legend-item-text { color: hsl(var(--muted-foreground)) !important; font-size: 13px; }

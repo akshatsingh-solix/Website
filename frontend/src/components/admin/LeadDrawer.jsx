@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight, Ban, Bot, CalendarCheck, Check, Crosshair, FileText, History, Loader2, Mail, MousePointerClick, RefreshCw, Send, Sparkles, UserRound } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowUpRight, Ban, BriefcaseBusiness, Bot, CalendarCheck, Check, Crosshair, FileText, History, Loader2, Mail, MousePointerClick, RefreshCw, Send, Sparkles, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { OwnerHistory } from "@/components/admin/OwnerHistory";
 import { CrmContext } from "@/components/admin/crmKit";
+import { useAdmin } from "@/components/admin/AdminAuth";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchLead, formatApiError, patchLead, rescoreLead, setLeadInternal } from "@/lib/adminApi";
 import { InternalBadge, InternalToggle } from "@/components/admin/InternalTraffic";
-import { CHANNEL_LABELS, LineBadge, SERIES, STAGE_HELP, STAGE_LABELS, StageBadge, fmtDateTime, productName, selectCls, useCan } from "@/components/admin/kit";
+import { CHANNEL_LABELS, LineBadge, SERIES, STAGE_HELP, STAGE_LABELS, StageBadge, canAccess, fmtDateTime, productName, selectCls, useCan } from "@/components/admin/kit";
 import { cn } from "@/lib/utils";
 import { AccountStatus, StrengthBadge } from "@/components/admin/radarKit";
 import { CONTENT_LABELS, ContentChip, PageLink, STAGE_NAMES, SiteBadge } from "@/components/admin/SiteTracking";
@@ -34,6 +35,7 @@ const Row = ({ label, children }) => (children ? (
   </div>
 ) : null);
 
+const DEAL_FROM = ["sql", "opportunity", "won"]; // a lead can become a deal from SQL on (the server's handoff.DEAL_FROM)
 const SALES_STAGES = ["mql", "sal", "sql", "opportunity", "won"];
 const KIND_ICON = { chat: Bot, form: FileText, stage: Sparkles, email: Mail, outbound: Send, activity: History, attended: CalendarCheck };
 
@@ -71,8 +73,46 @@ const TimelineItem = ({ t }) => {
   );
 };
 
+/** The deals made from this lead. Once there is one, the lead's stage follows it, so sales updates one place. */
+const LeadDeal = ({ lead, deals, canCreate, dirty }) => {
+  const navigate = useNavigate();
+  const any = !!deals?.any;
+  if (!any && !(canCreate && DEAL_FROM.includes(lead.stage))) return null;
+  const missing = [!lead.product && "a product", !lead.owner && "an owner"].filter(Boolean).join(" and ");
+  return (
+    <section className="mt-6 rounded-2xl border border-line/10 bg-card p-4" data-testid="lead-deal">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">{any ? "Deal in the Sales CRM" : "No deal yet"}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {any ? "This lead's stage follows its deal. Move the deal to move the lead."
+              : missing ? `Tag ${missing} below first.`
+                : dirty ? "Save your changes first."
+                  : "MarkHub fills in the account and contact. You check them and add the products."}
+          </p>
+        </div>
+        {!any && (
+          <Button size="sm" disabled={!!missing || dirty} onClick={() => navigate(`/admin/crm/pipeline?from_lead=${encodeURIComponent(lead.id)}`)} data-testid="lead-create-deal">
+            <BriefcaseBusiness /> Create deal
+          </Button>
+        )}
+      </div>
+      {deals?.items?.length > 0 && (
+        <ul className="mt-3 divide-y divide-line/5">
+          {deals.items.map((d) => (
+            <li key={d.id}><Link to={`/admin/crm/deals/${d.id}`} className="flex items-center justify-between gap-3 py-2 text-sm hover:underline">
+              <span className="min-w-0 truncate">{d.name}</span><span className="shrink-0 text-xs text-muted-foreground">{d.stage_label}</span>
+            </Link></li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
+
 export function LeadDrawer({ id, meta, onClose, onChanged }) {
   const can = useCan();
+  const { user } = useAdmin();
   const [data, setData] = useState(null);
   const [form, setForm] = useState({ stage: "lead", owner: "", product: "", notes: "", tags: "", reason: "" });
   const [saving, setSaving] = useState(false);
@@ -180,11 +220,13 @@ export function LeadDrawer({ id, meta, onClose, onChanged }) {
               )}
             </section>
 
+            <LeadDeal lead={lead} deals={data.deals} dirty={!!dirty} canCreate={can("editLeads") && canAccess(user, "crm", "edit")} />
+
             {can("editLeads") ? (
               <section className="mt-6 rounded-2xl border border-line/10 bg-card p-4" data-testid="lead-workflow">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Stage
-                    <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} className={cn(selectCls, "mt-1 w-full")} data-testid="lead-stage-select">
+                    <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} className={cn(selectCls, "mt-1 w-full disabled:opacity-60")} disabled={!!data.deals?.any} data-testid="lead-stage-select">
                       {(meta?.stages || Object.keys(STAGE_LABELS)).map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
                     </select>
                   </label>

@@ -4,22 +4,23 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FlaskConical, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CountUp } from "@/components/admin/motion";
 import { fmtN, INTENTS, SERP_FEATURES, ANSWER_FEATURES } from "@/lib/seo/model";
 
-export const C = { you: "#3987e5", rival: "#d95926", third: "#199e70", other: "hsl(210 10% 52%)", faint: "hsl(210 10% 34%)", good: "#0ca30c", bad: "#d03b3b", warn: "#fab219" };
-export const INK = "hsl(210 22% 70%)";
-export const GRID = "rgba(255,255,255,0.07)";
-export const axis = { stroke: GRID, tick: { fill: INK, fontSize: 11 }, tickLine: false, axisLine: false };
+export const C = { you: "var(--s1)", rival: "var(--s2)", third: "var(--s3)", other: "var(--s-mute)", faint: "rgb(var(--line) / 0.2)", good: "var(--t-green)", bad: "var(--t-red)", warn: "var(--t-amber)" };
+export const INK = "hsl(var(--muted-foreground))";
+export const GRID = "rgb(var(--line) / 0.12)";
+export const axis = { stroke: GRID, tick: { fill: INK, fontSize: 13 }, tickLine: false, axisLine: false };
 export const monthTick = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short" });
 
 export const ChartTip = ({ active, payload, label, fmtLabel, fmtValue = fmtN }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-line/15 bg-background/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
-      <p className="mb-1 font-medium text-foreground">{fmtLabel ? fmtLabel(label) : label}</p>
+    <div className="admin-tip rounded-lg px-3 py-2 text-sm">
+      <p className="mb-1 font-medium">{fmtLabel ? fmtLabel(label) : label}</p>
       {payload.map((p) => (
-        <p key={p.dataKey} className="flex items-center gap-2 text-muted-foreground">
-          <span className="h-2 w-2 rounded-full" style={{ background: p.color || p.stroke || p.fill }} /> {p.name}: <span className="font-mono text-foreground">{fmtValue(p.value, p)}</span>
+        <p key={p.dataKey} className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full" style={{ background: p.color || p.stroke || p.fill }} /> {p.name} <span className="ml-auto pl-4 tabular-nums">{fmtValue(p.value, p)}</span>
         </p>
       ))}
     </div>
@@ -60,6 +61,19 @@ export const Kpi = ({ label, value, delta, deltaLabel, invert, spark, sub, onCli
   );
 };
 
+/** The same numbers without boxes, for the stage: a row that reads across, each opening its drill-down. */
+export const StageKpis = ({ items }) => (
+  <div className="grid grid-cols-2 items-start gap-x-6 gap-y-5 sm:grid-cols-4 2xl:grid-cols-8">
+    {items.map((k) => (
+      <button key={k.label} type="button" onClick={k.onClick} data-testid={k.testId} className="group min-w-0 rounded-lg text-left">
+        <span className="block text-sm text-muted-foreground transition-colors group-hover:text-foreground">{k.label}</span>
+        <span className="block font-display text-[28px] leading-9"><CountUp value={k.value ?? "—"} /></span>
+        <span className="block text-sm leading-[18px] text-muted-foreground">{k.delta !== undefined && <Delta value={k.delta} className="mr-1.5 !text-sm" />}{k.sub}</span>
+      </button>
+    ))}
+  </div>
+);
+
 /** Horizontal bars with values; each row can open a drill-down. */
 export const BarList = ({ rows, value, label, color = C.you, colorFor, format = fmtN, onPick, empty = "Nothing here yet.", right }) => {
   const max = Math.max(1, ...rows.map((r) => value(r) || 0));
@@ -73,8 +87,8 @@ export const BarList = ({ rows, value, label, color = C.you, colorFor, format = 
               <span className="min-w-0 truncate text-foreground">{label(r)}</span>
               <span className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">{right?.(r)}{format(value(r) || 0, r)}</span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line/10">
-              <div className="h-full rounded-full" style={{ width: `${((value(r) || 0) / max) * 100}%`, background: colorFor?.(r) || color }} />
+            <div className="mt-1 h-2 overflow-hidden rounded bg-line/[0.07]">
+              <div className="mh-grow-x h-full rounded" style={{ "--i": i, width: `${((value(r) || 0) / max) * 100}%`, background: colorFor?.(r) || color }} />
             </div>
           </>
         );
@@ -85,7 +99,7 @@ export const BarList = ({ rows, value, label, color = C.you, colorFor, format = 
 };
 
 export const PosBadge = ({ pos }) => (
-  <span className={cn("inline-flex h-6 min-w-[2rem] items-center justify-center rounded-md px-1.5 font-mono text-xs tabular-nums", pos <= 3 ? "bg-emerald-400/15 text-emerald-300" : pos <= 10 ? "bg-sky-400/15 text-sky-200" : pos <= 20 ? "bg-amber-400/15 text-amber-200" : "bg-line/10 text-muted-foreground")}>{pos ?? "—"}</span>
+  <span className={cn("inline-flex h-6 min-w-[2rem] items-center justify-center rounded-md px-1.5 font-mono text-xs tabular-nums", pos <= 3 ? "bg-line/[0.07] font-medium text-[var(--t-green)]" : pos <= 10 ? "bg-line/[0.07] text-foreground" : pos <= 20 ? "bg-line/[0.07] text-[var(--t-amber)]" : "bg-line/[0.07] text-muted-foreground")}>{pos ?? "—"}</span>
 );
 
 export const Move = ({ from, to }) => (from && to ? <Delta value={from - to} suffix="" /> : from ? null : <span className="rounded bg-sky-400/15 px-1.5 font-mono text-[10px] uppercase text-sky-200">new</span>);
@@ -93,7 +107,7 @@ export const Move = ({ from, to }) => (from && to ? <Delta value={from - to} suf
 export const FeatureChips = ({ serp = [], owned = [], onlyAnswer }) => (
   <span className="flex flex-wrap gap-1">
     {serp.filter((c) => SERP_FEATURES[c] && (!onlyAnswer || ANSWER_FEATURES.includes(c))).map((c) => (
-      <span key={c} title={owned.includes(c) ? "You hold this feature" : "Shown on the results page; not yours yet"} className={cn("rounded border px-1.5 py-0.5 text-[10px]", owned.includes(c) ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-line/15 text-muted-foreground")}>
+      <span key={c} title={owned.includes(c) ? "You hold this feature" : "Shown on the results page; not yours yet"} className={cn("rounded bg-line/[0.07] px-1.5 text-[13px] leading-5", owned.includes(c) ? "text-[var(--t-green)]" : "text-muted-foreground")}>
         {owned.includes(c) ? "✓ " : ""}{SERP_FEATURES[c]}
       </span>
     ))}
@@ -103,7 +117,7 @@ export const FeatureChips = ({ serp = [], owned = [], onlyAnswer }) => (
 export const IntentChip = ({ intent = [] }) => <span className="text-xs text-muted-foreground">{intent.map((i) => INTENTS[i]).filter(Boolean).join(", ") || "—"}</span>;
 
 export const SampleBadge = ({ reason }) => (
-  <span title={reason} className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-amber-200"><FlaskConical className="h-3 w-3" /> Sample data</span>
+  <span title={reason} className="inline-flex items-center gap-1.5 rounded-md bg-line/[0.07] px-2 text-[13px] leading-[22px] text-amber-200"><FlaskConical className="h-3 w-3" /> Sample data</span>
 );
 
 /** Small sortable table. columns: [{ key, label, render?, sort?, align?, className? }] */
@@ -157,14 +171,14 @@ export function Table({ rows, columns, initialSort, onRow, empty = "No rows.", l
 
 /** A short list of "what this means / do next" callouts. */
 export const Insights = ({ items }) => (
-  <ul className="grid gap-3 md:grid-cols-3">
+  <ul className="divide-y divide-line/10">
     {items.filter(Boolean).map((it, i) => (
-      <li key={i} className="rounded-xl border border-line/10 bg-line/[0.03] p-4">
-        <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: it.tone === "bad" ? "#f87171" : it.tone === "good" ? "#34d399" : INK }}>
-          {it.tone === "bad" ? <ArrowDown className="h-3 w-3" /> : it.tone === "good" ? <ArrowUp className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}{it.kicker}
+      <li key={i} className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[170px_minmax(0,1fr)_auto] md:items-baseline">
+        <p className="flex items-center gap-2 font-medium">
+          {it.tone === "bad" ? <ArrowDown className="h-3.5 w-3.5 text-[var(--t-red)]" /> : it.tone === "good" ? <ArrowUp className="h-3.5 w-3.5 text-[var(--t-green)]" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}{it.kicker}
         </p>
-        <p className="mt-1.5 text-sm text-foreground">{it.text}</p>
-        {it.action && <button type="button" onClick={it.action.onClick} className="mt-2 text-xs text-teal hover:underline">{it.action.label} →</button>}
+        <p className="text-muted-foreground">{it.text}</p>
+        {it.action && <button type="button" onClick={it.action.onClick} className="justify-self-start whitespace-nowrap text-sm text-primary-ink hover:underline md:justify-self-end">{it.action.label}</button>}
       </li>
     ))}
   </ul>

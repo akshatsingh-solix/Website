@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
-import { Check, Download, ExternalLink, FlaskConical, Loader2, MailCheck, Phone, Plus, Search, Send, ShieldAlert, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeft, Check, Download, ExternalLink, FlaskConical, Loader2, MailCheck, Phone, Plus, Search, Send, ShieldAlert, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { OwnerHistory } from "@/components/admin/OwnerHistory";
 import { CrmContext } from "@/components/admin/crmKit";
@@ -14,8 +15,10 @@ import {
   patchContact, patchRadarAccount, promoteToLead, requestResearch, reviewResearch, verifyContact,
 } from "@/lib/adminApi";
 import { buildBrief, saveBrief } from "@/lib/radarBrief";
-import { CHANNEL_LABELS, StageBadge, canAccess, fmtDate, fmtDateTime, inputCls, selectCls, useCan } from "@/components/admin/kit";
+import { CHANNEL_LABELS, Figures, StageBadge, canAccess, fmtDate, fmtDateTime, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
+import { EASE } from "@/components/admin/motion";
+import { GradeDot, MiniFan, leadReason } from "@/components/admin/RadarFan";
 import { CaseCard } from "@/components/admin/RadarCase";
 import { GradeBadge, OpenerIdeas, WhyNowCard } from "@/components/admin/ProspectKit";
 import { TwinsCard } from "@/components/admin/LookalikeKit";
@@ -32,7 +35,48 @@ const Row = ({ label, children }) => (children || children === 0 ? (
 
 const EMAIL_TONE = { valid: "text-emerald-300", mx_only: "text-amber-300", catch_all: "text-amber-300", risky: "text-amber-300", invalid: "text-red-300", unknown: "text-muted-foreground", unchecked: "text-muted-foreground", missing: "text-muted-foreground" };
 
-export function AccountDrawer({ id, meta, onClose, onChanged, onOpen }) {
+// The other accounts beside the open one: the Radar in small, and the list it was opened from.
+const Beside = ({ id, accounts, fan, labels, onOpen, onClose }) => {
+  const open = accounts.find((x) => x.id === id) || fan.find((x) => x.id === id);
+  const reason = open && leadReason(open);
+  const same = useMemo(() => accounts.filter((x) => !reason || leadReason(x) === reason).sort((x, y) => (y.prospect?.timing || 0) - (x.prospect?.timing || 0)), [accounts, reason]);
+  const list = same.length ? same : accounts;
+  const row = useRef(null);
+  useEffect(() => { row.current?.scrollIntoView({ block: "nearest" }); }, [id]);
+  return (
+    <div className="dark mh-top hidden min-h-0 flex-col border-r border-line/10 px-4 pt-6 text-foreground xl:flex">
+      <MiniFan accounts={fan} selected={id} labels={labels} />
+      <button type="button" onClick={onClose} className="mt-6 flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg px-3 text-left font-medium transition-colors hover:bg-line/10"><ArrowLeft className="h-4 w-4 shrink-0" strokeWidth={1.5} />{labels?.[reason]?.label || "All accounts"}</button>
+      <ul className="mt-1 min-h-0 flex-1 overflow-y-auto pb-6" aria-label="More accounts">
+        {list.slice(0, 80).map((x) => (
+          <li key={x.id}><button type="button" ref={x.id === id ? row : undefined} aria-current={x.id === id ? "true" : undefined} onClick={() => onOpen(x.id)}
+            className={cn("grid min-h-[36px] w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-3 text-left transition-colors", x.id === id ? "bg-line/15 font-medium" : "text-muted-foreground hover:bg-line/10 hover:text-foreground")}>
+            <GradeDot grade={x.prospect?.grade} /><span className="truncate">{x.name}</span><span className="text-sm tabular-nums" title="Timing">{x.prospect?.timing ?? ""}</span></button></li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+// How far the account has got. "Excluded" and other side states show as plain text instead.
+const PATH = ["new", "researching", "ready", "contacted", "replied", "meeting_booked", "opportunity", "won"];
+const StatusPath = ({ status }) => {
+  const steps = PATH.filter((k) => STATUS_LABELS[k]);
+  const at = steps.indexOf(status);
+  if (at < 0) return <p className="mt-5 text-sm text-muted-foreground">{STATUS_LABELS[status] || status}</p>;
+  return (
+    <ol className="mt-5 grid grid-flow-col gap-1 [grid-auto-columns:minmax(0,1fr)]" aria-label={`Status: ${STATUS_LABELS[status]}`}>
+      {steps.map((k, i) => (
+        <li key={k} aria-current={i === at ? "step" : undefined} className={cn("text-[13px] leading-[18px]", i === at ? "font-medium" : "text-muted-foreground")}>
+          <span className="block h-1 overflow-hidden rounded-sm bg-line/10">{i <= at && <i className="mh-grow-x block h-full bg-[var(--s1)]" style={{ "--i": i * 1.6 }} />}</span>
+          <span className={cn("mt-2 block", i !== at && "hidden sm:block")}>{STATUS_LABELS[k]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+export function AccountDrawer({ id, meta, accounts = [], fan = [], labels, onClose, onChanged, onOpen }) {
   const can = useCan();
   const { user } = useAdmin();
   const hl = useHighlighter(meta?.highlight);
@@ -101,14 +145,16 @@ export function AccountDrawer({ id, meta, onClose, onChanged, onOpen }) {
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto border-line/10 bg-background text-foreground sm:max-w-2xl" data-testid="account-drawer">
+      <SheetContent className="grid w-full max-w-none grid-cols-1 gap-0 overflow-hidden border-0 bg-background p-0 text-foreground sm:max-w-3xl xl:w-[calc(100vw-232px)] xl:max-w-[1400px] xl:grid-cols-[328px_minmax(0,1fr)]" data-testid="account-drawer">
+        <Beside id={id} accounts={accounts} fan={fan} labels={labels} onOpen={onOpen} onClose={onClose} />
+        <div className="min-h-0 overflow-y-auto px-4 pb-24 pt-6 sm:px-8" key={id}>
         {!a ? (
           <div className="grid h-full place-items-center"><SheetTitle className="sr-only">Loading account</SheetTitle><SheetDescription className="sr-only">The account's details are loading.</SheetDescription><Loader2 className="h-6 w-6 animate-spin text-primary-ink" /></div>
         ) : (
-          <>
-            <SheetHeader className="text-left">
-              <div className="flex flex-wrap items-center gap-2"><GradeBadge prospect={a.prospect} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><AccountStatus status={a.status} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}</div>
-              <SheetTitle className="font-display text-2xl font-medium">{a.name}</SheetTitle>
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
+            <SheetHeader className="pr-12 text-left">
+              <div className="order-2 flex flex-wrap items-center gap-1.5"><GradeBadge prospect={a.prospect} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><AccountStatus status={a.status} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}</div>
+              <SheetTitle className="font-display text-[28px] font-medium leading-9">{a.name}</SheetTitle>
               <SheetDescription>
                 {a.territory} · {a.owner_name || "Unassigned"}{a.route_basis ? ` (${BASIS_LABELS[a.route_basis] || a.route_basis})` : ""}{a.domains?.length ? ` · ${a.domains.join(", ")}` : ""}
               </SheetDescription>
@@ -124,28 +170,25 @@ export function AccountDrawer({ id, meta, onClose, onChanged, onOpen }) {
               )}
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-              {[["Score", Math.round(a.score || 0)], ["Signals", a.signal_count || 0], ["Last 30 days", a.signals_30d || 0], ["Latest", a.latest_signal_at ? fmtDate(a.latest_signal_at) : "—"]].map(([l, v]) => (
-                <div key={l} className="min-w-0 rounded-xl border border-line/10 bg-card p-2.5"><p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{l}</p><p className="mt-1 truncate font-display text-lg tabular-nums">{v}</p></div>
-              ))}
-            </div>
+            <StatusPath status={a.status} />
+            {a.next_action && (
+              <div className="mt-5 rounded-[20px] bg-[#beee33] px-6 py-5 text-[#1b2400]" data-testid="account-next-step">
+                <p className="text-sm text-[#36430a]">Next step</p>
+                <p className="font-display text-[22px] leading-7">{a.next_action.label}</p>
+                <p className="text-[#36430a]">{a.next_action.why}</p>
+              </div>
+            )}
+            <Figures className="mt-6" size="text-[22px] leading-8" items={[["Score", Math.round(a.score || 0)], ["Signals", a.signal_count || 0], ["Last 30 days", a.signals_30d || 0], ["Latest", a.latest_signal_at ? fmtDate(a.latest_signal_at) : "—"]].map(([label, value]) => ({ label, value }))} />
 
             <Tabs defaultValue={dive ? "dive" : "overview"} className="mt-5">
-              <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
+              <TabsList className="flex h-auto justify-start gap-5 overflow-x-auto rounded-none border-b border-line/10 bg-transparent p-0">
                 {[["overview", "Overview"], ["signals", `Signals (${data.signals.length})`], ["dive", "Deep dive"], ["contacts", `Contacts (${data.contacts.length})`], ["website", `Website (${data.leads.length})`], ["history", "History"]].map(([v, l]) => (
-                  <TabsTrigger key={v} value={v} className="rounded-full border border-line/15 px-3 py-1 text-xs data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-white">{l}</TabsTrigger>
+                  <TabsTrigger key={v} value={v} className="min-h-[44px] shrink-0 rounded-none border-b-2 border-transparent px-0 text-[15px] font-normal text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none">{l}</TabsTrigger>
                 ))}
               </TabsList>
 
               <TabsContent value="overview" className="mt-4 space-y-5">
                 <CrmContext radarCompanyId={a.id} />
-                {a.next_action && (
-                  <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4" data-testid="account-next-step">
-                    <p className="eyebrow text-amber-200">Next step</p>
-                    <p className="mt-1 font-medium text-foreground">{a.next_action.label}</p>
-                    <p className="text-sm text-muted-foreground">{a.next_action.why}</p>
-                  </div>
-                )}
                 {a.prospect?.theories ? <CaseCard key={`case-${a.id}`} account={a} stageLabels={meta?.stage_labels} canWork={can("editRadar")} onChanged={async () => { await load(); onChanged?.(); }} /> : <WhyNowCard prospect={a.prospect} stageLabels={meta?.stage_labels} />}
                 <TwinsCard twins={a.twins} onOpen={onOpen} />
                 <OpenerIdeas key={a.id} ideas={data.openers?.ideas} forRole={data.openers?.for} company={a.name} hypothesis={a.prospect?.keys?.[0]} />
@@ -282,8 +325,9 @@ export function AccountDrawer({ id, meta, onClose, onChanged, onOpen }) {
                 </ul>
               </TabsContent>
             </Tabs>
-          </>
+          </motion.div>
         )}
+        </div>
       </SheetContent>
     </Sheet>
   );

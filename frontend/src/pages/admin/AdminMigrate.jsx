@@ -10,9 +10,10 @@ import { Switch } from "@/components/ui/switch";
 import {
   cancelMigration, downloadRedirects, fetchMigration, fetchMigrations, formatApiError, previewMigration, startMigration,
 } from "@/lib/adminApi";
-import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls } from "@/components/admin/kit";
+import { Badge, OWNER_ONLY_NOTE, Panel, ago, fmtDate, fmtDateTime, hasCore, inputCls, selectCls, useCan } from "@/components/admin/kit";
 import { useAdmin } from "@/components/admin/AdminAuth";
 import { TYPE_LABELS } from "@/pages/admin/AdminContent";
+import { StageHead } from "@/components/admin/Stage";
 
 const SOURCES = [
   { key: "link", label: "Paste any link", icon: Link2, help: "An article, a blog home or category page, a listing page, a sitemap or a feed. Articles come through the site's WordPress API when it has one (including a separate blog under /blog/); listing pages bring in every article they link to." },
@@ -193,21 +194,22 @@ export default function AdminMigrate() {
     }
   };
 
-  // Preview, start and cancel are bulk data changes: the server lets only the owner, or an admin the owner
-  // shared "Bulk data changes" with, run them (Settings > Core controls). Editors can read what ran.
-  const canRun = hasCore(user, "data_admin");
+  // Starting is a bulk data change: the server lets only the owner, or an admin the owner shared "Bulk data changes"
+  // with, do it (Owner console > Admins & hand-over). A preview changes nothing and cancelling only stops one, so
+  // editors can do both.
+  const can = useCan();
+  const canStart = hasCore(user, "data_admin");
+  const canRun = can("editContent");
   const src = SOURCES.find((s) => s.key === source);
   const ready = source === "file" ? !!records : source === "urls" ? urls.trim().length > 0 : url.trim().length > 0;
 
   return (
     <div data-testid="admin-migrate-page">
-      <p className="eyebrow mb-2">Migrate</p>
-      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Bring your existing website's content here.</h1>
-      <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Import blogs, press releases, white papers and other pages from your current website. Each item keeps its original publish date and address, so your history lands in the right place in the content stream. Preview first; nothing is saved until you start. Afterwards, download the redirect map so old links keep working.</p>
+      <StageHead title="Migrate" sub="Bring your existing website's content here. Each item keeps its original publish date and address. Nothing is saved until you start; afterwards, download the redirect map so old links keep working." />
 
-      {!canRun && <p className="mt-6 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can preview, start or cancel a migration. You can still see past migrations and download their redirect maps.</p>}
+      {!canStart && <p className="mb-6 rounded-xl bg-line/[0.05] p-4 text-sm text-muted-foreground" data-testid="migrate-no-access">Only the MarkHub owner, or an admin the owner shared bulk data changes with, can start a migration. {canRun ? "You can preview one, cancel one that is running, and download the redirect maps of past ones." : "You can still see past migrations and download their redirect maps."}</p>}
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12">
         <section className="space-y-6 xl:col-span-7">
           <Panel title="1. Where is the content?" testId="migrate-source">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" role="radiogroup" aria-label="Source">
@@ -282,7 +284,7 @@ export default function AdminMigrate() {
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button variant="outline" onClick={doPreview} disabled={!ready || !!busy || !canRun} data-testid="migrate-preview">{busy === "preview" ? <Loader2 className="animate-spin" /> : <Search />} Preview</Button>
-              <Button onClick={doStart} disabled={!ready || !!busy || !canRun || ["running", "queued"].includes(active?.status)} data-testid="migrate-start">{busy === "start" ? <Loader2 className="animate-spin" /> : <Play />} Start migration</Button>
+              <Button onClick={doStart} disabled={!ready || !!busy || !canStart || ["running", "queued"].includes(active?.status)} data-testid="migrate-start">{busy === "start" ? <Loader2 className="animate-spin" /> : <Play />} Start migration</Button>
             </div>
           </Panel>
 
