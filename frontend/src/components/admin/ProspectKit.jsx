@@ -17,7 +17,7 @@ const GRADE_TONE = {
   C: "border-amber-400/40 bg-amber-400/10 text-amber-200",
   D: "border-line/15 bg-line/5 text-muted-foreground",
 };
-export const GRADE_HELP = "A: contact now. B: worth a deep dive. C: watch. D: weak. Built from how well the company fits and how strong and recent the events are.";
+export const GRADE_HELP = "A: contact now, with a named system and a source for it. B: promising, one thing to check first. C: watch. D: weak.";
 export const GradeBadge = ({ prospect }) => (prospect ? <Badge className={GRADE_TONE[prospect.grade]} title={`${GRADE_HELP} Fit ${prospect.fit}, timing ${prospect.timing}.`}>Grade {prospect.grade}</Badge> : null);
 
 const copy = (text) => navigator.clipboard.writeText(text).then(() => toast.success("Copied")).catch(() => toast.error("Couldn't copy. Select the text and copy it by hand."));
@@ -65,7 +65,7 @@ export function DiscoveryPanel({ discovery, filters, setParam }) {
   return (
     <div className="grid gap-6 lg:grid-cols-12" data-testid="radar-discovery">
       <div className="grid content-start gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-        {[["A", "Contact now", "Good fit, fresh reason"], ["B", "Worth a deep dive", "One strong side, check the other"], ["C", "Watch", "Early or thin evidence"], ["D-", "Weak or no recent event", "Found by Radar, nothing fresh to call about"]].map(([g, label, sub]) => (
+        {[["A", "Contact now", "A named system and a fresh source"], ["B", "Check one thing first", "Promising, something still open"], ["C", "Watch", "Early or thin evidence"], ["D-", "Weak or no recent event", "Found by Radar, nothing fresh to call about"]].map(([g, label, sub]) => (
           <button key={g} type="button" onClick={() => toggle("grade", g)} className={cn(tile, "flex items-center justify-between gap-3", filters.grade === g ? "border-primary" : "border-line/10 hover:border-line/30")}>
             <span><span className="block font-medium">{label}</span><span className="block text-xs text-muted-foreground">{g.length === 1 ? `Grade ${g} · ` : ""}{sub}</span></span>
             <CountUp value={[...g].reduce((n, x) => n + (discovery.grades[x] || 0), 0)} className="font-display text-3xl" />

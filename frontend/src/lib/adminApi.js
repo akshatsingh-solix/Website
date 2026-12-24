@@ -319,6 +319,8 @@ export const addRadarSignal = (id, body) => adminApi.post(`/admin/radar/accounts
 export const deleteRadarSignal = (id) => adminApi.delete(`/admin/radar/signals/${id}`);
 export const markRadarSeen = (body) => adminApi.post("/admin/radar/seen", body).then((r) => r.data);
 export const requestResearch = (id) => adminApi.post(`/admin/radar/accounts/${id}/research`).then((r) => r.data);
+export const voteRadarTheory = (id, theory, vote) => adminApi.post(`/admin/radar/accounts/${id}/theories/${theory}/vote`, { vote }).then((r) => r.data);
+export const investigateRadarAccount = (id) => adminApi.post(`/admin/radar/accounts/${id}/investigate`).then((r) => r.data);
 export const fetchResearchQueue = (status = "draft") => adminApi.get("/admin/radar/research", { params: { status }, fresh: true }).then((r) => r.data);
 export const reviewResearch = (id, body) => adminApi.patch(`/admin/radar/research/${id}`, body).then((r) => r.data);
 export const promoteToLead = (id, body) => adminApi.post(`/admin/radar/accounts/${id}/promote`, body).then((r) => r.data);

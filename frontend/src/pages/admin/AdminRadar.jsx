@@ -171,7 +171,7 @@ export default function AdminRadar() {
           <p className="eyebrow mb-2">Radar</p>
           <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">New companies worth winning, and why now.</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Radar reads open jobs, company filings and news every day for companies that are about to need Solix, then says why, what to lead with, who to ask for and how to open.
+            Radar reads official registers, contracts, filings, trade press and job ads every day for companies that are about to leave an old system. It argues each reason both ways, then says what to lead with, who to ask for and how to open.
             {summary?.last_run && <> Last run {ago(summary.last_run.started_at)} ({summary.last_run.status}).</>}
           </p>
         </div>
