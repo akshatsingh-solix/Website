@@ -156,8 +156,9 @@ export function AccountDrawer({ id, meta, accounts = [], fan = [], labels, onClo
               <div className="order-2 flex flex-wrap items-center gap-1.5"><GradeBadge prospect={a.prospect} /><StrengthBadge strength={a.strength} /><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><AccountStatus status={a.status} /><DiveBadge score={a.research_score} verdictClass={a.verdict_class} />{a.surge && <span className="text-[11px] text-red-300">Surging</span>}</div>
               <SheetTitle className="font-display text-[28px] font-medium leading-9">{a.name}</SheetTitle>
               <SheetDescription>
-                {a.territory} · {a.owner_name || "Unassigned"}{a.route_basis ? ` (${BASIS_LABELS[a.route_basis] || a.route_basis})` : ""}{a.domains?.length ? ` · ${a.domains.join(", ")}` : ""}
+                {a.territory} · {a.owner_name || "Unassigned"}{(a.owner_basis || a.route_basis) ? ` (${BASIS_LABELS[a.owner_basis || a.route_basis] || a.owner_basis})` : ""}{a.domains?.length ? ` · ${a.domains.join(", ")}` : ""}
               </SheetDescription>
+              {a.route_note && <p className="flex items-center gap-1.5 text-xs text-amber-200" data-testid="account-route-note"><ShieldAlert className="h-3.5 w-3.5 shrink-0" /> {a.route_note}</p>}
               {a.excluded_reason && <p className="flex items-center gap-1.5 text-xs text-red-300"><ShieldAlert className="h-3.5 w-3.5" /> No automated outreach: {a.excluded_reason}</p>}
             </SheetHeader>
 

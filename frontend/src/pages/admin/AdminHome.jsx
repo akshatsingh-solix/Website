@@ -282,11 +282,12 @@ function ManagerView({ d }) {
       {d.reps?.length > 0 && <Stage><Scorecard reps={d.reps} /></Stage>}
       {cov && (
         <Panel title="Coverage gaps">
-          <Figures className="lg:!grid lg:grid-cols-4" items={[
-            { label: "Strong, unassigned", value: cov.unassigned_strong, testId: "home-mgr-unassigned" },
-            { label: "Need routing", value: cov.needs_routing },
-            { label: "Ready, not contacted", value: cov.ready_not_contacted },
-            { label: "Sizes to confirm", value: cov.sizes_to_check },
+          <Figures className="lg:!grid lg:grid-cols-5" items={[
+            { label: "Strong, unassigned", value: cov.unassigned_strong, testId: "home-mgr-unassigned", to: "/admin/radar?pick=strong_unowned" },
+            { label: "Need routing", value: cov.needs_routing, to: "/admin/radar?pick=needs_routing" },
+            { label: "Owner in another territory", value: cov.owner_check ?? 0, to: "/admin/radar?pick=owner_check" },
+            { label: "Ready, not contacted", value: cov.ready_not_contacted, to: "/admin/radar?tab=ready" },
+            { label: "Sizes to confirm", value: cov.sizes_to_check, to: "/admin/radar?pick=sizes_to_check" },
           ]} />
         </Panel>
       )}

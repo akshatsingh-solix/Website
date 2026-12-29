@@ -67,6 +67,7 @@ function AlertInbox() {
             <Label htmlFor="alert-email" className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Recipient email</Label>
             <Input id="alert-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="sales@yourcompany.com" className="h-11 rounded-lg border-line/15 bg-background px-4 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0" data-testid="admin-alert-email-input" />
             <p className="text-xs text-muted-foreground">Alerts are sent for: {settings?.alert_types?.join(", ") || "…"}. Newsletter sign-ups never trigger email.</p>
+            {settings?.email_connected === false && <p className="text-xs text-amber-200" data-testid="alert-email-off">No email service is connected yet, so alerts are recorded but not sent.</p>}
           </div>
           <Button type="submit" className="mt-6" disabled={saving || !settings} data-testid="admin-alert-save">{saving ? <Loader2 className="animate-spin" /> : <Check />} Save recipient</Button>
         </form>

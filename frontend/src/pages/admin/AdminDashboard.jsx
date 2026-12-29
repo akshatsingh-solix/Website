@@ -88,6 +88,7 @@ export default function AdminDashboard({ children }) {
   const lineRows = useMemo(() => (data?.by_line || []).map((r) => ({ ...r, name: LINE_SHORT[r.key] || r.label })), [data]);
   const channelRows = useMemo(() => (data?.by_channel || []).filter((r) => r.leads || r.mqls).map((r) => ({ ...r, name: CHANNEL_LABELS[r.key] || r.key })).sort((a, b) => b.leads - a.leads), [data]);
   const funnelRows = useMemo(() => (data?.funnel || []).map((r) => ({ ...r, name: r.stage === "visitors" ? "New visitors" : STAGE_LABELS[r.stage] })), [data]);
+  const period = data ? { date_from: data.window.from.slice(0, 10), date_to: data.window.to.slice(0, 10) } : {};
   const leadsLink = (extra) => `/admin/leads?${new URLSearchParams({ ...(line !== "all" ? { line } : {}), ...extra })}`;
 
   return (
@@ -121,10 +122,10 @@ export default function AdminDashboard({ children }) {
           <div className={cn("transition-opacity duration-300", loading && "opacity-60")}>
             <Figures items={[
               { label: "New visitors", value: k.new_visitors.toLocaleString(), sub: `${k.active_visitors.toLocaleString()} active`, testId: "kpi-visitors" },
-              { label: "New leads", value: k.leads, sub: `${pct(k.visitor_to_lead)} of new visitors`, testId: "kpi-leads", to: leadsLink({ date_from: data.window.from.slice(0, 10) }) },
-              { label: "MQLs", value: k.mqls, sub: `${pct(k.lead_to_mql)} of leads`, testId: "kpi-mqls", to: leadsLink({ stage: "mql_plus", date_field: "mql_at", date_from: data.window.from.slice(0, 10) }) },
-              { label: "SQL or later", value: k.sqls, sub: `${pct(k.mql_to_sql)} of MQLs`, testId: "kpi-sqls", to: leadsLink({ stage: "sql_plus" }) },
-              { label: "Won", value: k.won, sub: "Closed in this period", testId: "kpi-won" },
+              { label: "New leads", value: k.leads, sub: `${pct(k.visitor_to_lead)} of new visitors`, testId: "kpi-leads", to: leadsLink(period) },
+              { label: "MQLs", value: k.mqls, sub: `${pct(k.lead_to_mql)} of the new leads got here`, testId: "kpi-mqls", to: leadsLink({ date_field: "mql_at", ...period }) },
+              { label: "SQL or later", value: k.sqls, sub: `${pct(k.mql_to_sql)} of these MQLs got here`, testId: "kpi-sqls", to: leadsLink({ stage: "sql_plus", ...period }) },
+              { label: "Won", value: k.won, sub: "Of the leads created in this period", testId: "kpi-won", to: leadsLink({ stage: "won", ...period }) },
               { label: "Unassigned MQLs", value: k.unassigned_mqls, sub: k.unassigned_mqls ? "Need an owner" : "All assigned", testId: "kpi-unassigned", to: "/admin/leads?stage=mql&owner=unassigned" },
             ]} />
             <section className="mt-8" data-testid="panel-trend">
@@ -272,8 +273,8 @@ function CompetitiveStrip() {
   return (
     <Panel title="Competitive engine · Radar and outbound" testId="competitive-strip">
       <Figures className="xl:!grid xl:grid-cols-6" items={[
-        { label: "Strong Radar accounts", value: radar.by_strength?.Strong ?? 0, sub: `${radar.accounts} with a competitive signal`, to: "/admin/radar?strength=Strong" },
-        { label: "Ready for outreach", value: radar.ready, sub: `of ${radar.deep_dives} deep dives`, to: "/admin/radar?tab=ready" },
+        { label: "Strong Radar accounts", value: radar.by_strength?.Strong ?? 0, sub: `of ${radar.accounts} accounts`, to: "/admin/radar?strength=Strong" },
+        { label: "Ready for outreach", value: radar.ready, sub: radar.ready_in_review ? `${radar.ready_in_review} more wait for review` : `of ${radar.deep_dives} deep dives`, to: "/admin/radar?tab=ready" },
         { label: "Surging accounts", value: radar.surging, sub: "3+ signals in 7 days", to: "/admin/radar?tab=surge" },
         { label: "New for you", value: radar.fresh.new + radar.fresh.updated, sub: `${radar.new_today} signals today`, to: "/admin/radar?tab=new" },
         { label: "Outbound sends (7d)", value: out?.sends ?? "—", sub: out?.bounce_rate != null ? `${out.bounce_rate}% bounce` : "No sends yet", to: "/admin/outbound" },
@@ -308,10 +309,10 @@ function Influence({ inf }) {
           </tbody>
         </table></div>
       </Panel>
-      <Panel title="Radar accounts: signal to won" sub="Accounts with a competitive signal, by how far they have got (all time)" testId="panel-account-funnel">
-        <BarList rows={(inf.account_funnel || []).map((r) => ({ ...r, name: ACCOUNT_STEPS[r.status] || r.status }))} valueKey="count" labelKey="name" 
+      <Panel title="Radar accounts: signal to won" sub="Accounts with a signal, by how far they got (all time). A deal imported from the CRM counts as an opportunity or a win, never as contact, a reply or a meeting." testId="panel-account-funnel">
+        <BarList rows={(inf.account_funnel || []).map((r) => ({ ...r, name: `${ACCOUNT_STEPS[r.status] || r.status}${r.from_crm ? ` (${r.from_crm} from CRM deals)` : ""}` }))} valueKey="count" labelKey="name" 
           format={(v, r) => (r.status === "signal" || !top ? v.toLocaleString() : `${v} · ${Math.round((100 * v) / top)}%`)}
-          linkFor={(r) => (r.status === "signal" ? "/admin/radar" : `/admin/radar?status=${r.status}`)} />
+          linkFor={(r) => `/admin/radar?pick=${r.status}`} />
       </Panel>
     </div>
   );

@@ -5,7 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowRight, Bot, Building2, CalendarDays, CornerDownLeft, FileText, LayoutGrid, LogIn, Mail, Search, Sparkles, Target } from "lucide-react";
 import { INDUSTRIES, NAV, PRODUCTS, RESOURCES, SOLUTIONS } from "@/data/site";
 import { useTx } from "@/i18n/tx";
-import { empowerLink } from "@/lib/empower";
+import { empowerIsLive, empowerLink } from "@/lib/empower";
 import { NAV_LABEL_KEYS } from "@/components/layout/Navbar";
 import { useTranslation } from "react-i18next";
 import { GlyphTile } from "@/components/materials/MetalIcon";
@@ -86,7 +86,7 @@ export default function CommandPalette({ open, onOpenChange }) {
                 <Item icon={Sparkles} title={tx("Start your 30-day free trial")} subtitle="Solix ECS" value="trial sign up free ecs" onSelect={to("/signup")} />
                 <Item icon={Mail} title={tx("Contact sales")} value="contact sales pricing" onSelect={to("/contact?type=contact")} />
                 <Item icon={LogIn} title={tx("Login")} value="login sign in account" onSelect={to("/signin")} />
-                <Item icon={CalendarDays} title="SOLIXEmpower 2026" subtitle={tx("Oct 28-30, San Diego")} value="solixempower event conference" onSelect={go(() => { window.location.href = empowerLink("search"); })} />
+                {empowerIsLive() && <Item icon={CalendarDays} title="SOLIXEmpower 2026" subtitle={tx("Oct 28-30, San Diego")} value="solixempower event conference" onSelect={go(() => { window.location.href = empowerLink("search"); })} />}
               </Command.Group>
 
               <Command.Group heading={tx("Pages")}>

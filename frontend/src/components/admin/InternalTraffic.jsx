@@ -43,7 +43,7 @@ export function InternalViewNote({ hidden, noun = "records", className }) {
     <div className={cn("flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs", mode === "exclude" ? "border-line/10 text-muted-foreground" : "border-violet-400/30 bg-violet-400/5 text-violet-100", className)}
       data-testid="internal-view-note">
       <Building2 className="h-3.5 w-3.5" />
-      {mode === "exclude" && <span>{hidden} internal {noun} (Solix staff and tests) hidden from these numbers.</span>}
+      {mode === "exclude" && <span>{hidden} internal {noun} (Solix staff, tests and people at competitors) hidden from these numbers.</span>}
       {mode === "include" && <span>Showing internal traffic too: Solix staff and test activity is counted here.</span>}
       {mode === "only" && <span>Showing only internal traffic: what the Solix team itself did.</span>}
       <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setMode(mode === "exclude" ? "only" : "exclude")}>
@@ -55,7 +55,7 @@ export function InternalViewNote({ hidden, noun = "records", className }) {
 
 export const InternalBadge = ({ reason, className }) => (
   <Badge className={cn(TONE, className)} title={reason ? `${reason.label}${reason.detail ? `: ${reason.detail}` : ""}` : "Solix staff or test traffic"} testId="internal-badge">
-    Internal
+    {reason?.kind === "competitor" ? "Competitor" : reason?.kind === "email_domain" ? "Internal, email not verified" : "Internal"}
   </Badge>
 );
 

@@ -23,7 +23,27 @@ import { AccuracyPanel, StageChip } from "@/components/admin/RadarIntel";
 const PAGE = 40;
 const under = "underline decoration-line/40 underline-offset-4 text-foreground transition-colors hover:decoration-current [@media(pointer:coarse)]:min-h-[44px]";
 const COLS = "grid gap-x-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.7fr)_minmax(0,0.9fr)_44px_56px_60px_minmax(0,1fr)]";
-const FILTERS = ["q", "competitor", "strength", "segment", "country", "state", "territory", "owner", "status", "line", "ready_only", "industry", "verified_only", "stage", "crm", "hypothesis", "grade", "found_by", "looks_like"];
+const FILTERS = ["q", "competitor", "strength", "segment", "country", "state", "territory", "owner", "status", "line", "ready_only", "industry", "verified_only", "stage", "crm", "hypothesis", "grade", "found_by", "looks_like", "pick"];
+const BATCH = 500; // accounts loaded at a time; "Show more" loads the next ones
+// Lists opened from a number on another page (solix-backend radar_lists.py): each holds exactly the accounts that number counted.
+const PICKS = {
+  needs_routing: ["Accounts needing routing", "No rule places them, the CRM has no owner for them and nobody chose one. Accounts excluded from outreach are left out."],
+  owner_check: ["Owner in another territory", "The CRM owner works a different territory from where the account is. Open one to see why, then keep the owner or change it."],
+  strong_unowned: ["Strong, unassigned", "Strong accounts with no owner, not excluded from outreach."],
+  sizes_to_check: ["Sizes to confirm", "Accounts whose company size rests on one unconfirmed source, or on sources that disagree."],
+  signal: ["Accounts with a signal", "Every account with at least one signal."],
+  above_floor: ["Accounts above the score floor", "High enough for outreach, and not excluded."],
+  held: ["Accounts held under the score floor", "They have a signal, but score under the floor set in Outbound."],
+  waiting: ["Strong accounts waiting", "Strong for more than 24 hours and not in outreach yet."],
+  outcomes: ["Accounts with an outcome", "Replied, met, in a deal, won, lost or not a fit. Learning uses these."],
+  brief_approved: ["Approved deep dives", "Every account whose deep dive a person approved, whatever its score."],
+  brief_ready: ["Good deep dives waiting for review", "They score 6 or more. Approve one and its account becomes Ready."],
+  contacted: ["Contacted or further", "We emailed them, or they got further than that. A deal imported from the CRM doesn't count as contact."],
+  replied: ["Replied or further", "They answered us, or got further than that. A deal imported from the CRM doesn't count as a reply."],
+  meeting_booked: ["Meeting booked or further", "A meeting is booked, or they got further than that. A deal imported from the CRM doesn't count as a meeting."],
+  opportunity: ["Opportunity or won", "An open or won deal, whether it began here or in the CRM."],
+  won: ["Won", "Won deals, whether they began here or in the CRM."],
+};
 const MORE_FILTERS = ["country", "state", "territory", "status", "stage", "crm", "looks_like"]; // behind "More filters"
 const TABS = [
   ["all", "All accounts"], ["new", "New for you"], ["todo", "To do"], ["territory", "Territories"], ["reps", "Reps"], ["ready", "Ready"], ["dives", "Deep dives"], ["review", "Review"],
@@ -37,6 +57,7 @@ const TAB_HINT = {
   new: "Accounts you haven't opened yet, plus ones with new signals since you last looked. Opening an account or downloading its brief marks it seen.",
   todo: "Accounts with a next step waiting: book the meeting, assign an owner, review a deep dive, act on a surge, add people, start outreach, or request or refresh a deep dive.",
   ready: "Approved deep dives scoring 6 or more, with no exclusion. These are the ones to work today.",
+  dns: "Public DNS records that name a competitor's product. They show the company uses that product. They don't show that anyone visited a website.",
   dives: "Accounts with a Master Prospector deep dive, highest score first.",
   jobs: "Postings that name a competitor product. Hiring someone to run the tool means it's installed, and often painful.",
   problems: "Postings that show a project under way (a new ERP, a mainframe exit) or archiving and retention work, with no competitor named.",
@@ -68,7 +89,7 @@ const AccountRow = ({ a, i, tab, onOpen }) => {
       <button type="button" onClick={() => onOpen(a.id)} className={cn(COLS, "group -mx-2 w-[calc(100%+1rem)] gap-y-1.5 rounded-lg px-2 py-3 text-left transition-colors hover:bg-line/[0.04] lg:items-start")}>
         <span className="min-w-0">
           <span className="flex items-center gap-2"><span className="truncate font-medium transition-colors group-hover:text-primary-ink">{a.name}</span><FreshTag fresh={a.fresh} /></span>
-          <span className={cn("block truncate text-sm", a.owner ? "text-muted-foreground" : "text-amber-300")}>{a.owner_name || "Unassigned"}{a.route_basis === "needs_routing" ? ", needs routing" : a.owner_basis && a.owner_basis !== "manual" ? (BASIS_LABELS[a.owner_basis] ? `, ${BASIS_LABELS[a.owner_basis]}` : "") : ""}</span>
+          <span className={cn("block truncate text-sm", a.owner ? "text-muted-foreground" : "text-amber-300")}>{a.owner_name || "Unassigned"}{a.route_conflict ? ", owner in another territory" : a.route_basis === "needs_routing" && !["manual", "digiprise"].includes(a.owner_basis) ? ", needs routing" : a.owner_basis && a.owner_basis !== "manual" ? (BASIS_LABELS[a.owner_basis] ? `, ${BASIS_LABELS[a.owner_basis]}` : "") : ""}</span>
           <span className="mt-1.5 flex flex-wrap gap-1"><SegmentBadge segment={a.segment} employees={a.employees} status={a.size_status} flags={a.size_flags} /><CrmTag crm={a.crm} /><MaybeInCrm match={a.maybe_in_crm} /><LooksLikeBadge twins={a.twins} /></span>
         </span>
         <span className="min-w-0">
@@ -106,6 +127,8 @@ export default function AdminRadar() {
   const [data, setData] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [limit, setLimit] = useState(PAGE);
+  const batches = useRef(1); // how many batches of the list are loaded
+  const [more, setMore] = useState(false);
   const [search, setSearch] = useState(params.get("q") || "");
   const [review, setReview] = useState([]);
   const [reps, setReps] = useState(null);
@@ -139,12 +162,15 @@ export default function AdminRadar() {
     if (!silent) setLoading(true);
     try {
       const listTab = ["territory", "reps", "setup", "review", "accuracy", "health"].includes(tab) ? "all" : tab;
-      const [s, list] = await Promise.all([
+      const ask = (page) => fetchRadarAccounts({ ...filters, scope: scope === "all" ? "" : scope, tab: listTab, page, page_size: BATCH, sort: tab === "dives" ? "dives" : tab === "lookalikes" ? "lookalike" : scope === "prospects" ? "priority" : "strength" }, { fresh: silent });
+      const [s, ...lists] = await Promise.all([
         fetchRadarSummary({ ...filters, scope: scope === "all" ? "" : scope }, { fresh: silent }),
-        fetchRadarAccounts({ ...filters, scope: scope === "all" ? "" : scope, tab: listTab, page_size: 500, sort: tab === "dives" ? "dives" : tab === "lookalikes" ? "lookalike" : scope === "prospects" ? "priority" : "strength" }, { fresh: silent }),
+        ...Array.from({ length: batches.current }, (_, i) => ask(i + 1)),
       ]);
+      const seen = new Set();
+      const all = lists.flatMap((l) => l.items).filter((a) => !seen.has(a.id) && seen.add(a.id));
       setSummary(s);
-      setData({ ...list, key: JSON.stringify([scope, tab, { ...filters, grade: "" }]) });
+      setData({ ...lists[0], items: all, key: JSON.stringify([scope, tab, { ...filters, grade: "" }]) });
       if (tab === "review") setReview(await fetchResearchQueue("draft"));
       if (tab === "reps") setReps(await fetchRadarReps(30));
     } catch (e) {
@@ -153,7 +179,16 @@ export default function AdminRadar() {
       if (!silent) setLoading(false);
     }
   }, [filters, tab, scope]);
-  useEffect(() => { load(); setLimit(PAGE); }, [load]);
+  useEffect(() => { batches.current = 1; load(); setLimit(PAGE); }, [load]);
+  const showMore = async () => {
+    if (limit + PAGE > data.items.length && data.items.length < data.total) {
+      batches.current += 1;
+      setMore(true);
+      await load({ silent: true });
+      setMore(false);
+    }
+    setLimit((l) => l + PAGE);
+  };
   useLiveRefresh(() => load({ silent: true }), 30000);
 
   // The picture shows what the filters return before the grade filter, so grading dims dots instead of moving them.
@@ -162,18 +197,22 @@ export default function AdminRadar() {
   const pictured = !NOT_LISTS.includes(tab);
   const key = JSON.stringify([scope, tab, { ...filters, grade: "" }]);
   const base = useRef({ key: "", items: [] });
-  if (!filters.grade && data.key === key) base.current = { key, items: data.items };
+  if (!filters.grade && data.key === key) base.current = { key, items: data.items, facets: data.facets, total: data.total };
   const fan = base.current.key === key ? base.current.items : data.items;
+  // Counted by the server over every matching account, because only the first ones may be loaded.
+  const { facets, total: fanTotal = data.total } = base.current.key === key ? base.current : data;
   const labels = useMemo(() => {
     const out = Object.fromEntries((meta?.playbook || []).map((p) => [p.key, { label: p.label, count: 0 }]));
     fan.forEach((a) => (a.prospect?.keys || []).forEach((k) => { out[k] = out[k] || { label: a.prospect.reasons?.find((r) => r.key === k)?.label || k, count: 0 }; out[k].count += 1; }));
+    if (facets) Object.entries(facets.reasons).forEach(([k, n]) => { if (out[k]) out[k].count = n; });
     return out;
-  }, [fan, meta]);
+  }, [fan, meta, facets]);
   const topReasons = useMemo(() => topSlices(fan), [fan]);
   const count = (g) => fan.filter((a) => (["A", "B", "C"].includes(a.prospect?.grade) ? a.prospect.grade === g : g === "D-")).length;
-  const grades = scope === "prospects" && summary?.discovery && !filters.hypothesis ? { A: summary.discovery.grades.A, B: summary.discovery.grades.B, C: summary.discovery.grades.C, "D-": (summary.discovery.grades.D || 0) + (summary.discovery.grades["-"] || 0) } : { A: count("A"), B: count("B"), C: count("C"), "D-": count("D-") };
-  const noEvent = fan.filter((a) => !leadReason(a)).length;
-  const countFor = (k) => (k === "all" || k === "territory" ? summary?.accounts : ["review", "reps", "accuracy", "health", "setup"].includes(k) ? undefined : summary?.tabs?.[k]);
+  const grades = scope === "prospects" && summary?.discovery && !filters.hypothesis ? { A: summary.discovery.grades.A, B: summary.discovery.grades.B, C: summary.discovery.grades.C, "D-": (summary.discovery.grades.D || 0) + (summary.discovery.grades["-"] || 0) } : facets?.grades || { A: count("A"), B: count("B"), C: count("C"), "D-": count("D-") };
+  const noEvent = facets?.no_event ?? fan.filter((a) => !leadReason(a)).length;
+  const title = PICKS[filters.pick]?.[0];
+  const countFor = (k) => (k === "all" || k === "territory" ? summary?.accounts : ["reps", "accuracy", "health", "setup"].includes(k) ? undefined : summary?.tabs?.[k]);
 
   const openAccount = (id) => {
     setParam({ account: id });
@@ -264,10 +303,11 @@ export default function AdminRadar() {
       {pictured && (
         <Stage order={10} testId="radar-picture">
           {summary || data.items.length ? (
-            <RadarFan accounts={fan} labels={labels} zoom={other ? "other" : filters.hypothesis || null} grade={filters.grade} counts={grades} selected={openId} scopeKey={`${scope}:${tab}`}
+            <RadarFan accounts={fan} labels={labels} zoom={other ? "other" : filters.hypothesis || null} grade={filters.grade} counts={grades} total={facets?.with_reason} selected={openId} scopeKey={`${scope}:${tab}`}
               onSelect={openAccount} onGrade={(g) => setParam({ grade: filters.grade === g ? "" : g })}
               onReason={(k) => { setOther(k === "other"); setParam({ hypothesis: k === "other" ? "" : k || "" }); }} />
           ) : <div className="grid h-[420px] place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
+          {fan.length < fanTotal && <p className="mt-4 text-center text-sm text-muted-foreground" data-testid="radar-partial">The picture draws the best {fan.length.toLocaleString()} of {fanTotal.toLocaleString()} accounts. Every number counts them all, and the list below goes to the end.</p>}
           {summary && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-center text-sm text-muted-foreground" data-testid="radar-fresh">
               {noEvent > 0 && <span><button type="button" className={under} aria-pressed={filters.grade === "-"} onClick={() => setParam({ grade: filters.grade === "-" ? "" : "-" })}>{noEvent}</button> with no recent event</span>}
@@ -289,7 +329,7 @@ export default function AdminRadar() {
             <Panel title="These accounts" sub={summary && [`${summary.accounts} accounts, ${summary.signals} signals`, summary.crm?.any ? `${summary.crm.any} in the CRM (${summary.crm.customer} customers, ${summary.crm.open} with an open deal, ${summary.crm.winback} to win back)` : "", summary.multi_signal ? `${summary.multi_signal} with more than one kind of signal` : "", summary.excluded ? `${summary.excluded} excluded from outreach` : ""].filter(Boolean).join(". ")}>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[...STRENGTHS.slice(0, 3).map((s) => [`${s} accounts`, summary?.by_strength?.[s], filters.strength === s, () => setParam({ strength: filters.strength === s ? "" : s })]),
-                  ["Ready for outreach", summary?.ready, tab === "ready", () => setParam({ tab: tab === "ready" ? "" : "ready" }), `of ${summary?.deep_dives ?? 0}`, "Approved deep dives scoring 6 or higher"],
+                  ["Ready for outreach", summary?.ready, tab === "ready", () => setParam({ tab: tab === "ready" ? "" : "ready" }), `of ${summary?.deep_dives ?? 0} deep dives`, `Approved deep dives scoring 6 or more, not excluded.${summary?.ready_in_review ? ` ${summary.ready_in_review} more score 6 or more and wait for review.` : ""}`],
                   ["Surging (3+ in 7 days)", summary?.surging, tab === "surge", () => setParam({ tab: tab === "surge" ? "" : "surge" })],
                   ["Unassigned", summary?.unassigned, rep === "unassigned", () => setParam({ owner: rep === "unassigned" ? "" : "unassigned" })]].map(([label, n, on, go, of, tip]) => (
                   <button key={label} type="button" aria-pressed={on} title={tip} onClick={go} className={cn("rounded-xl px-4 py-3 text-left transition-colors", on ? "bg-accent" : "bg-line/[0.04] hover:bg-line/[0.08]")}>
@@ -321,8 +361,8 @@ export default function AdminRadar() {
 
       {listed && <>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <h2 className="font-display text-xl">{other ? "Other reasons" : filters.hypothesis ? labels[filters.hypothesis]?.label || "Accounts" : filters.grade ? GRADES.find(([g]) => g === filters.grade)?.[1] || "Accounts" : TABS.find(([k]) => k === tab)?.[1]}
-            <span className="ml-3 text-[15px] font-normal tracking-normal text-muted-foreground tabular-nums">{items.length < data.total && !other ? `${items.length} of ${data.total}` : items.length}</span></h2>
+          <h2 className="font-display text-xl">{other ? "Other reasons" : title ? title : filters.hypothesis ? labels[filters.hypothesis]?.label || "Accounts" : filters.grade ? GRADES.find(([g]) => g === filters.grade)?.[1] || "Accounts" : TABS.find(([k]) => k === tab)?.[1]}
+            <span className="ml-3 text-[15px] font-normal tracking-normal text-muted-foreground tabular-nums">{["territory", "reps"].includes(tab) ? "" : tab === "review" ? review.length : items.length < data.total && !other ? `${items.length} of ${data.total}` : items.length}</span></h2>
           <div className="flex flex-wrap items-center gap-3" data-testid="radar-repbar">
             <span className="hidden text-sm text-muted-foreground sm:block">{rep ? `Showing ${repName}'s accounts and territory${meta?.rep_patch?.[repName] ? ` (${meta.rep_patch[repName]})` : ""}` : "Pick your rep to see only your accounts and territory"}</span>
             <select value={rep || ""} onChange={(e) => setParam({ owner: e.target.value })} className={selectCls} aria-label="Rep">
@@ -332,11 +372,15 @@ export default function AdminRadar() {
             </select>
             {rep && rep !== "unassigned" && (
               <Button size="sm" variant="outline" disabled={busy === `brief:${rep}`} onClick={() => repBrief(rep, repName)}>
-                {busy === `brief:${rep}` ? <Loader2 className="animate-spin" /> : <Download />} Download all {items.length} of {String(repName).split(" ")[0]}'s leads in one brief
+                {busy === `brief:${rep}` ? <Loader2 className="animate-spin" /> : <Download />} {data.total > 60 ? `Download ${String(repName).split(" ")[0]}'s top 60 leads in one brief` : `Download all ${items.length} of ${String(repName).split(" ")[0]}'s leads in one brief`}
               </Button>
             )}
           </div>
         </div>
+      {title && (
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground" data-testid="radar-pick">{PICKS[filters.pick][1]}
+          <button type="button" className={under} onClick={() => setParam({ pick: "" })}>Show every account</button></p>
+      )}
       {/* Filters */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full min-w-[200px] sm:w-auto sm:flex-1">
@@ -395,7 +439,7 @@ export default function AdminRadar() {
           ) : tab === "reps" ? (
             <RepScorecard rows={reps} patch={meta?.rep_patch} onPick={(owner) => setParam({ owner, tab: "" })} />
           ) : tab === "review" ? (
-            <Panel title="Deep dives waiting for review" sub="Drafts never mark an account ready. Open one, check the sources, then approve, edit or reject.">
+            <Panel title={`Deep dives waiting for review${review.length ? `: ${review.length.toLocaleString()}` : ""}`} sub="Highest score first. Drafts never mark an account ready. Open one, check the sources, then approve, edit or reject.">
               {review.length ? (
                 <ul className="divide-y divide-line/10">
                   {review.map((r) => (
@@ -424,7 +468,7 @@ export default function AdminRadar() {
                       </ul>
                     </div>
                   )}
-              {items.length > limit && <div className="mt-3 text-center"><Button variant="outline" size="sm" onClick={() => setLimit((l) => l + PAGE)}>Show {Math.min(PAGE, items.length - limit)} more of {items.length} accounts</Button></div>}
+              {(items.length > limit || (!other && items.length < data.total)) && <div className="mt-3 text-center"><Button variant="outline" size="sm" disabled={more} onClick={showMore} data-testid="radar-more">{more && <Loader2 className="animate-spin" />} Show {Math.min(PAGE, (other ? items.length : data.total) - Math.min(limit, items.length))} more of {(other ? items.length : data.total).toLocaleString()} accounts</Button></div>}
               <RepRule className="mt-6" />
             </>
           )}
@@ -441,7 +485,7 @@ function RepScorecard({ rows, patch, onPick }) {
   const cols = [["accounts", "Accounts"], ["strong", "Strong"], ["surging", "Surging"], ["new_7d", "New 7d"], ["to_do", "To do"], ["ready", "Ready"], ["contacted", "Contacted"],
     ["replied", "Replied"], ["meetings", "Meetings"], ["won", "Won"], ["website_leads", "Web leads"], ["sends", "Emails 30d"], ["positive_replies", "Positive 30d"]];
   return (
-    <Panel title="Rep scorecard" sub="Accounts each rep owns from the Radar, what's waiting on them, and how far their accounts have got. Funnel columns count accounts that reached that status or beyond.">
+    <Panel title="Rep scorecard" sub="Accounts each rep owns from the Radar, what's waiting on them, and how far their accounts have got. Contacted, Replied and Meetings count what our own outreach reached; a deal imported from the CRM counts only under Won.">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm" data-testid="rep-scorecard">
           <thead className="text-left">

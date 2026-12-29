@@ -137,9 +137,10 @@ export default function AdminSubmissions() {
   const [selected, setSelected] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [alertEmail, setAlertEmail] = useState(null);
+  const [emailOff, setEmailOff] = useState(false);
 
   useEffect(() => {
-    fetchSettings().then((s) => setAlertEmail(s.alert_email)).catch(() => {});
+    fetchSettings().then((s) => { setAlertEmail(s.alert_email); setEmailOff(s.email_connected === false); }).catch(() => {});
     fetchTeam().then((t) => setTeam(t.members)).catch(() => {});
   }, []);
 
@@ -203,6 +204,11 @@ export default function AdminSubmissions() {
 
   return (
     <div data-testid="admin-leads-page">
+      {emailOff && (
+        <div className="mb-6 flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-100" role="note" data-testid="email-off-banner">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" /> No email service is connected, so lead alerts and white paper emails aren't sent. Every form still arrives here: check this page for new leads.
+        </div>
+      )}
       {alertEmail === TEST_INBOX && (
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between" data-testid="alert-inbox-banner">
           <span className="flex items-center gap-3"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" /> Lead alerts are still going to the test inbox <code className="font-mono text-xs">{TEST_INBOX}</code>. Set your real sales email so the team gets notified.</span>
