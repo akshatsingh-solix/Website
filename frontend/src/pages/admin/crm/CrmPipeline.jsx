@@ -209,16 +209,21 @@ const Board = () => {
   });
 
   if (!deals) return <Spinner />;
-  const totalW = sum(shown, "weighted_amount");
+  // Header totals match Open pipeline elsewhere (CRM Home, Reports, the deal list): deals past their close date are
+  // still on the board to be moved, but counted once, under Overdue.
+  const current = shown.filter((d) => !d.overdue);
+  const late = shown.filter((d) => d.overdue);
+  const totalW = sum(current, "weighted_amount");
   return (
     <div ref={boardRef}>
       <Stage order={6}><FilterBar f={f} people={people} meta={meta} me={meta?.scope?.me} /></Stage>
       {shown.length > 0 && (
         <Stage order={10}>
           <ul className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-            <li className="text-foreground">{num(shown.length)} open deals</li>
-            <li className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-[3px] bg-[var(--s-best)]" />Value <CountUp value={money(sum(shown, "amount"))} className="font-medium text-foreground" /></li>
+            <li className="text-foreground">{num(current.length)} open deals</li>
+            <li className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-[3px] bg-[var(--s-best)]" />Value <CountUp value={money(sum(current, "amount"))} className="font-medium text-foreground" /></li>
             <li className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-[3px] bg-[var(--bar-hi)]" />Weighted <CountUp value={money(totalW)} className="font-medium text-foreground" /></li>
+            {late.length > 0 && <li data-testid="crm-board-overdue">Plus {num(late.length)} overdue ({money(sum(late, "amount"))}): past their close date, still on the board</li>}
           </ul>
           <StageRiver testId="crm-river" format={money} highlight={over} onSelect={(k) => boardRef.current?.querySelector(`[data-testid="crm-col-${k}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })}
             stages={cols.map((s) => ({ key: s.key, label: s.label, note: pct(s.pct), count: (byStage[s.key] || []).length, value: sum(byStage[s.key] || [], "amount"), weighted: sum(byStage[s.key] || [], "weighted_amount") }))} />
