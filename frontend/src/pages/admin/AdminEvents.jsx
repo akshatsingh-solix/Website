@@ -256,8 +256,8 @@ function Settings({ slug, event, onSaved }) {
       <Panel title="Registration" sub="Controls what the Empower site shows and accepts.">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="flex items-center justify-between gap-3 rounded-xl border border-line/10 p-4 text-sm md:col-span-2">
-            <span><span className="font-medium">Registration open</span><span className="block text-xs text-muted-foreground">When off, the site shows "Registration closed" and accepts no new sign-ups.</span></span>
-            <Switch checked={!!form.registration_open} onCheckedChange={(v) => set({ registration_open: v })} disabled={!editable} data-testid="events-open" />
+            <span><span className="font-medium">Registration open</span><span className="block text-xs text-muted-foreground">When off, the site shows "Registration closed" and accepts no new sign-ups.{isOver(form) ? " This event is over, so registration is closed whatever this switch says." : ""}</span></span>
+            <Switch checked={!!form.registration_open && !isOver(form)} onCheckedChange={(v) => set({ registration_open: v })} disabled={!editable || isOver(form)} data-testid="events-open" />
           </label>
           <label className="text-sm"><span className="mb-1 block font-medium">Event name</span><Input className={inputCls} value={form.name} onChange={(e) => set({ name: e.target.value })} disabled={!editable} /></label>
           <label className="text-sm"><span className="mb-1 block font-medium">Total capacity</span><Input type="number" min={1} className={inputCls} value={form.capacity ?? ""} onChange={(e) => set({ capacity: num(e.target.value) })} placeholder="No limit" disabled={!editable} /><span className="mt-1 block text-xs text-muted-foreground">When full, new registrations join the waitlist.</span></label>
@@ -326,6 +326,8 @@ function Settings({ slug, event, onSaved }) {
   );
 }
 
+const isOver = (e) => !!e?.ends_at && new Date(e.ends_at).getTime() < Date.now();
+
 export default function AdminEvents() {
   const [params, setParams] = useSearchParams();
   const [events, setEvents] = useState([]);
@@ -343,7 +345,7 @@ export default function AdminEvents() {
   return (
     <div className="space-y-6" data-testid="admin-events">
       <StageHead title={event?.name || "Events"}
-        sub={event && <>{new Date(event.starts_at).toLocaleDateString(undefined, { dateStyle: "medium" })} · {event.venue} · registration {event.registration_open ? "open" : "closed"}</>}
+        sub={event && <>{new Date(event.starts_at).toLocaleDateString(undefined, { dateStyle: "medium" })} · {event.venue} · registration {isOver(event) ? "closed, the event is over" : event.registration_open ? "open" : "closed"}</>}
         actions={<>
           {events.length > 1 && (
             <select className={selectCls} value={slug || ""} onChange={(e) => setParams({ event: e.target.value })} aria-label="Event">

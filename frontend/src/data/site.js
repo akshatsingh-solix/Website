@@ -1,5 +1,5 @@
 import { localizedSource } from "@/i18n/localize";
-import { empowerLink } from "@/lib/empower";
+import { empowerIsLive, empowerLink } from "@/lib/empower";
 import {
   Archive, Database, Layers, PowerOff, Scale, ShieldCheck, Sparkles, Landmark, HeartPulse, Factory,
   Building2, ShoppingBag, Zap, RadioTower, Umbrella, Server, Gauge, Cloud, Vault, RefreshCw, BrainCircuit,
@@ -137,7 +137,8 @@ const NAV_EN = [
     label: "Resources",
     to: "/resources",
     blurb: "Field-tested guidance from two decades of enterprise data programs.",
-    featured: { title: "SOLIXEmpower 2026", desc: "The Agentic Enterprise. Oct 28-30 at UC San Diego. Full event pass $299.", href: empowerLink("nav_featured") },
+    featured: empowerIsLive() ? { title: "SOLIXEmpower 2026", desc: "The Agentic Enterprise. Oct 28-30 at UC San Diego. Full event pass $299.", href: empowerLink("nav_featured") }
+      : { title: "Case Studies", desc: "How enterprises put Solix to work.", to: "/resources?type=casestudy" },
     items: [
       { label: "Datasheets", to: "/resources?type=datasheet", icon: FileSpreadsheet },
       { label: "White Papers", to: "/resources?type=whitepaper", icon: FileText },
@@ -148,7 +149,7 @@ const NAV_EN = [
       { label: "Leadership Lessons", to: "/resources?type=leadership", icon: GraduationCap },
       { label: "Blogs", to: "/resources?type=blog", icon: Newspaper },
       { label: "Events", to: "/resources?type=event", icon: CalendarDays },
-      { label: "SOLIXEmpower 2026", href: empowerLink("nav_resources"), icon: Sparkles },
+      ...(empowerIsLive() ? [{ label: "SOLIXEmpower 2026", href: empowerLink("nav_resources"), icon: Sparkles }] : []),
       { label: "Solix User Group", to: "/resources?type=event", icon: Users },
     ],
   },

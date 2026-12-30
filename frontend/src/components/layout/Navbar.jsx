@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, LogIn, Menu, Phone, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { empowerLink } from "@/lib/empower";
+import { empowerIsLive, empowerLink } from "@/lib/empower";
 import { PRODUCTS, SOURCE } from "@/data/site";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -285,7 +285,7 @@ const UtilityBar = ({ hidden }) => {
       <div className="container flex h-9 items-center justify-between gap-6 text-xs">
         <Announcement />
         <div className="flex shrink-0 items-center gap-5 text-muted-foreground">
-          <a href={empowerLink("utility_bar")} data-intent="empower_register" className="hidden items-center gap-1.5 font-medium text-primary-ink transition-colors hover:text-foreground xl:inline-flex" data-testid="utility-empower-link"><CalendarDays className="h-3.5 w-3.5" /> SOLIXEmpower 2026 · {tx("Oct 28-30, San Diego")}</a>
+          {empowerIsLive() && <a href={empowerLink("utility_bar")} data-intent="empower_register" className="hidden items-center gap-1.5 font-medium text-primary-ink transition-colors hover:text-foreground xl:inline-flex" data-testid="utility-empower-link"><CalendarDays className="h-3.5 w-3.5" /> SOLIXEmpower 2026 · {tx("Oct 28-30, San Diego")}</a>}
           <a href="tel:18884676549" className="hidden items-center gap-1.5 transition-colors hover:text-foreground lg:inline-flex"><Phone className="h-3.5 w-3.5" /> 1.888.GO.SOLIX</a>
           <Link to="/contact?type=contact" className="transition-colors hover:text-foreground">{tx("Contact sales")}</Link>
           <LanguageSwitcher className="text-xs" />

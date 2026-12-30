@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { getEvent } from "./api";
-import { PASS } from "@/data/event";
+import { EVENT, PASS } from "@/data/event";
 
 // Live event settings (passes, prices, seats, registration open). Falls back to
 // the published pass so the page still renders if the API is waking up.
 const FALLBACK = {
-  registration_open: true,
+  registration_open: Date.now() < new Date(EVENT.end).getTime(), // closes by itself, even when the API is asleep
   waitlist: false,
   seats_left: null,
   refund_policy: PASS.refundPolicy,

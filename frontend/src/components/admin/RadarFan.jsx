@@ -134,7 +134,7 @@ const arc = (at, r, a0, a1) => { const [x0, y0] = at(r, a0); const [x1, y1] = at
  * `accounts`: what the current filters return, before the grade filter. `labels`: { reasonKey: { label, count } }.
  * `zoom`: the reason that is open. `lit(a)`: false for accounts outside the grade filter, which stay in place, dimmed.
  */
-export function RadarFan({ accounts = [], labels, zoom, grade, counts, hub, selected, onSelect, onReason, onGrade, scopeKey, className }) {
+export function RadarFan({ accounts = [], labels, zoom, grade, counts, total, hub, selected, onSelect, onReason, onGrade, scopeKey, className }) {
   const reduce = useReducedMotion();
   const [ref, W] = useWidth(1144);
   const [hov, setHov] = useState(null);
@@ -163,7 +163,9 @@ export function RadarFan({ accounts = [], labels, zoom, grade, counts, hub, sele
   };
   const mark = hot || picked;
   const name = zoom === OTHER ? "Other reasons" : labels?.[zoom]?.label;
-  const contact = p.dots.filter((d) => d.grade === "A").length;
+  // More accounts may match than are drawn: the numbers come from the full count when there is one.
+  const contact = (!zoom && total != null && counts?.A) || p.dots.filter((d) => d.grade === "A").length;
+  const shown = !zoom && !grade && total != null ? total : live.length;
 
   return (
     <div className={className}>
@@ -232,7 +234,7 @@ export function RadarFan({ accounts = [], labels, zoom, grade, counts, hub, sele
                   <p className="text-[13px] leading-[18px] text-muted-foreground">{GRADES.find(([g]) => g.includes(hot.grade))?.[1]}</p>
                   {!p.small && <p className="text-[13px] leading-[18px] tabular-nums text-muted-foreground">Fit {hot.a.prospect?.fit}, Timing {hot.a.prospect?.timing}, {hot.a.signal_count} signal{hot.a.signal_count === 1 ? "" : "s"}</p>}</>
               ) : (
-                <><p className={cn("font-display leading-none tracking-tight text-[#beee33]", p.small ? "text-3xl" : "text-[44px]")}><CountUp value={live.length} /></p>
+                <><p className={cn("font-display leading-none tracking-tight text-[#beee33]", p.small ? "text-3xl" : "text-[44px]")}><CountUp value={shown} /></p>
                   <p className="mt-2 text-[13px] leading-[18px] text-muted-foreground">{hub || (zoom ? `accounts, ${contact} to contact now` : p.small ? "with a reason now" : "accounts with a reason now")}</p>
                   {!zoom && !p.small && !grade && <p className="text-[13px] leading-[18px] text-muted-foreground">{contact} to contact now</p>}</>
               )}

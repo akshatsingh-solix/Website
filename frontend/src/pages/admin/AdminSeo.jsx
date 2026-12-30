@@ -112,7 +112,12 @@ export default function AdminSeo() {
         </div>
         <div className="mt-3"><Segmented layoutId="seo-tab" label="SEO sections" value={tab} onChange={go} testIdPrefix="seo-tab" options={PERSONAS[persona].tabs.map((key) => ({ key, label: TABS[key] }))} /></div>
       </StageHead>
-      {sample && <p className="mb-5 text-sm text-muted-foreground">Showing illustrative sample data for {config.geos.find((g) => g.code === geo)?.label}. {reason} Every view works the same with live data.</p>}
+      {sample && (
+        <div className="mb-5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200" role="note" data-testid="seo-sample-note">
+          <p className="font-medium">Sample data. None of these numbers are {brand}'s.</p>
+          <p className="mt-0.5">They show how the page will look for {config.geos.find((g) => g.code === geo)?.label}. {reason} Don't quote or share them.</p>
+        </div>
+      )}
 
       <div>
         {loading || !snap ? (

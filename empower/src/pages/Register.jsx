@@ -45,7 +45,7 @@ function Toggle({ checked, onChange, children, icon: Icon, testid }) {
 }
 
 export default function Register() {
-  const { data: event, live } = useEvent();
+  const { data: event } = useEvent();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [form, setForm] = useState(loadDraft);
@@ -169,7 +169,7 @@ export default function Register() {
     }
   };
 
-  const closed = live && !event.registration_open;
+  const closed = !event.registration_open;
 
   return (
     <section className="relative min-h-screen bg-muted pb-24 pt-28 md:pt-32">
