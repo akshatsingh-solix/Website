@@ -135,6 +135,7 @@ export default function AdminRadar() {
   const [busy, setBusy] = useState(null);
   const [moreFilters, setMoreFilters] = useState(false);
   const [other, setOther] = useState(false); // the "Other reasons" slice is open
+  const otherRef = useRef(null); // its reasons to leave out, so the server lists exactly the accounts the slice counts
 
   // Leadership reads Radar as a summary: no work lists (WORK_TABS), unless an admin gave them more.
   const readOnly = !can("editRadar");
@@ -162,7 +163,8 @@ export default function AdminRadar() {
     if (!silent) setLoading(true);
     try {
       const listTab = ["territory", "reps", "setup", "review", "accuracy", "health"].includes(tab) ? "all" : tab;
-      const ask = (page) => fetchRadarAccounts({ ...filters, scope: scope === "all" ? "" : scope, tab: listTab, page, page_size: BATCH, sort: tab === "dives" ? "dives" : tab === "lookalikes" ? "lookalike" : scope === "prospects" ? "priority" : "strength" }, { fresh: silent });
+      const otherThan = other ? otherRef.current : null;
+      const ask = (page) => fetchRadarAccounts({ ...filters, ...(otherThan ? { other_than: otherThan } : {}), scope: scope === "all" ? "" : scope, tab: listTab, page, page_size: BATCH, sort: tab === "dives" ? "dives" : tab === "lookalikes" ? "lookalike" : scope === "prospects" ? "priority" : "strength" }, { fresh: silent });
       const [s, ...lists] = await Promise.all([
         fetchRadarSummary({ ...filters, scope: scope === "all" ? "" : scope }, { fresh: silent }),
         ...Array.from({ length: batches.current }, (_, i) => ask(i + 1)),
@@ -170,7 +172,7 @@ export default function AdminRadar() {
       const seen = new Set();
       const all = lists.flatMap((l) => l.items).filter((a) => !seen.has(a.id) && seen.add(a.id));
       setSummary(s);
-      setData({ ...lists[0], items: all, key: JSON.stringify([scope, tab, { ...filters, grade: "" }]) });
+      setData({ ...lists[0], items: all, key: JSON.stringify([scope, tab, { ...filters, grade: "" }]) + (otherThan ? ":other" : "") });
       if (tab === "review") setReview(await fetchResearchQueue("draft"));
       if (tab === "reps") setReps(await fetchRadarReps(30));
     } catch (e) {
@@ -178,7 +180,7 @@ export default function AdminRadar() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [filters, tab, scope]);
+  }, [filters, tab, scope, other]);
   useEffect(() => { batches.current = 1; load(); setLimit(PAGE); }, [load]);
   const showMore = async () => {
     if (limit + PAGE > data.items.length && data.items.length < data.total) {
@@ -207,7 +209,8 @@ export default function AdminRadar() {
     if (facets) Object.entries(facets.reasons).forEach(([k, n]) => { if (out[k]) out[k].count = n; });
     return out;
   }, [fan, meta, facets]);
-  const topReasons = useMemo(() => topSlices(fan), [fan]);
+  const topReasons = useMemo(() => topSlices(fan, facets?.lead), [fan, facets]);
+  otherRef.current = topReasons.join(",");
   const count = (g) => fan.filter((a) => (["A", "B", "C"].includes(a.prospect?.grade) ? a.prospect.grade === g : g === "D-")).length;
   const grades = scope === "prospects" && summary?.discovery && !filters.hypothesis ? { A: summary.discovery.grades.A, B: summary.discovery.grades.B, C: summary.discovery.grades.C, "D-": (summary.discovery.grades.D || 0) + (summary.discovery.grades["-"] || 0) } : facets?.grades || { A: count("A"), B: count("B"), C: count("C"), "D-": count("D-") };
   const noEvent = facets?.no_event ?? fan.filter((a) => !leadReason(a)).length;
@@ -252,7 +255,8 @@ export default function AdminRadar() {
     }
   };
 
-  const items = useMemo(() => (other ? data.items.filter((a) => !topReasons.includes(leadReason(a)) && leadReason(a)) : data.items), [data.items, other, topReasons]);
+  // Once the server has answered for "Other reasons" (key ends ":other"), its list is exact; until then, filter what is loaded.
+  const items = useMemo(() => (other && !String(data.key).endsWith(":other") ? data.items.filter((a) => !topReasons.includes(leadReason(a)) && leadReason(a)) : data.items), [data.items, data.key, other, topReasons]);
   const trendFor = (product) => summary?.trend?.series?.find((x) => x.product === product)?.counts;
   const rep = filters.owner;
   const repName = meta?.team?.find((m) => m.email === rep)?.name || rep;
@@ -303,7 +307,7 @@ export default function AdminRadar() {
       {pictured && (
         <Stage order={10} testId="radar-picture">
           {summary || data.items.length ? (
-            <RadarFan accounts={fan} labels={labels} zoom={other ? "other" : filters.hypothesis || null} grade={filters.grade} counts={grades} total={facets?.with_reason} selected={openId} scopeKey={`${scope}:${tab}`}
+            <RadarFan accounts={fan} leads={facets?.lead} labels={labels} zoom={other ? "other" : filters.hypothesis || null} grade={filters.grade} counts={grades} total={facets?.with_reason} selected={openId} scopeKey={`${scope}:${tab}`}
               onSelect={openAccount} onGrade={(g) => setParam({ grade: filters.grade === g ? "" : g })}
               onReason={(k) => { setOther(k === "other"); setParam({ hypothesis: k === "other" ? "" : k || "" }); }} />
           ) : <div className="grid h-[420px] place-items-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
@@ -362,7 +366,7 @@ export default function AdminRadar() {
       {listed && <>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <h2 className="font-display text-xl">{other ? "Other reasons" : title ? title : filters.hypothesis ? labels[filters.hypothesis]?.label || "Accounts" : filters.grade ? GRADES.find(([g]) => g === filters.grade)?.[1] || "Accounts" : TABS.find(([k]) => k === tab)?.[1]}
-            <span className="ml-3 text-[15px] font-normal tracking-normal text-muted-foreground tabular-nums">{["territory", "reps"].includes(tab) ? "" : tab === "review" ? review.length : items.length < data.total && !other ? `${items.length} of ${data.total}` : items.length}</span></h2>
+            <span className="ml-3 text-[15px] font-normal tracking-normal text-muted-foreground tabular-nums">{["territory", "reps"].includes(tab) ? "" : tab === "review" ? review.length : items.length < data.total ? `${items.length} of ${data.total}` : items.length}</span></h2>
           <div className="flex flex-wrap items-center gap-3" data-testid="radar-repbar">
             <span className="hidden text-sm text-muted-foreground sm:block">{rep ? `Showing ${repName}'s accounts and territory${meta?.rep_patch?.[repName] ? ` (${meta.rep_patch[repName]})` : ""}` : "Pick your rep to see only your accounts and territory"}</span>
             <select value={rep || ""} onChange={(e) => setParam({ owner: e.target.value })} className={selectCls} aria-label="Rep">
@@ -468,7 +472,7 @@ export default function AdminRadar() {
                       </ul>
                     </div>
                   )}
-              {(items.length > limit || (!other && items.length < data.total)) && <div className="mt-3 text-center"><Button variant="outline" size="sm" disabled={more} onClick={showMore} data-testid="radar-more">{more && <Loader2 className="animate-spin" />} Show {Math.min(PAGE, (other ? items.length : data.total) - Math.min(limit, items.length))} more of {(other ? items.length : data.total).toLocaleString()} accounts</Button></div>}
+              {(items.length > limit || items.length < data.total) && <div className="mt-3 text-center"><Button variant="outline" size="sm" disabled={more} onClick={showMore} data-testid="radar-more">{more && <Loader2 className="animate-spin" />} Show {Math.min(PAGE, data.total - Math.min(limit, items.length))} more of {data.total.toLocaleString()} accounts</Button></div>}
               <RepRule className="mt-6" />
             </>
           )}

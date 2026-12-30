@@ -23,10 +23,11 @@ const gradeOf = (a) => (["A", "B", "C"].includes(a.prospect?.grade) ? a.prospect
 const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 export const leadReason = (a) => a.prospect?.reasons?.[0]?.key || a.prospect?.keys?.[0] || null;
 
-/** The reasons that get a slice of their own; the rest share "Other reasons". */
-export const topSlices = (accounts) => {
-  const by = {};
-  accounts.forEach((a) => { const k = leadReason(a); if (k) by[k] = (by[k] || 0) + 1; });
+/** The reasons that get a slice of their own; the rest share "Other reasons". Ranked by the server's count of every account
+ * drawn under each reason (facets.lead) when there is one, so the slices don't depend on how many accounts are loaded. */
+export const topSlices = (accounts, leads) => {
+  const by = leads ? { ...leads } : {};
+  if (!leads) accounts.forEach((a) => { const k = leadReason(a); if (k) by[k] = (by[k] || 0) + 1; });
   const keys = Object.keys(by).sort((a, b) => by[b] - by[a]);
   return keys.length > SLICES ? keys.slice(0, SLICES - 1) : keys;
 };
@@ -40,7 +41,7 @@ export const GradeDot = ({ grade, className }) => (
 );
 
 /** Slices, dots and names for one width. Pure, so it only runs again when the accounts or the width change. */
-function plan(accounts, { W, zoom, labels }) {
+function plan(accounts, { W, zoom, labels, leads }) {
   const small = W < 760;
   const side = small ? 6 : W < 1000 ? 150 : 176;
   const R = Math.min((W - side * 2) / 2, 430);
@@ -54,9 +55,12 @@ function plan(accounts, { W, zoom, labels }) {
   const by = new Map();
   accounts.forEach((a) => { const k = leadReason(a); if (k) by.set(k, [...(by.get(k) || []), a]); });
   let groups = [...by.entries()].map(([key, list]) => ({ key, list })).sort((a, b) => b.list.length - a.list.length);
-  if (zoom === OTHER) { const top = topSlices(accounts); groups = groups.filter((g) => !top.includes(g.key)); }
+  const sliced = topSlices(accounts, leads);
+  // Every account drawn under a reason outside the top slices, counted over the whole tab when the server sent the counts.
+  const otherCount = leads ? Object.entries(leads).reduce((n, [k, v]) => n + (sliced.includes(k) ? 0 : v), 0) : null;
+  if (zoom === OTHER) groups = groups.filter((g) => !sliced.includes(g.key));
   if (zoom) groups = groups.length ? [{ key: zoom, list: groups.flatMap((g) => g.list) }] : [];
-  else if (groups.length > SLICES) groups = [...groups.slice(0, SLICES - 1), { key: OTHER, list: groups.slice(SLICES - 1).flatMap((g) => g.list) }];
+  else if (groups.some((g) => !sliced.includes(g.key))) groups = [...groups.filter((g) => sliced.includes(g.key)), { key: OTHER, list: groups.filter((g) => !sliced.includes(g.key)).flatMap((g) => g.list) }];
   // A slice's share of the half circle follows its size, but a small one stays wide enough to read and press.
   const share = groups.map((g) => 5 + Math.sqrt(g.list.length) * 4);
   const sum = share.reduce((n, x) => n + x, 0) || 1;
@@ -98,7 +102,7 @@ function plan(accounts, { W, zoom, labels }) {
     let cur = a0 - 0.5;
     const span = Math.max(0.5, a0 - a1 - 1);
     const rim = mix.map(([k, n]) => { const w = (n / list.length) * span; const seg = [k, cur - 0.12, cur - w + 0.12]; cur -= w; return seg; });
-    return { ...g, a0, a1, rim, n: labels?.[g.key]?.count ?? g.list.length, label: g.key === OTHER ? "Other reasons" : labels?.[g.key]?.label || list[0]?.prospect?.reasons?.[0]?.label || g.key };
+    return { ...g, a0, a1, rim, n: g.key === OTHER ? otherCount ?? g.list.length : labels?.[g.key]?.count ?? g.list.length, label: g.key === OTHER ? "Other reasons" : labels?.[g.key]?.label || list[0]?.prospect?.reasons?.[0]?.label || g.key };
   });
 
   // Names go on the accounts to contact now (all of them once a slice is open), wherever there is clear space.
@@ -134,14 +138,14 @@ const arc = (at, r, a0, a1) => { const [x0, y0] = at(r, a0); const [x1, y1] = at
  * `accounts`: what the current filters return, before the grade filter. `labels`: { reasonKey: { label, count } }.
  * `zoom`: the reason that is open. `lit(a)`: false for accounts outside the grade filter, which stay in place, dimmed.
  */
-export function RadarFan({ accounts = [], labels, zoom, grade, counts, total, hub, selected, onSelect, onReason, onGrade, scopeKey, className }) {
+export function RadarFan({ accounts = [], leads, labels, zoom, grade, counts, total, hub, selected, onSelect, onReason, onGrade, scopeKey, className }) {
   const reduce = useReducedMotion();
   const [ref, W] = useWidth(1144);
   const [hov, setHov] = useState(null);
   const [opening, setOpening] = useState(true); // the first dots arrive with the sweep; later ones come in at once
   useEffect(() => { const t = setTimeout(() => setOpening(false), 1900); return () => clearTimeout(t); }, []);
   const box = useRef(null);
-  const p = useMemo(() => plan(accounts, { W, zoom, labels }), [accounts, W, zoom, labels]);
+  const p = useMemo(() => plan(accounts, { W, zoom, labels, leads }), [accounts, W, zoom, labels, leads]);
   const lit = (d) => !grade || grade.includes(d.grade) || (grade.includes("-") && d.grade === "D");
   const live = p.dots.filter(lit);
   const hot = p.dots.find((d) => d.id === hov);
